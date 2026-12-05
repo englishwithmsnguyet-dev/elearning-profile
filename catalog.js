@@ -321,23 +321,23 @@ window.LEARNING_CATALOG = [
   {
     id: 'luyennghechongdiec',
     siteName: 'LUYEN NGHE CHONG DIEC',
-    title: 'Luyện Nghe Chống Điếc (Nghe Chép Chính Tả)',
-    subtitle: 'Phá tan nỗi sợ nghe tiếng Anh bằng phương pháp nghe chép chính tả từng câu.',
+    title: 'Luyện Nghe Chống Điếc – Để Không Hối Tiếc',
+    subtitle: 'Lộ trình luyện nghe VSTEP theo từng ngày: nghe 1 lần duy nhất như thi thật, làm bài tập và nghe lại nhiều lần để nâng phản xạ.',
     skill: 'listening',
     level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/luyennghechongdiec/',
-    tags: ['listening', 'nghe', 'chong diec', 'dictation', 'chinh ta'],
+    tags: ['listening', 'nghe', 'chong diec', 'vstep', 'lo trinh'],
     storageKeys: ['pair:vstep_student_name|vstep_student_class']
   },
   {
     id: 'luyennghetangcuong',
     siteName: 'LUYEN NGHE TANG CUONG',
-    title: 'Luyện Nghe Tăng Cường (Intensive Listening)',
-    subtitle: 'Nâng phản xạ bắt từ khóa, nối âm và nghe hiểu hội thoại tốc độ tự nhiên.',
+    title: 'Luyện Nghe Tăng Cường – Tiến Bộ Không Tưởng',
+    subtitle: 'Lộ trình luyện nghe VSTEP chuyên sâu theo từng ngày giúp tăng tốc độ phản xạ và cải thiện điểm Listening rõ rệt.',
     skill: 'listening',
     level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/luyennghetangcuong/',
-    tags: ['listening', 'nghe', 'tang cuong', 'intensive'],
+    tags: ['listening', 'nghe', 'tang cuong', 'intensive', 'vstep'],
     storageKeys: ['pair:vstep_student_name|vstep_student_class']
   },
   {
