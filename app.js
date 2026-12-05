@@ -522,6 +522,25 @@
 
     renderStudentNav();
     switchStudentTab('st-overview');
+    // Hiển thị lời chào ngay lập tức trong lúc chờ Google Sheet tải thống kê chi tiết
+    const hero = $('st-hero-card');
+    if (hero) {
+      hero.className = 'hero-card ' + (st.level === 'B2' ? 'level-b2' : 'level-b1');
+      hero.innerHTML = `
+        <div>
+          <span class="hero-pill"><i class="fa-solid fa-shield-check"></i> LỘ TRÌNH KHÓA ${esc(st.level)} • LỚP ${esc(st.classCode)}</span>
+          <h1>Xin chào, ${esc(st.studentName)}! 👋</h1>
+          <p><i class="fa-solid fa-spinner fa-spin"></i> Đang đồng bộ hồ sơ học tập & bài tập của bạn từ Google Sheet...</p>
+        </div>
+        <div class="hero-actions">
+          <button type="button" class="hero-btn" id="hero-go-skills">
+            <i class="fa-solid fa-rocket"></i> Chọn Kỹ Năng Để Học Ngay
+          </button>
+        </div>
+      `;
+      const goBtn = $('hero-go-skills');
+      if (goBtn) goBtn.addEventListener('click', () => switchStudentTab('st-skills'));
+    }
     renderStudentSkillPills();
     renderStudentCatalog(); // Hiện ngay các kỹ năng trong lúc tải thống kê
     loadStudentProfileData();
@@ -1867,7 +1886,8 @@
 
     $('student-login-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      submitStudentLogin(false);
+      // Đã có Mật khẩu lớp do Miss Nguyệt cấp nên kích hoạt & đăng nhập luôn trong 1 lần bấm
+      submitStudentLogin(true);
     });
     $('btn-confirm-register-email').addEventListener('click', () => submitStudentLogin(true));
     $('btn-cancel-register-email').addEventListener('click', () => {
