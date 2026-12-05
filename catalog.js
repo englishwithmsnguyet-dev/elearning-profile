@@ -294,28 +294,6 @@ window.LEARNING_CATALOG = [
     tags: ['writing', 'task 2', 'essay', 'practice', 'b2'],
     storageKeys: []
   },
-  {
-    id: 'vstepwritingtask1practice',
-    siteName: 'VIET THU PRACTICE',
-    title: 'KHO LUYỆN VIẾT THƯ TỔNG HỢP',
-    subtitle: 'Ngân hàng đề luyện viết thư đa dạng chủ đề cho cả học viên B1 & B2.',
-    skill: 'writing',
-    level: 'BOTH',
-    url: 'https://englishwithmsnguyet-dev.github.io/vstepwritingtask1practice/',
-    tags: ['writing', 'task 1', 'viet thu', 'tong hop', 'b1', 'b2'],
-    storageKeys: ['json:letter_student_profile']
-  },
-  {
-    id: 'vstepwritingpractice',
-    siteName: 'VIET LUAN PRACTICE',
-    title: 'KHO LUYỆN VIẾT LUẬN TỔNG HỢP (TASK 2)',
-    subtitle: 'Ngân hàng đề luyện viết luận Task 2 đa chủ đề cho cả trình độ B1 & B2.',
-    skill: 'writing',
-    level: 'BOTH',
-    url: 'https://englishwithmsnguyet-dev.github.io/vstepwritingpractice/',
-    tags: ['writing', 'task 2', 'essay', 'viet luan', 'tong hop', 'b1', 'b2'],
-    storageKeys: []
-  },
 
   // ===================== LISTENING (4 + 1 mock) =====================
   {
