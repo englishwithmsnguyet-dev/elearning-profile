@@ -97,7 +97,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'gettingtoknoweachother',
     siteName: 'SPEAKING LESSON 01',
-    title: 'Speaking Lesson 01: Làm quen & Giới thiệu',
+    title: 'SPEAKING LESSON 01: LÀM QUEN & GIỚI THIỆU',
     subtitle: 'Bài mở đầu giúp tự tin giới thiệu bản thân, sở thích và giao tiếp cơ bản.',
     skill: 'speaking',
     level: 'B1',
@@ -108,7 +108,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepspeakingpart1b1',
     siteName: 'SPEAKING PART 1 B1',
-    title: 'Speaking Part 1 – Trình độ B1',
+    title: 'SPEAKING PART 1 – TRÌNH ĐỘ B1',
     subtitle: 'Tương tác xã hội (Social Interaction): Công thức, bảng từ vựng & câu mẫu B1 chuẩn.',
     skill: 'speaking',
     level: 'B1',
@@ -119,7 +119,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'speakingpart2b1',
     siteName: 'SPEAKING PART 2 B1',
-    title: 'Speaking Part 2 – Trình độ B1',
+    title: 'SPEAKING PART 2 – TRÌNH ĐỘ B1',
     subtitle: 'Thảo luận giải pháp (Solution Discussion): Dàn ý chọn 1 trong 3 phương án + luyện ghi âm.',
     skill: 'speaking',
     level: 'B1',
@@ -130,7 +130,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'speakingpart3b1',
     siteName: 'SPEAKING PART 3 B1',
-    title: 'Speaking Part 3 – Trình độ B1',
+    title: 'SPEAKING PART 3 – TRÌNH ĐỘ B1',
     subtitle: 'Phát triển chủ đề (Topic Development): Sơ đồ tư duy & luyện nói theo khung chuẩn B1.',
     skill: 'speaking',
     level: 'B1',
@@ -141,7 +141,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepspeakingpart1b2',
     siteName: 'SPEAKING PART 1 B2',
-    title: 'Speaking Part 1 – Trình độ B2',
+    title: 'SPEAKING PART 1 – TRÌNH ĐỘ B2',
     subtitle: 'Luyện phản xạ Part 1 chuẩn B2 với collocations tự nhiên & audio mẫu từng chủ đề.',
     skill: 'speaking',
     level: 'B2',
@@ -152,7 +152,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'speakingpart2b2',
     siteName: 'SPEAKING PART 2 B2',
-    title: 'Speaking Part 2 – Trình độ B2',
+    title: 'SPEAKING PART 2 – TRÌNH ĐỘ B2',
     subtitle: 'Phân tích tình huống & lập luận sâu trình độ B2, có ghi âm nộp bài trực tiếp.',
     skill: 'speaking',
     level: 'B2',
@@ -163,7 +163,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'speakingpart3b2',
     siteName: 'SPEAKING PART 3 B2',
-    title: 'Speaking Part 3 – Trình độ B2',
+    title: 'SPEAKING PART 3 – TRÌNH ĐỘ B2',
     subtitle: 'Phát triển chủ đề & trả lời câu hỏi mở rộng (Follow-up) nâng band B2.',
     skill: 'speaking',
     level: 'B2',
@@ -176,7 +176,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepbasicwriting',
     siteName: 'BASIC WRITING B1',
-    title: 'Cấu trúc câu cơ bản (Basic Writing)',
+    title: 'CẤU TRÚC CÂU CƠ BẢN (BASIC WRITING)',
     subtitle: 'Nền tảng ghép câu, ngữ pháp ứng dụng cho người mới bắt đầu viết VSTEP B1.',
     skill: 'writing',
     level: 'B1',
@@ -187,7 +187,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'sentencewritingpractice',
     siteName: 'LUYEN VIET CAU B1-B2',
-    title: 'Luyện Viết Câu B1 – B2',
+    title: 'LUYỆN VIẾT CÂU B1 – B2',
     subtitle: 'Thực hành dịch và viết câu chuẩn ngữ pháp, mở rộng ý trước khi viết đoạn văn.',
     skill: 'writing',
     level: 'BOTH',
@@ -198,7 +198,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingtask1b1',
     siteName: 'ON TAP THU B1',
-    title: 'Ôn tập Viết Thư (Task 1) – B1',
+    title: 'ÔN TẬP VIẾT THƯ (TASK 1) – B1',
     subtitle: 'Hệ thống mẫu thư Formal & Informal, khung chuẩn và bài mẫu trọng tâm B1.',
     skill: 'writing',
     level: 'B1',
@@ -209,7 +209,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingtask1practice-b1',
     siteName: 'VIET THU PRACTICE B1',
-    title: 'Thực hành Viết Thư (Task 1 Practice) – B1',
+    title: 'THỰC HÀNH VIẾT THƯ (TASK 1 PRACTICE) – B1',
     subtitle: 'Phòng luyện viết thư tương tác theo từng đề B1, đếm từ và lưu bài làm tự động.',
     skill: 'writing',
     level: 'B1',
@@ -220,7 +220,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingtask2b1',
     siteName: 'ON TAP LUAN B1',
-    title: 'Ôn tập Viết Luận (Task 2) – B1',
+    title: 'ÔN TẬP VIẾT LUẬN (TASK 2) – B1',
     subtitle: '4 dạng bài luận VSTEP (Opinion, Discussion, Advantages, Problem-Solution) mức B1.',
     skill: 'writing',
     level: 'B1',
@@ -231,7 +231,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingpractice-b1',
     siteName: 'VIET LUAN PRACTICE B1',
-    title: 'Thực hành Viết Luận (Task 2 Practice) – B1',
+    title: 'THỰC HÀNH VIẾT LUẬN (TASK 2 PRACTICE) – B1',
     subtitle: 'Luyện viết bài luận hoàn chỉnh 250+ từ với gợi ý dàn ý và chấm nộp trực tiếp.',
     skill: 'writing',
     level: 'B1',
@@ -242,7 +242,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingtask1b2',
     siteName: 'ON TAP THU B2',
-    title: 'Ôn tập Viết Thư (Task 1) – B2',
+    title: 'ÔN TẬP VIẾT THƯ (TASK 1) – B2',
     subtitle: 'Lý thuyết & kho thư mẫu chuẩn B2 với văn phong tự nhiên, cấu trúc ăn điểm cao.',
     skill: 'writing',
     level: 'B2',
@@ -253,7 +253,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingtask1practice-b2',
     siteName: 'VIET THU PRACTICE B2',
-    title: 'Thực hành Viết Thư (Task 1 Practice) – B2',
+    title: 'THỰC HÀNH VIẾT THƯ (TASK 1 PRACTICE) – B2',
     subtitle: 'Luyện viết thư tương tác bộ đề B2 kèm kiểm tra từ vựng & nộp bài cho cô chấm.',
     skill: 'writing',
     level: 'B2',
@@ -264,7 +264,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'writingtask1practice-b2nangcao',
     siteName: 'VIET THU B2 NANG CAO',
-    title: 'Viết Thư B2 Nâng Cao (Advanced Task 1)',
+    title: 'VIẾT THƯ B2 NÂNG CAO (ADVANCED TASK 1)',
     subtitle: 'Chuyên đề thư B2 nâng cao: diễn đạt linh hoạt, xử lý tình huống khó sát đề thật.',
     skill: 'writing',
     level: 'B2',
@@ -275,7 +275,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingtask2b2',
     siteName: 'ON TAP LUAN B2',
-    title: 'Ôn tập Viết Luận (Task 2) – B2',
+    title: 'ÔN TẬP VIẾT LUẬN (TASK 2) – B2',
     subtitle: 'Hệ thống lập luận sắc bén, từ nối học thuật và bài luận mẫu band B2.',
     skill: 'writing',
     level: 'B2',
@@ -286,7 +286,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingpractice-b2',
     siteName: 'VIET LUAN PRACTICE B2',
-    title: 'Thực hành Viết Luận (Task 2 Practice) – B2',
+    title: 'THỰC HÀNH VIẾT LUẬN (TASK 2 PRACTICE) – B2',
     subtitle: 'Phòng luyện viết Essay B2 theo bộ đề thực tế, tự động lưu bài viết về hồ sơ.',
     skill: 'writing',
     level: 'B2',
@@ -297,7 +297,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingtask1practice',
     siteName: 'VIET THU PRACTICE',
-    title: 'Kho Luyện Viết Thư Tổng Hợp',
+    title: 'KHO LUYỆN VIẾT THƯ TỔNG HỢP',
     subtitle: 'Ngân hàng đề luyện viết thư đa dạng chủ đề cho cả học viên B1 & B2.',
     skill: 'writing',
     level: 'BOTH',
@@ -308,7 +308,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingpractice',
     siteName: 'VIET LUAN PRACTICE',
-    title: 'Kho Luyện Viết Luận Tổng Hợp (Task 2)',
+    title: 'KHO LUYỆN VIẾT LUẬN TỔNG HỢP (TASK 2)',
     subtitle: 'Ngân hàng đề luyện viết luận Task 2 đa chủ đề cho cả trình độ B1 & B2.',
     skill: 'writing',
     level: 'BOTH',
@@ -321,7 +321,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'luyennghechongdiec',
     siteName: 'LUYEN NGHE CHONG DIEC',
-    title: 'Luyện Nghe Chống Điếc – Để Không Hối Tiếc',
+    title: 'LUYỆN NGHE CHỐNG ĐIẾC – ĐỂ KHÔNG HỐI TIẾC',
     subtitle: 'Lộ trình luyện nghe VSTEP theo từng ngày: nghe 1 lần duy nhất như thi thật, làm bài tập và nghe lại nhiều lần để nâng phản xạ.',
     skill: 'listening',
     level: 'BOTH',
@@ -332,7 +332,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'luyennghetangcuong',
     siteName: 'LUYEN NGHE TANG CUONG',
-    title: 'Luyện Nghe Tăng Cường – Tiến Bộ Không Tưởng',
+    title: 'LUYỆN NGHE TĂNG CƯỜNG – TIẾN BỘ KHÔNG TƯỞNG',
     subtitle: 'Lộ trình luyện nghe VSTEP chuyên sâu theo từng ngày giúp tăng tốc độ phản xạ và cải thiện điểm Listening rõ rệt.',
     skill: 'listening',
     level: 'BOTH',
@@ -343,7 +343,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'listeningpartpractice',
     siteName: 'LISTENING PART 01',
-    title: 'Luyện Nghe VSTEP Part 1',
+    title: 'LUYỆN NGHE VSTEP PART 1',
     subtitle: 'Tập trung chinh phục 8 câu ngắn Part 1 (thông báo, hướng dẫn) để ăn điểm chắc chắn.',
     skill: 'listening',
     level: 'BOTH',
@@ -354,7 +354,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vsteplistening',
     siteName: 'LISTENING VSTEP',
-    title: 'Kỹ năng Listening VSTEP (3 Parts)',
+    title: 'KỸ NĂNG LISTENING VSTEP (3 PARTS)',
     subtitle: 'Luyện chiến thuật làm đủ 3 phần Listening VSTEP với transcript & giải thích chi tiết.',
     skill: 'listening',
     level: 'BOTH',
@@ -367,7 +367,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepreadingskills',
     siteName: 'VSTEP READING SKILLS',
-    title: 'Kỹ năng Đọc Hiểu VSTEP (Reading Skills)',
+    title: 'KỸ NĂNG ĐỌC HIỂU VSTEP (READING SKILLS)',
     subtitle: 'Chiến thuật Skimming, Scanning, tìm ý chính, suy luận & xử lý từng dạng câu hỏi Đọc.',
     skill: 'reading',
     level: 'BOTH',
@@ -380,7 +380,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'pronunciation',
     siteName: 'PRONUNCIATION',
-    title: 'Ngữ Âm Chuẩn IPA (Pronunciation)',
+    title: 'NGỮ ÂM CHUẨN IPA (PRONUNCIATION)',
     subtitle: 'Học chuẩn 44 âm IPA, trọng âm và luyện phát âm với audio trực quan của Miss Nguyệt.',
     skill: 'foundation',
     level: 'BOTH',
@@ -393,7 +393,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepspeakingmocktests',
     siteName: 'SPEAKING MOCK TESTS',
-    title: 'Thi Thử Speaking (Mock Tests)',
+    title: 'THI THỬ SPEAKING (MOCK TESTS)',
     subtitle: 'Phòng thi thử Nói đầy đủ 3 phần có đồng hồ bấm giờ & ghi âm tự động lưu về hồ sơ.',
     skill: 'mocktest',
     skills: ['mocktest', 'speaking'],
@@ -405,7 +405,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingmocktests',
     siteName: 'WRITING MOCK TESTS',
-    title: 'Thi Thử Writing (Mock Tests)',
+    title: 'THI THỬ WRITING (MOCK TESTS)',
     subtitle: 'Thi thử Viết 60 phút (Task 1 + Task 2) như thi thật, tự động lưu bài viết cho cô chấm.',
     skill: 'mocktest',
     skills: ['mocktest', 'writing'],
@@ -417,7 +417,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vsteplisteningmocktests',
     siteName: 'LISTENING MOCK TESTS',
-    title: 'Thi Thử Listening (Mock Tests)',
+    title: 'THI THỬ LISTENING (MOCK TESTS)',
     subtitle: 'Bộ đề thi thử Nghe 35 câu chuẩn định dạng VSTEP, chấm điểm tức thì.',
     skill: 'mocktest',
     skills: ['mocktest', 'listening'],
@@ -429,7 +429,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepreadingmocktests',
     siteName: 'READING MOCK TESTS',
-    title: 'Thi Thử Reading (Mock Tests)',
+    title: 'THI THỬ READING (MOCK TESTS)',
     subtitle: 'Bộ đề thi thử Đọc hiểu 4 Passages – 40 câu, phân tích đáp án & quy đổi điểm VSTEP.',
     skill: 'mocktest',
     skills: ['mocktest', 'reading'],
@@ -441,7 +441,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepmocktests',
     siteName: 'VSTEP MOCK TESTS',
-    title: 'Thi Thử Tổng Hợp 4 Kỹ Năng (Full Mock Tests)',
+    title: 'THI THỬ TỔNG HỢP 4 KỸ NĂNG (FULL MOCK TESTS)',
     subtitle: 'Trải nghiệm kỳ thi VSTEP trọn vẹn cả 4 kỹ năng trên giao diện sát phòng thi thật.',
     skill: 'mocktest',
     skills: ['mocktest'],

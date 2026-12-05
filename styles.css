@@ -948,7 +948,7 @@ html, body {
   color: #92400e;
 }
 
-.mod-title { margin: 0; font-size: 0.98rem; font-weight: 800; color: var(--text-main); line-height: 1.3; }
+.mod-title { margin: 0; font-size: 0.96rem; font-weight: 800; color: var(--text-main); line-height: 1.35; text-transform: uppercase; letter-spacing: 0.01em; }
 .mod-sub { margin: 0; font-size: 0.82rem; color: var(--text-sub); flex: 1; }
 .mod-foot {
   display: flex;
