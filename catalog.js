@@ -97,7 +97,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'gettingtoknoweachother',
     siteName: 'SPEAKING LESSON 01',
-    title: 'SPEAKING LESSON 01: LÀM QUEN & GIỚI THIỆU',
+    title: 'NHẬP MÔN – LÀM QUEN & GIỚI THIỆU',
     subtitle: 'Bài mở đầu giúp tự tin giới thiệu bản thân, sở thích và giao tiếp cơ bản.',
     skill: 'speaking',
     level: 'B1',
@@ -108,7 +108,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepspeakingpart1b1',
     siteName: 'SPEAKING PART 1 B1',
-    title: 'SPEAKING PART 1 – TRÌNH ĐỘ B1',
+    title: 'SPEAKING PART 01 – SOCIAL INTERACTION',
     subtitle: 'Tương tác xã hội (Social Interaction): Công thức, bảng từ vựng & câu mẫu B1 chuẩn.',
     skill: 'speaking',
     level: 'B1',
@@ -119,7 +119,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'speakingpart2b1',
     siteName: 'SPEAKING PART 2 B1',
-    title: 'SPEAKING PART 2 – TRÌNH ĐỘ B1',
+    title: 'SPEAKING PART 02 – SOLUTION DISCUSSION',
     subtitle: 'Thảo luận giải pháp (Solution Discussion): Dàn ý chọn 1 trong 3 phương án + luyện ghi âm.',
     skill: 'speaking',
     level: 'B1',
@@ -130,7 +130,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'speakingpart3b1',
     siteName: 'SPEAKING PART 3 B1',
-    title: 'SPEAKING PART 3 – TRÌNH ĐỘ B1',
+    title: 'SPEAKING PART 03 – TOPIC DEVELOPMENT',
     subtitle: 'Phát triển chủ đề (Topic Development): Sơ đồ tư duy & luyện nói theo khung chuẩn B1.',
     skill: 'speaking',
     level: 'B1',
@@ -141,7 +141,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepspeakingpart1b2',
     siteName: 'SPEAKING PART 1 B2',
-    title: 'SPEAKING PART 1 – TRÌNH ĐỘ B2',
+    title: 'SPEAKING PART 01 – SOCIAL INTERACTION',
     subtitle: 'Luyện phản xạ Part 1 chuẩn B2 với collocations tự nhiên & audio mẫu từng chủ đề.',
     skill: 'speaking',
     level: 'B2',
@@ -152,7 +152,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'speakingpart2b2',
     siteName: 'SPEAKING PART 2 B2',
-    title: 'SPEAKING PART 2 – TRÌNH ĐỘ B2',
+    title: 'SPEAKING PART 02 – SOLUTION DISCUSSION',
     subtitle: 'Phân tích tình huống & lập luận sâu trình độ B2, có ghi âm nộp bài trực tiếp.',
     skill: 'speaking',
     level: 'B2',
@@ -163,7 +163,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'speakingpart3b2',
     siteName: 'SPEAKING PART 3 B2',
-    title: 'SPEAKING PART 3 – TRÌNH ĐỘ B2',
+    title: 'SPEAKING PART 03 – TOPIC DEVELOPMENT',
     subtitle: 'Phát triển chủ đề & trả lời câu hỏi mở rộng (Follow-up) nâng band B2.',
     skill: 'speaking',
     level: 'B2',
