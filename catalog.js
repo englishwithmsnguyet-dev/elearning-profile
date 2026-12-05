@@ -356,14 +356,14 @@ window.LEARNING_CATALOG = [
     storageKeys: ['pair:miss_nguyet_student_name|']
   },
 
-  // ===================== MOCK TESTS (5 – HIỆN CẢ Ở TAB KỸ NĂNG TƯƠNG ỨNG) =====================
+  // ===================== MOCK TESTS (5 – CHỈ HIỆN Ở MỤC THI THỬ) =====================
   {
     id: 'vstepspeakingmocktests',
     siteName: 'SPEAKING MOCK TESTS',
-    title: 'THI THỬ SPEAKING (MOCK TESTS)',
+    title: 'SPEAKING MOCK TESTS',
     subtitle: 'Phòng thi thử Nói đầy đủ 3 phần có đồng hồ bấm giờ & ghi âm tự động lưu về hồ sơ.',
     skill: 'mocktest',
-    skills: ['mocktest', 'speaking'],
+    skills: ['mocktest'],
     level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/vstepspeakingmocktests/',
     tags: ['mock test', 'thi thu', 'speaking', 'noi'],
@@ -372,10 +372,10 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingmocktests',
     siteName: 'WRITING MOCK TESTS',
-    title: 'THI THỬ WRITING (MOCK TESTS)',
+    title: 'WRITING MOCK TESTS',
     subtitle: 'Thi thử Viết 60 phút (Task 1 + Task 2) như thi thật, tự động lưu bài viết cho cô chấm.',
     skill: 'mocktest',
-    skills: ['mocktest', 'writing'],
+    skills: ['mocktest'],
     level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/vstepwritingmocktests/',
     tags: ['mock test', 'thi thu', 'writing', 'viet'],
@@ -384,10 +384,10 @@ window.LEARNING_CATALOG = [
   {
     id: 'vsteplisteningmocktests',
     siteName: 'LISTENING MOCK TESTS',
-    title: 'THI THỬ LISTENING (MOCK TESTS)',
+    title: 'LISTENING MOCK TESTS',
     subtitle: 'Bộ đề thi thử Nghe 35 câu chuẩn định dạng VSTEP, chấm điểm tức thì.',
     skill: 'mocktest',
-    skills: ['mocktest', 'listening'],
+    skills: ['mocktest'],
     level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/vsteplisteningmocktests/',
     tags: ['mock test', 'thi thu', 'listening', 'nghe'],
@@ -396,10 +396,10 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepreadingmocktests',
     siteName: 'READING MOCK TESTS',
-    title: 'THI THỬ READING (MOCK TESTS)',
+    title: 'READING MOCK TESTS',
     subtitle: 'Bộ đề thi thử Đọc hiểu 4 Passages – 40 câu, phân tích đáp án & quy đổi điểm VSTEP.',
     skill: 'mocktest',
-    skills: ['mocktest', 'reading'],
+    skills: ['mocktest'],
     level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/vstepreadingmocktests/',
     tags: ['mock test', 'thi thu', 'reading', 'doc'],
@@ -408,7 +408,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepmocktests',
     siteName: 'VSTEP MOCK TESTS',
-    title: 'THI THỬ TỔNG HỢP 4 KỸ NĂNG (FULL MOCK TESTS)',
+    title: 'VSTEP FULL MOCK TESTS (4 KỸ NĂNG)',
     subtitle: 'Trải nghiệm kỳ thi VSTEP trọn vẹn cả 4 kỹ năng trên giao diện sát phòng thi thật.',
     skill: 'mocktest',
     skills: ['mocktest'],
