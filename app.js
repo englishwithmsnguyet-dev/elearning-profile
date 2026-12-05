@@ -841,10 +841,14 @@
 
   function renderModuleCardHtml(mod, stat, isAssigned, isTeacherView) {
     const sk = getSkillMeta(mod.skill);
-    const lvlText = mod.level === 'BOTH' ? 'B1 & B2' : `Khóa ${mod.level}`;
+    const lvlText = mod.level === 'BOTH' ? 'B1 - B2' : `Khóa ${mod.level}`;
+    const footerLevelTag = mod.level === 'BOTH' ? 'B1 - B2' : mod.level;
+    const teacherFootText = mod.level === 'BOTH' && !/B1[\s-]*B2/i.test(mod.siteName || '')
+      ? `${mod.siteName} • B1 - B2`
+      : mod.siteName;
     const statHtml = stat
-      ? `<span class="mod-stat studied"><i class="fa-solid fa-circle-check"></i> Đã học ${stat.minutes}p (${stat.sessions} buổi)</span>`
-      : `<span class="mod-stat">${isTeacherView ? esc(mod.siteName) : 'Chưa vào học'}</span>`;
+      ? `<span class="mod-stat studied"><i class="fa-solid fa-circle-check"></i> Đã học ${stat.minutes}p (${stat.sessions} buổi) • ${footerLevelTag}</span>`
+      : `<span class="mod-stat">${isTeacherView ? esc(teacherFootText) : `${footerLevelTag} • Chưa vào học`}</span>`;
 
     return `
       <div class="module-card ${isAssigned ? 'assigned' : ''}">
@@ -884,7 +888,7 @@
       <div>
         <i class="fa-solid fa-shield-halved"></i>
         <strong>Lộ trình riêng cho Lớp ${esc(st.classCode)} (Khóa ${esc(lvl)}):</strong>
-        Bạn được mở toàn bộ học liệu <strong>${esc(lvl)} & Kỹ năng chung</strong>. Toàn bộ nội dung riêng của <strong>Khóa ${blockedLvl}</strong> đã được khóa tự động.
+        Hiển thị đầy đủ học liệu phù hợp trình độ <strong>${esc(lvl)}</strong> (bao gồm các kỹ năng <strong>B1 - B2</strong>). Toàn bộ nội dung riêng của <strong>Khóa ${blockedLvl}</strong> đã được khóa tự động.
       </div>
       <span class="count-pill">${CATALOG.filter(m => canStudentAccess(m, lvl)).length} trang học liệu đang mở</span>
     `;
@@ -1097,7 +1101,7 @@
       <optgroup label="Giao hàng loạt theo Khóa">
         <option value="ALL_B1">Tất cả các lớp Khóa B1</option>
         <option value="ALL_B2">Tất cả các lớp Khóa B2</option>
-        <option value="ALL">Tất cả học viên (chỉ web Chung B1 & B2)</option>
+        <option value="ALL">Tất cả các lớp (học liệu B1 - B2)</option>
       </optgroup>
       <optgroup label="Lớp đã kết thúc">
         ${codes.filter(c => state.classMeta[c] && state.classMeta[c].active === false).map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (Khóa ${inferClassLevel(c)})</option>`).join('')}
@@ -1120,12 +1124,12 @@
 
     $('hw-site-select').innerHTML = eligible.map((m) => {
       const sk = getSkillMeta(m.skill);
-      const lvl = m.level === 'BOTH' ? 'B1&B2' : m.level;
+      const lvl = m.level === 'BOTH' ? 'B1-B2' : m.level;
       return `<option value="${esc(m.id)}">[${sk.short} • ${lvl}] ${esc(m.title)}</option>`;
     }).join('');
 
     $('hw-site-level-hint').textContent = targetLevel === 'BOTH'
-      ? `Đang hiện ${eligible.length} trang web chung (cả B1 & B2 đều truy cập được).`
+      ? `Đang hiện ${eligible.length} trang web trình độ B1 - B2.`
       : `Đang lọc đúng ${eligible.length} trang web hợp lệ cho Khóa ${targetLevel} (ẩn web của khóa khác).`;
   }
 
