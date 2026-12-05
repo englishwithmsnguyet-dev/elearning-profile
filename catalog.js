@@ -100,9 +100,9 @@ window.LEARNING_CATALOG = [
     title: 'NHẬP MÔN – LÀM QUEN & GIỚI THIỆU',
     subtitle: 'Bài mở đầu giúp tự tin giới thiệu bản thân, sở thích và giao tiếp cơ bản.',
     skill: 'speaking',
-    level: 'B1',
+    level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/gettingtoknoweachother-/',
-    tags: ['speaking', 'giao tiep', 'gioi thieu', 'b1', 'co ban'],
+    tags: ['speaking', 'giao tiep', 'gioi thieu', 'b1', 'b2', 'co ban'],
     storageKeys: []
   },
   {
@@ -179,9 +179,9 @@ window.LEARNING_CATALOG = [
     title: 'BASIC WRITING – KIẾN THỨC VIẾT CÂU CƠ BẢN',
     subtitle: 'Kiến thức nền tảng và các mẫu cấu trúc cơ bản giúp học viên nắm chắc cách viết câu tiếng Anh đúng ngữ pháp.',
     skill: 'writing',
-    level: 'B1',
+    level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/vstepbasicwriting/',
-    tags: ['writing', 'basic', 'cau co ban', 'ngu phap', 'b1'],
+    tags: ['writing', 'basic', 'cau co ban', 'ngu phap', 'b1', 'b2'],
     storageKeys: ['pair:studentName|studentClass', 'json:studentInfo']
   },
   {
