@@ -15,14 +15,14 @@ window.ELEARNING_CONFIG = {
 };
 
 window.CLASS_META = {
-  CB219: { code: 'CB219', level: 'B1', active: true, schedule: 'Tối 2-4-6 • 20h15 - 21h45' },
-  CB220: { code: 'CB220', level: 'B1', active: true, schedule: 'Tối 2-4-6 • 18h30 - 20h00' },
-  B212:  { code: 'B212',  level: 'B2', active: true, schedule: 'Tối 3-5-7 • Khóa B2' },
-  CB206: { code: 'CB206', level: 'B1', active: false, schedule: 'Đã hoàn thành khóa' },
-  CB210: { code: 'CB210', level: 'B1', active: false, schedule: 'Đã hoàn thành khóa' },
-  CB211: { code: 'CB211', level: 'B1', active: false, schedule: 'Đã hoàn thành khóa' },
-  CB213: { code: 'CB213', level: 'B1', active: false, schedule: 'Đã hoàn thành khóa' },
-  ONB103:{ code: 'ONB103',level: 'B1', active: false, schedule: 'Đã hoàn thành khóa' }
+  CB210: { code: 'CB210', level: 'B1', active: true,  schedule: 'Khóa B1' },
+  CB211: { code: 'CB211', level: 'B1', active: true,  schedule: 'Khóa B1' },
+  CB213: { code: 'CB213', level: 'B1', active: true,  schedule: 'Khóa B1' },
+  CB219: { code: 'CB219', level: 'B1', active: true,  schedule: 'Tối 2-4-6 • 20h15 - 21h45' },
+  CB220: { code: 'CB220', level: 'B1', active: true,  schedule: 'Tối 2-4-6 • 18h30 - 20h00' },
+  B212:  { code: 'B212',  level: 'B2', active: true,  schedule: 'Tối 3-5-7 • Khóa B2' },
+  ONB103:{ code: 'ONB103',level: 'B1', active: true,  schedule: 'Khóa B1 Online' },
+  CB206: { code: 'CB206', level: 'B1', active: false, schedule: 'Đã hoàn thành khóa' }
 };
 
 window.DEFAULT_ROSTERS = {
