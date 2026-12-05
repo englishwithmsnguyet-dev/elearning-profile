@@ -311,7 +311,7 @@
     } catch (_) {
       // Mạng chậm hoặc chưa cập nhật
     }
-    populateLoginClasses();
+    updateLoginClassPlaceholder();
   }
 
   function showApiUpgradeNotice() {
@@ -333,68 +333,27 @@
     $('login-quote-vi').textContent = `"${q.vi}"`;
   }
 
-  function populateLoginClasses() {
-    const sel = $('login-class-select');
-    const showArchived = $('toggle-archived-classes').checked;
-    const lvl = state.selectedLevel;
-
-    const classCodes = Object.keys(state.rosters).filter((code) => {
-      const meta = state.classMeta[code] || { level: inferClassLevel(code), active: true };
-      if (meta.level !== lvl) return false;
-      if (!showArchived && meta.active === false) return false;
-      return true;
-    });
-
-    // Sắp xếp lớp đang học lên trước
-    classCodes.sort((a, b) => {
-      const actA = (state.classMeta[a] && state.classMeta[a].active) ? 0 : 1;
-      const actB = (state.classMeta[b] && state.classMeta[b].active) ? 0 : 1;
-      if (actA !== actB) return actA - actB;
-      return a.localeCompare(b);
-    });
-
-    const prevVal = sel.value;
-    sel.innerHTML = `<option value="">-- Chọn lớp Khóa ${lvl} --</option>` + classCodes.map((code) => {
-      const meta = state.classMeta[code] || {};
-      const suffix = meta.active === false ? ' (Đã kết thúc)' : (meta.schedule ? ` • ${meta.schedule}` : '');
-      return `<option value="${esc(code)}">${esc(code)} (${lvl})${esc(suffix)}</option>`;
-    }).join('');
-
-    if (classCodes.includes(prevVal)) {
-      sel.value = prevVal;
-    } else if (classCodes.length === 1) {
-      sel.value = classCodes[0];
-    }
-    populateLoginStudents();
+  function normalizeClassInput(raw) {
+    return String(raw || '').replace(/^(LỚP|LOP|CLASS)\s*/i, '').replace(/\s+/g, '').toUpperCase().trim();
   }
 
-  function populateLoginStudents() {
-    const cls = $('login-class-select').value;
-    const stSel = $('login-student-select');
-    const pill = $('student-email-status-pill');
-    pill.classList.add('hidden');
-    hideFirstLoginConfirm();
-
-    if (!cls || !state.rosters[cls]) {
-      stSel.disabled = true;
-      stSel.innerHTML = '<option value="">-- Vui lòng chọn lớp trước --</option>';
-      return;
-    }
-
-    const students = state.rosters[cls] || [];
-    stSel.disabled = false;
-    stSel.innerHTML = '<option value="">-- Chọn Họ và tên của bạn --</option>' +
-      students.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
+  function updateLoginClassPlaceholder() {
+    const clsInput = $('login-class-input');
+    if (!clsInput) return;
+    clsInput.placeholder = state.selectedLevel === 'B2'
+      ? 'Ví dụ: B212, B213...'
+      : 'Ví dụ: CB219, CB220, ONB103...';
+    updateStudentEmailPill();
   }
 
   function updateStudentEmailPill() {
-    const cls = $('login-class-select').value;
-    const name = $('login-student-select').value;
+    const cls = normalizeClassInput($('login-class-input').value);
+    const name = ($('login-student-input').value || '').trim();
     const pill = $('student-email-status-pill');
     const hint = $('login-email-hint');
     hideFirstLoginConfirm();
 
-    if (!cls || !name) {
+    if (!cls || name.length < 2) {
       pill.classList.add('hidden');
       return;
     }
@@ -432,16 +391,35 @@
   async function submitStudentLogin(registerMode) {
     showLoginError('student-login-error', '');
     const level = state.selectedLevel;
-    const classCode = $('login-class-select').value;
-    const studentName = $('login-student-select').value;
+    const classCode = normalizeClassInput($('login-class-input').value);
+    const studentName = ($('login-student-input').value || '').replace(/\s+/g, ' ').trim();
     const email = ($('login-email-input').value || '').trim().toLowerCase();
 
-    if (!classCode || !studentName) {
-      showLoginError('student-login-error', 'Vui lòng chọn đầy đủ Lớp và Họ tên học viên.');
+    if (!classCode || classCode.length < 2) {
+      showLoginError('student-login-error', 'Vui lòng nhập Mã lớp của bạn (ví dụ: CB219, B212).');
+      return;
+    }
+    if (!studentName || studentName.length < 2) {
+      showLoginError('student-login-error', 'Vui lòng nhập đầy đủ Họ và tên của bạn.');
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       showLoginError('student-login-error', 'Vui lòng nhập đúng định dạng Email (ví dụ: tenban@gmail.com).');
+      return;
+    }
+
+    // Kiểm tra nhanh lớp đã xác định rõ B1/B2 (ví dụ lớp B212 không thể chọn Khóa B1, lớp CB219/ONB103 không thể chọn Khóa B2)
+    const knownMeta = state.classMeta[classCode];
+    if (knownMeta && knownMeta.level && knownMeta.level !== level) {
+      showLoginError('student-login-error', `Lớp ${classCode} thuộc Khóa ${knownMeta.level}, không thuộc Khóa ${level}. Vui lòng chọn đúng Khóa học ở mục 1.`);
+      return;
+    }
+    if (/^B2/i.test(classCode) && level === 'B1') {
+      showLoginError('student-login-error', `Lớp ${classCode} thuộc Khóa B2, vui lòng chọn Khóa VSTEP B2 ở mục 1.`);
+      return;
+    }
+    if (/^(CB|ONB1|B1)/i.test(classCode) && level === 'B2') {
+      showLoginError('student-login-error', `Lớp ${classCode} thuộc Khóa B1, vui lòng chọn Khóa VSTEP B1 ở mục 1.`);
       return;
     }
 
@@ -1746,13 +1724,12 @@
         state.selectedLevel = $(id).getAttribute('data-level');
         $('pick-level-b1').classList.toggle('active', state.selectedLevel === 'B1');
         $('pick-level-b2').classList.toggle('active', state.selectedLevel === 'B2');
-        populateLoginClasses();
+        updateLoginClassPlaceholder();
       });
     });
 
-    $('toggle-archived-classes').addEventListener('change', populateLoginClasses);
-    $('login-class-select').addEventListener('change', populateLoginStudents);
-    $('login-student-select').addEventListener('change', updateStudentEmailPill);
+    $('login-class-input').addEventListener('input', updateStudentEmailPill);
+    $('login-student-input').addEventListener('input', updateStudentEmailPill);
     $('login-email-input').addEventListener('input', hideFirstLoginConfirm);
 
     $('student-login-form').addEventListener('submit', (e) => {
@@ -1852,7 +1829,7 @@
   function init() {
     renderLoginQuote();
     bindEvents();
-    populateLoginClasses();
+    updateLoginClassPlaceholder();
     loadPortalConfig();
     tryRestoreSession();
   }

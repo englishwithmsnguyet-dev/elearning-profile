@@ -104,26 +104,36 @@
           </div>
 
           <div class="form-step-block">
-            <div class="form-label-row">
-              <label for="login-class-select" class="form-label">2. Chọn Lớp <span class="req">*</span></label>
-              <label class="mini-check">
-                <input type="checkbox" id="toggle-archived-classes" />
-                <span>Hiện cả lớp đã kết thúc</span>
-              </label>
+            <label for="login-class-input" class="form-label">2. Nhập Mã lớp <span class="req">*</span></label>
+            <div class="input-icon-wrap">
+              <i class="fa-solid fa-users-rectangle"></i>
+              <input
+                type="text"
+                id="login-class-input"
+                class="form-control"
+                placeholder="Ví dụ: CB219, CB220 hoặc B212"
+                autocomplete="organization"
+                required
+              />
             </div>
-            <select id="login-class-select" class="form-control" required>
-              <option value="">-- Chọn lớp của bạn --</option>
-            </select>
           </div>
 
           <div class="form-step-block">
             <div class="form-label-row">
-              <label for="login-student-select" class="form-label">3. Chọn Họ và tên <span class="req">*</span></label>
+              <label for="login-student-input" class="form-label">3. Nhập Họ và tên <span class="req">*</span></label>
               <span id="student-email-status-pill" class="email-status-pill hidden"></span>
             </div>
-            <select id="login-student-select" class="form-control" required disabled>
-              <option value="">-- Vui lòng chọn lớp trước --</option>
-            </select>
+            <div class="input-icon-wrap">
+              <i class="fa-regular fa-user"></i>
+              <input
+                type="text"
+                id="login-student-input"
+                class="form-control"
+                placeholder="Ví dụ: Nguyễn Văn An"
+                autocomplete="name"
+                required
+              />
+            </div>
           </div>
 
           <div class="form-step-block">
@@ -592,7 +602,7 @@
     </div>
   </div>
 
-  <script src="catalog.js?v=20261205_v1"></script>
-  <script src="app.js?v=20261205_v1"></script>
+  <script src="catalog.js?v=20261205_v2"></script>
+  <script src="app.js?v=20261205_v2"></script>
 </body>
 </html>
