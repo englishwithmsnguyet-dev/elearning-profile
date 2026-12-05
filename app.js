@@ -1146,6 +1146,7 @@
       }
 
       if (res && res.ok) {
+        sanitizeTeacherPayload(res);
         state.teacherData = res;
         // Đồng bộ danh sách lớp mới từ MatKhauLop vào dropdown toàn hệ thống
         (res.classPasswords || []).forEach((cp) => {
@@ -1176,6 +1177,147 @@
       showToast('Lỗi tải dữ liệu: ' + err.message, 'error');
     } finally {
       refreshBtn.innerHTML = '<i class="fa-solid fa-arrows-rotate"></i> <span class="hide-sm">Làm mới</span>';
+    }
+  }
+
+  function extractCleanIdentity(rawName, rawClass) {
+    let name = String(rawName || '').replace(/\s+/g, ' ').trim();
+    let cls = String(rawClass || '').replace(/^(LỚP|LOP|CLASS)\s*/i, '').replace(/\s+/g, '').toUpperCase().trim();
+
+    // Nhận diện dữ liệu rác từ Google Form cũ dạng: "[BÀI LUYỆN TẬP...]: Học viên Lê Thị Bảo Trân (Lớp B212) | [CHỦ ĐỀ]: ..."
+    const combined = `${name} ${rawClass || ''}`;
+    const mHv = combined.match(/Học\s*viên\s+([^(\[|:]{2,45}?)\s*\(\s*(?:Lớp\s*)?([A-Za-z0-9_-]{2,12})\s*\)/i);
+    if (mHv) {
+      name = mHv[1].replace(/\s+/g, ' ').trim();
+      cls = mHv[2].toUpperCase().trim();
+    } else {
+      const mParen = name.match(/^([^(\[|:]{2,45}?)\s*\(\s*(?:Lớp\s*)?([A-Za-z0-9_-]{2,12})\s*\)/i);
+      if (mParen && (!/^[A-Z0-9_-]{2,12}$/.test(cls))) {
+        name = mParen[1].replace(/\s+/g, ' ').trim();
+        cls = mParen[2].toUpperCase().trim();
+      }
+    }
+
+    // Kiểm tra hợp lệ: tên không chứa ký hiệu bài thi/báo cáo rác, mã lớp gọn chuẩn
+    const isDirtyName = !name || name.length > 48 || /[\[\]|✓•]|CHỦ ĐỀ|ĐIỂM\s*TASK|BÀI\s*LUYỆN|LETTER\s*OF|ESSAY|http/i.test(name);
+    const isValidClass = /^[A-Z0-9_-]{2,12}$/.test(cls);
+    if (isDirtyName || !isValidClass) {
+      return null;
+    }
+
+    // Khớp chuẩn chính tả nếu có trong danh sách lớp sẵn có
+    const roster = state.rosters[cls] || [];
+    const nSlug = slugKey(name);
+    for (let i = 0; i < roster.length; i++) {
+      if (slugKey(roster[i]) === nSlug) {
+        name = roster[i];
+        break;
+      }
+    }
+    return { studentName: name, classCode: cls, studentKey: cls + '|' + slugKey(name) };
+  }
+
+  function formatMinutesShort(mins) {
+    const m = Math.round((Number(mins) || 0) * 10) / 10;
+    if (m < 60) return `${m} phút`;
+    const h = Math.floor(m / 60);
+    const rem = Math.round(m % 60);
+    return rem ? `${h}g ${rem}p` : `${h} giờ`;
+  }
+
+  function sanitizeTeacherPayload(res) {
+    if (!res) return;
+
+    // 1. Làm sạch & gộp trùng học viên (khôi phục luôn các dòng Form cũ bị lẫn vào tên học viên thật)
+    const mergedMap = {};
+    (res.students || []).forEach((s) => {
+      const clean = extractCleanIdentity(s.studentName, s.classCode);
+      if (!clean) return; // Loại bỏ dòng rác không hợp lệ làm vỡ bảng
+
+      const key = clean.studentKey;
+      if (!mergedMap[key]) {
+        mergedMap[key] = Object.assign({}, s, {
+          studentKey: key,
+          studentName: clean.studentName,
+          classCode: clean.classCode,
+          level: s.level || inferClassLevel(clean.classCode),
+          sessions: Number(s.sessions) || 0,
+          activeDays: Number(s.activeDays) || 0,
+          totalMinutes: Math.round((Number(s.totalMinutes) || 0) * 10) / 10,
+          websites: Array.isArray(s.websites) ? s.websites.slice() : [],
+          logs: Array.isArray(s.logs) ? s.logs.slice() : [],
+          submissions: Array.isArray(s.submissions) ? s.submissions.slice() : [],
+          feedbacks: Array.isArray(s.feedbacks) ? s.feedbacks.slice() : []
+        });
+      } else {
+        const dst = mergedMap[key];
+        dst.sessions += (Number(s.sessions) || 0);
+        dst.activeDays = Math.max(dst.activeDays, Number(s.activeDays) || 0);
+        dst.totalMinutes = Math.round((dst.totalMinutes + (Number(s.totalMinutes) || 0)) * 10) / 10;
+        if (!dst.email && s.email) dst.email = s.email;
+        if (!dst.lastLogin && s.lastLogin) dst.lastLogin = s.lastLogin;
+        if ((!dst.latestSeen || dst.latestSeen === '—') && s.latestSeen && s.latestSeen !== '—') dst.latestSeen = s.latestSeen;
+        if (Array.isArray(s.logs)) dst.logs = dst.logs.concat(s.logs).slice(0, 60);
+        if (Array.isArray(s.submissions)) dst.submissions = dst.submissions.concat(s.submissions).slice(0, 30);
+        if (Array.isArray(s.feedbacks) && !dst.feedbacks.length) dst.feedbacks = s.feedbacks;
+        if (Array.isArray(s.websites)) {
+          s.websites.forEach((w) => {
+            const exW = dst.websites.find(x => x.siteName === w.siteName);
+            if (exW) {
+              exW.sessions = (exW.sessions || 0) + (w.sessions || 0);
+              exW.minutes = Math.round(((exW.minutes || 0) + (w.minutes || 0)) * 10) / 10;
+            } else {
+              dst.websites.push(Object.assign({}, w));
+            }
+          });
+        }
+      }
+    });
+
+    const cleanList = Object.keys(mergedMap).map((k) => {
+      const st = mergedMap[k];
+      st.totalTimeText = formatMinutesShort(st.totalMinutes);
+      st.submissionCount = (st.submissions || []).length;
+      if (st.sessions > 0) {
+        if (st.totalMinutes >= 45 || st.activeDays >= 3) {
+          st.status = 'good';
+          st.statusLabel = '🟢 Chăm chỉ';
+        } else {
+          st.status = 'low';
+          st.statusLabel = '🟡 Học ít';
+        }
+      } else {
+        st.status = 'none';
+        st.statusLabel = '🔴 Chưa học';
+      }
+      st.websitesSummary = st.websites.length
+        ? st.websites.slice(0, 4).map(w => `${w.siteName} (${w.sessions} buổi - ${w.minutes}p)`).join('; ') + (st.websites.length > 4 ? ` (+${st.websites.length - 4} web)` : '')
+        : 'Chưa vào trang web nào';
+      return st;
+    });
+
+    cleanList.sort((a, b) => {
+      const actA = (state.classMeta[a.classCode] && state.classMeta[a.classCode].active !== false) ? 0 : 1;
+      const actB = (state.classMeta[b.classCode] && state.classMeta[b.classCode].active !== false) ? 0 : 1;
+      if (actA !== actB) return actA - actB;
+      if (a.classCode !== b.classCode) return a.classCode.localeCompare(b.classCode);
+      if (b.totalMinutes !== a.totalMinutes) return b.totalMinutes - a.totalMinutes;
+      return a.studentName.localeCompare(b.studentName, 'vi');
+    });
+
+    res.students = cleanList;
+
+    // 2. Làm sạch tên & lớp trong danh sách Bài nộp chi tiết (Submissions Inbox)
+    if (Array.isArray(res.submissions)) {
+      res.submissions = res.submissions.map((sub) => {
+        const clean = extractCleanIdentity(sub.studentName, sub.classCode);
+        if (!clean) return sub;
+        return Object.assign({}, sub, {
+          studentName: clean.studentName,
+          classCode: clean.classCode,
+          studentKey: clean.studentKey
+        });
+      });
     }
   }
 

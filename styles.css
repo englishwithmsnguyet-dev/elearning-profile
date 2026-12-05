@@ -1064,6 +1064,8 @@ html, body {
   padding: 12px;
   border-bottom: 1px solid #f1f5f9;
   vertical-align: middle;
+  max-width: 300px;
+  word-break: break-word;
 }
 .data-table tr:hover td { background: #fafbff; }
 
