@@ -176,8 +176,8 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepbasicwriting',
     siteName: 'BASIC WRITING B1',
-    title: 'CẤU TRÚC CÂU CƠ BẢN (BASIC WRITING)',
-    subtitle: 'Nền tảng ghép câu, ngữ pháp ứng dụng cho người mới bắt đầu viết VSTEP B1.',
+    title: 'BASIC WRITING – KIẾN THỨC VIẾT CÂU CƠ BẢN',
+    subtitle: 'Kiến thức nền tảng và các mẫu cấu trúc cơ bản giúp học viên nắm chắc cách viết câu tiếng Anh đúng ngữ pháp.',
     skill: 'writing',
     level: 'B1',
     url: 'https://englishwithmsnguyet-dev.github.io/vstepbasicwriting/',
@@ -187,12 +187,12 @@ window.LEARNING_CATALOG = [
   {
     id: 'sentencewritingpractice',
     siteName: 'LUYEN VIET CAU B1-B2',
-    title: 'LUYỆN VIẾT CÂU B1 – B2',
-    subtitle: 'Thực hành dịch và viết câu chuẩn ngữ pháp, mở rộng ý trước khi viết đoạn văn.',
+    title: 'PHÒNG LUYỆN VIẾT CÂU B1 – B2',
+    subtitle: 'Thực hành viết câu tương tác theo từng chủ đề, rèn kỹ năng diễn đạt chuẩn xác trước khi viết thư & viết luận.',
     skill: 'writing',
     level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/sentencewritingpractice/',
-    tags: ['writing', 'viet cau', 'sentence', 'b1', 'b2'],
+    tags: ['writing', 'viet cau', 'phong luyen viet cau', 'sentence', 'b1', 'b2'],
     storageKeys: ['json:miss_nguyet_sentence_prefs_v2']
   },
   {
