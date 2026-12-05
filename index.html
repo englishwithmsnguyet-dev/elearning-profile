@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-LEARNING PROFILE – ENGLISH WITH MISS NGUYET</title>
+  <meta name="description" content="Cổng học tập & Hồ sơ theo dõi tiến độ VSTEP B1/B2 – English with Miss Nguyet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="styles.css?v=20261205_v1" />
+</head>
+<body>
+  <!-- Toast notification container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- ===================================================================== -->
+  <!-- 1. LOGIN SCREEN (STUDENT EMAIL AUTH WITH B1/B2 LEVEL + TEACHER LOGIN) -->
+  <!-- ===================================================================== -->
+  <section id="login-screen" class="login-screen">
+    <div class="login-bg-decor">
+      <div class="blob blob-1"></div>
+      <div class="blob blob-2"></div>
+    </div>
+
+    <div class="login-shell">
+      <!-- Left brand & welcome column -->
+      <div class="login-brand-panel">
+        <div class="brand-badge">
+          <img src="miss_nguyet.jpg" alt="Miss Nguyet" class="brand-avatar-lg" />
+          <div>
+            <div class="brand-eyebrow">ENGLISH WITH MISS NGUYET</div>
+            <h1 class="brand-title">E-LEARNING PROFILE</h1>
+          </div>
+        </div>
+
+        <p class="brand-lead">
+          Cổng học tập tập trung kết nối toàn bộ <strong>30 trang web kỹ năng VSTEP</strong> và
+          <strong>Hồ sơ theo dõi tiến độ cá nhân</strong> của học viên.
+        </p>
+
+        <div class="brand-highlights">
+          <div class="bh-item">
+            <div class="bh-icon bh-emerald"><i class="fa-solid fa-route"></i></div>
+            <div>
+              <strong>Đúng lộ trình B1 / B2</strong>
+              <span>Học viên lớp B1 học trọn bộ B1, lớp B2 học trọn bộ B2 — rõ ràng, không lẫn nội dung.</span>
+            </div>
+          </div>
+          <div class="bh-item">
+            <div class="bh-icon bh-indigo"><i class="fa-solid fa-envelope-circle-check"></i></div>
+            <div>
+              <strong>Đăng nhập 1 lần bằng Email</strong>
+              <span>Bảo mật hồ sơ riêng từng bạn & tự động nhận diện tên lớp khi chuyển sang các trang kỹ năng.</span>
+            </div>
+          </div>
+          <div class="bh-item">
+            <div class="bh-icon bh-amber"><i class="fa-solid fa-chart-pie"></i></div>
+            <div>
+              <strong>Bài tập cô giao & Hồ sơ học tập</strong>
+              <span>Xem ngay bài tập tuần này, tổng thời gian học, điểm số, bài viết và bản ghi âm Speaking.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="login-quote-box">
+          <i class="fa-solid fa-quote-left"></i>
+          <div>
+            <p id="login-quote-en" class="lq-en"></p>
+            <p id="login-quote-vi" class="lq-vi"></p>
+            <span class="lq-sig">— Miss Nguyệt ❤️</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right authentication card -->
+      <div class="login-card">
+        <div class="role-switcher" role="tablist">
+          <button type="button" class="role-tab active" data-role="student" id="tab-role-student">
+            <i class="fa-solid fa-user-graduate"></i> Học viên
+          </button>
+          <button type="button" class="role-tab" data-role="teacher" id="tab-role-teacher">
+            <i class="fa-solid fa-chalkboard-user"></i> Giáo viên (Miss Nguyệt)
+          </button>
+        </div>
+
+        <!-- STUDENT LOGIN FORM -->
+        <form id="student-login-form" class="auth-form" autocomplete="on">
+          <div class="form-step-block">
+            <label class="form-label">1. Chọn Khóa học của bạn <span class="req">*</span></label>
+            <div class="level-picker">
+              <button type="button" class="level-tile level-b1 active" data-level="B1" id="pick-level-b1">
+                <span class="lt-badge">B1</span>
+                <span class="lt-title">Khóa VSTEP B1</span>
+                <span class="lt-sub">Mở học liệu B1 & Chung • Khóa B2</span>
+              </button>
+              <button type="button" class="level-tile level-b2" data-level="B2" id="pick-level-b2">
+                <span class="lt-badge">B2</span>
+                <span class="lt-title">Khóa VSTEP B2</span>
+                <span class="lt-sub">Mở học liệu B2 & Chung • Khóa B1</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-step-block">
+            <div class="form-label-row">
+              <label for="login-class-select" class="form-label">2. Chọn Lớp <span class="req">*</span></label>
+              <label class="mini-check">
+                <input type="checkbox" id="toggle-archived-classes" />
+                <span>Hiện cả lớp đã kết thúc</span>
+              </label>
+            </div>
+            <select id="login-class-select" class="form-control" required>
+              <option value="">-- Chọn lớp của bạn --</option>
+            </select>
+          </div>
+
+          <div class="form-step-block">
+            <div class="form-label-row">
+              <label for="login-student-select" class="form-label">3. Chọn Họ và tên <span class="req">*</span></label>
+              <span id="student-email-status-pill" class="email-status-pill hidden"></span>
+            </div>
+            <select id="login-student-select" class="form-control" required disabled>
+              <option value="">-- Vui lòng chọn lớp trước --</option>
+            </select>
+          </div>
+
+          <div class="form-step-block">
+            <label for="login-email-input" class="form-label">4. Nhập Email cá nhân <span class="req">*</span></label>
+            <div class="input-icon-wrap">
+              <i class="fa-regular fa-envelope"></i>
+              <input
+                type="email"
+                id="login-email-input"
+                class="form-control"
+                placeholder="Ví dụ: nguyenvana@gmail.com"
+                required
+              />
+            </div>
+            <p class="form-hint" id="login-email-hint">
+              Lần đầu đăng nhập, email bạn nhập sẽ được gắn cố định để bảo mật hồ sơ học tập riêng của bạn.
+            </p>
+          </div>
+
+          <!-- Inline first-time email confirmation box -->
+          <div id="first-login-confirm-box" class="confirm-email-box hidden">
+            <div class="ceb-title">
+              <i class="fa-solid fa-shield-halved"></i> Xác nhận Email đăng ký lần đầu
+            </div>
+            <p id="confirm-email-desc"></p>
+            <div class="ceb-actions">
+              <button type="button" class="btn btn-emerald" id="btn-confirm-register-email">
+                <i class="fa-solid fa-check"></i> Đúng email của tôi, kích hoạt ngay
+              </button>
+              <button type="button" class="btn btn-ghost" id="btn-cancel-register-email">
+                Sửa lại email
+              </button>
+            </div>
+          </div>
+
+          <div id="student-login-error" class="form-alert error hidden"></div>
+
+          <button type="submit" class="btn btn-primary btn-lg w-100" id="btn-student-submit">
+            <i class="fa-solid fa-right-to-bracket"></i> Mở Hồ Sơ Học Tập
+          </button>
+        </form>
+
+        <!-- TEACHER LOGIN FORM -->
+        <form id="teacher-login-form" class="auth-form hidden">
+          <div class="teacher-login-banner">
+            <img src="miss_nguyet.jpg" alt="Miss Nguyet" />
+            <div>
+              <strong>Chế độ Quản lý & Theo dõi sát sao</strong>
+              <span>Dành riêng cho Miss Nguyệt (mở đủ 30 web B1 & B2, giao bài tập, theo dõi học viên).</span>
+            </div>
+          </div>
+
+          <div class="form-step-block">
+            <label for="teacher-id-input" class="form-label">Mã Giáo viên</label>
+            <div class="input-icon-wrap">
+              <i class="fa-solid fa-id-badge"></i>
+              <input type="text" id="teacher-id-input" class="form-control" placeholder="PTMN hoặc GV" value="PTMN" required />
+            </div>
+          </div>
+
+          <div class="form-step-block">
+            <label for="teacher-key-input" class="form-label">Mật mã quản lý</label>
+            <div class="input-icon-wrap">
+              <i class="fa-solid fa-key"></i>
+              <input type="password" id="teacher-key-input" class="form-control" placeholder="Nhập mã xác thực..." required />
+            </div>
+          </div>
+
+          <label class="mini-check" style="margin-bottom: 14px;">
+            <input type="checkbox" id="teacher-remember-check" checked />
+            <span>Ghi nhớ đăng nhập giáo viên trên máy này</span>
+          </label>
+
+          <div id="teacher-login-error" class="form-alert error hidden"></div>
+
+          <button type="submit" class="btn btn-primary btn-lg w-100" id="btn-teacher-submit">
+            <i class="fa-solid fa-chalkboard-user"></i> Vào Trung Tâm Quản Lý
+          </button>
+        </form>
+
+        <div id="api-version-notice" class="api-notice hidden"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 2. MAIN APPLICATION SHELL (STUDENT MODE & TEACHER MODE)               -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="https://www.facebook.com/nguyetpham28" target="_blank" rel="noopener noreferrer" class="topbar-brand">
+          <img src="miss_nguyet.jpg" alt="Miss Nguyet" class="topbar-avatar" />
+          <div class="topbar-brand-text">
+            <span class="tb-title">E-LEARNING PROFILE</span>
+            <span class="tb-sub">ENGLISH WITH MISS NGUYET</span>
+          </div>
+        </a>
+
+        <div class="topbar-user">
+          <div id="topbar-identity-badge" class="identity-pill"></div>
+          <button type="button" class="btn btn-icon-label" id="btn-refresh-data" title="Đồng bộ dữ liệu mới nhất từ Google Sheet">
+            <i class="fa-solid fa-arrows-rotate"></i>
+            <span class="hide-sm">Làm mới</span>
+          </button>
+          <button type="button" class="btn btn-outline-danger btn-sm" id="btn-logout">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span class="hide-sm">Đăng xuất</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs Bar -->
+      <nav class="main-nav" id="main-nav-bar"></nav>
+    </header>
+
+    <!-- Main Container -->
+    <main class="main-container">
+      <!-- ==================== STUDENT WORKSPACE ==================== -->
+      <div id="student-workspace" class="workspace hidden">
+        <!-- TAB 1: OVERVIEW & ASSIGNMENTS -->
+        <div id="st-view-overview" class="tab-view active">
+          <!-- Hero Welcome Card -->
+          <div id="st-hero-card" class="hero-card"></div>
+
+          <!-- KPI Grid -->
+          <div id="st-kpi-grid" class="kpi-grid"></div>
+
+          <!-- Two-column body: Assignments + Feedback/Skills -->
+          <div class="overview-grid">
+            <div class="panel-card">
+              <div class="panel-head">
+                <div>
+                  <h2><i class="fa-solid fa-thumbtack text-indigo"></i> Bài tập Miss Nguyệt giao</h2>
+                  <p>Trạng thái tự động cập nhật ngay khi bạn vào học và nộp bài trên các trang web kỹ năng.</p>
+                </div>
+                <span id="st-assign-badge" class="count-pill">0 bài</span>
+              </div>
+              <div id="st-assignments-list" class="assignments-stack"></div>
+            </div>
+
+            <div class="side-stack">
+              <!-- Teacher Feedback Card -->
+              <div class="panel-card">
+                <div class="panel-head compact">
+                  <h2><i class="fa-solid fa-heart text-rose"></i> Nhận xét từ Miss Nguyệt</h2>
+                </div>
+                <div id="st-feedback-list" class="feedback-stack"></div>
+              </div>
+
+              <!-- Skill Balance Card -->
+              <div class="panel-card">
+                <div class="panel-head compact">
+                  <h2><i class="fa-solid fa-chart-bar text-emerald"></i> Cân bằng kỹ năng của bạn</h2>
+                </div>
+                <div id="st-skill-bars" class="skill-bars-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recently Studied -->
+          <div class="panel-card" style="margin-top: 20px;">
+            <div class="panel-head compact">
+              <div>
+                <h2><i class="fa-solid fa-clock-rotate-left text-amber"></i> Học tiếp gần đây</h2>
+                <p>Nhấp vào bất kỳ nội dung nào để quay lại học tiếp ngay lập tức.</p>
+              </div>
+              <button type="button" class="btn btn-soft btn-sm" data-jump-tab="st-skills">
+                Xem tất cả kỹ năng <i class="fa-solid fa-arrow-right"></i>
+              </button>
+            </div>
+            <div id="st-recent-modules" class="mini-modules-grid"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: SKILLS & CONTENT NAVIGATOR (STRICT B1/B2 ACCESS) -->
+        <div id="st-view-skills" class="tab-view hidden">
+          <div id="st-level-guard-banner" class="level-banner"></div>
+
+          <div class="catalog-toolbar">
+            <div id="st-skill-pills" class="skill-pills"></div>
+            <div class="search-box">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" id="st-catalog-search" placeholder="Tìm kỹ năng, Part 1/2/3, viết thư, nghe..." />
+            </div>
+          </div>
+
+          <div id="st-catalog-grid" class="modules-grid"></div>
+
+          <!-- Locked notice section (shows strictly locked opposite-level items WITHOUT links) -->
+          <div id="st-locked-section" class="locked-section"></div>
+        </div>
+
+        <!-- TAB 3: LEARNING PORTFOLIO (SUBMISSIONS + SESSION HISTORY) -->
+        <div id="st-view-portfolio" class="tab-view hidden">
+          <div class="subtab-bar">
+            <button type="button" class="subtab-btn active" data-subtab="st-subs">
+              <i class="fa-solid fa-folder-open"></i> Bài đã nộp (Writing / Speaking / Điểm số)
+            </button>
+            <button type="button" class="subtab-btn" data-subtab="st-logs">
+              <i class="fa-solid fa-list-check"></i> Nhật ký phiên học chi tiết
+            </button>
+          </div>
+
+          <div id="st-subpanel-subs" class="subpanel active">
+            <div class="panel-card">
+              <div class="panel-head compact">
+                <div>
+                  <h2>Kho bài làm cá nhân</h2>
+                  <p>Xem lại bài viết Writing, nghe lại bản ghi âm Speaking trên Drive & kết quả Listening/Reading.</p>
+                </div>
+              </div>
+              <div id="st-submissions-list" class="submissions-list"></div>
+            </div>
+          </div>
+
+          <div id="st-subpanel-logs" class="subpanel hidden">
+            <div class="panel-card">
+              <div class="panel-head compact">
+                <div>
+                  <h2>Lịch sử truy cập học tập</h2>
+                  <p>Mọi phiên học của bạn trên các trang web kỹ năng đều được tự động lưu vào hồ sơ này.</p>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Thời gian</th>
+                      <th>Trang kỹ năng</th>
+                      <th>Thời lượng</th>
+                      <th>Nội dung đã học</th>
+                      <th>Kết quả</th>
+                    </tr>
+                  </thead>
+                  <tbody id="st-logs-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TEACHER WORKSPACE ==================== -->
+      <div id="teacher-workspace" class="workspace hidden">
+        <!-- TAB 1: LIVE CLASS RADAR -->
+        <div id="tc-view-radar" class="tab-view active">
+          <div class="teacher-top-banner">
+            <div>
+              <h1><i class="fa-solid fa-radar"></i> Trung Tâm Theo Dõi Học Tập – Miss Nguyệt</h1>
+              <p>Giám sát sát sao thời gian học, tiến độ hoàn thành bài tập, bài viết Writing & bản ghi âm Speaking của tất cả học viên.</p>
+            </div>
+            <div class="teacher-quick-links">
+              <a href="https://englishwithmsnguyet-dev.github.io/classmanagement/" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">
+                <i class="fa-solid fa-clipboard-user"></i> Sổ Điểm Danh
+              </a>
+              <a id="tc-master-sheet-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm hidden">
+                <i class="fa-solid fa-table"></i> Google Sheet Tổng
+              </a>
+              <button type="button" class="btn btn-emerald btn-sm" id="btn-copy-zalo-report">
+                <i class="fa-solid fa-copy"></i> Copy Báo Cáo Zalo
+              </button>
+            </div>
+          </div>
+
+          <div id="tc-kpi-grid" class="kpi-grid"></div>
+
+          <!-- Filters -->
+          <div class="filter-bar">
+            <div class="fg">
+              <label>Khoảng thời gian</label>
+              <select id="tc-days-filter" class="form-control sm">
+                <option value="1">Hôm nay</option>
+                <option value="7" selected>7 ngày gần nhất</option>
+                <option value="14">14 ngày gần nhất</option>
+                <option value="30">30 ngày gần nhất</option>
+                <option value="0">Tất cả lịch sử</option>
+              </select>
+            </div>
+            <div class="fg">
+              <label>Lớp học</label>
+              <select id="tc-class-filter" class="form-control sm"></select>
+            </div>
+            <div class="fg">
+              <label>Mức độ chuyên cần</label>
+              <select id="tc-status-filter" class="form-control sm">
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="none">🔴 Chưa học (0 phút)</option>
+                <option value="low">🟡 Học ít</option>
+                <option value="good">🟢 Chăm chỉ</option>
+              </select>
+            </div>
+            <div class="fg fg-grow">
+              <label>Tìm học viên</label>
+              <input type="text" id="tc-search-student" class="form-control sm" placeholder="Nhập họ tên hoặc email..." />
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Học viên</th>
+                    <th>Lớp / Khóa</th>
+                    <th>Chuyên cần</th>
+                    <th>Thời gian học</th>
+                    <th>Các kỹ năng đã vào</th>
+                    <th>Lần học cuối</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="tc-students-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: HOMEWORK ASSIGNMENT MANAGER -->
+        <div id="tc-view-homework" class="tab-view hidden">
+          <div class="homework-layout">
+            <!-- Create Homework Card -->
+            <div class="panel-card">
+              <div class="panel-head compact">
+                <div>
+                  <h2><i class="fa-solid fa-plus-circle text-indigo"></i> Giao bài tập mới</h2>
+                  <p>Học viên thuộc lớp được giao sẽ thấy ngay trên đầu Hồ sơ học tập.</p>
+                </div>
+              </div>
+              <form id="tc-homework-form" class="hw-form">
+                <div class="form-step-block">
+                  <label class="form-label">Giao cho lớp <span class="req">*</span></label>
+                  <select id="hw-class-select" class="form-control" required></select>
+                </div>
+                <div class="form-step-block">
+                  <label class="form-label">Chọn Trang web kỹ năng <span class="req">*</span></label>
+                  <select id="hw-site-select" class="form-control" required></select>
+                  <p class="form-hint" id="hw-site-level-hint">Tự động lọc đúng trang web phù hợp với trình độ lớp đã chọn.</p>
+                </div>
+                <div class="form-step-block">
+                  <label class="form-label">Tiêu đề bài tập <span class="req">*</span></label>
+                  <input type="text" id="hw-title-input" class="form-control" placeholder="VD: Luyện Speaking Part 1 – Chủ đề Holidays & Work" required />
+                </div>
+                <div class="form-step-block">
+                  <label class="form-label">Yêu cầu cụ thể cho học viên</label>
+                  <textarea id="hw-instructions-input" class="form-control" rows="3" placeholder="VD: Luyện đọc từ vựng và ghi âm tối thiểu 3 câu trả lời trước thứ 6..."></textarea>
+                </div>
+                <div class="form-step-block">
+                  <label class="form-label">Hạn hoàn thành (Deadline)</label>
+                  <input type="date" id="hw-due-input" class="form-control" />
+                </div>
+                <button type="submit" class="btn btn-primary w-100" id="btn-save-homework">
+                  <i class="fa-solid fa-paper-plane"></i> Giao Bài Tập Ngay
+                </button>
+              </form>
+            </div>
+
+            <!-- Active Homework Progress List -->
+            <div class="panel-card">
+              <div class="panel-head compact">
+                <div>
+                  <h2><i class="fa-solid fa-list-check text-emerald"></i> Theo dõi tiến độ bài tập đã giao</h2>
+                  <p>Hệ thống tự động đối chiếu nhật ký học & bài nộp để báo ai đã làm / ai chưa làm.</p>
+                </div>
+                <span id="tc-hw-count" class="count-pill">0 bài đang mở</span>
+              </div>
+              <div id="tc-homework-list" class="tc-homework-stack"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: SUBMISSIONS INBOX -->
+        <div id="tc-view-submissions" class="tab-view hidden">
+          <div class="filter-bar">
+            <div class="fg">
+              <label>Lớp học</label>
+              <select id="tc-sub-class-filter" class="form-control sm"></select>
+            </div>
+            <div class="fg">
+              <label>Kỹ năng</label>
+              <select id="tc-sub-skill-filter" class="form-control sm">
+                <option value="ALL">Tất cả kỹ năng</option>
+                <option value="SPEAKING">🗣️ Speaking (Bản ghi âm)</option>
+                <option value="WRITING">✍️ Writing (Bài viết)</option>
+                <option value="LISTENING">🎧 Listening</option>
+                <option value="READING">📖 Reading</option>
+              </select>
+            </div>
+            <div class="fg fg-grow">
+              <label>Tìm bài nộp</label>
+              <input type="text" id="tc-sub-search" class="form-control sm" placeholder="Tìm theo tên học viên, đề bài hoặc trang web..." />
+            </div>
+          </div>
+          <div class="panel-card">
+            <div id="tc-submissions-list" class="submissions-list"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: STUDENT EMAIL ACCOUNTS -->
+        <div id="tc-view-accounts" class="tab-view hidden">
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2><i class="fa-solid fa-user-shield text-indigo"></i> Quản lý Email & Trình độ học viên</h2>
+                <p>Cô có thể gắn trước email cho học viên, sửa lại khi các bạn gõ nhầm, hoặc xóa trắng để học viên tự đăng ký lại.</p>
+              </div>
+              <div class="fg" style="min-width: 180px;">
+                <select id="tc-acc-class-filter" class="form-control sm"></select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Học viên</th>
+                    <th>Lớp</th>
+                    <th>Khóa</th>
+                    <th>Email đăng nhập</th>
+                    <th>Đăng nhập gần nhất</th>
+                    <th>Cập nhật Email</th>
+                  </tr>
+                </thead>
+                <tbody id="tc-accounts-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: ALL 30 WEBSITES LIBRARY (TEACHER FULL ACCESS) -->
+        <div id="tc-view-library" class="tab-view hidden">
+          <div class="catalog-toolbar">
+            <div id="tc-level-pills" class="skill-pills">
+              <button type="button" class="pill active" data-tclevel="ALL">Tất cả (30 web)</button>
+              <button type="button" class="pill" data-tclevel="B1">📘 Riêng B1</button>
+              <button type="button" class="pill" data-tclevel="B2">📙 Riêng B2</button>
+              <button type="button" class="pill" data-tclevel="BOTH">🌐 Chung B1 & B2</button>
+            </div>
+            <div class="search-box">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" id="tc-catalog-search" placeholder="Tìm nhanh trong 30 trang web..." />
+            </div>
+          </div>
+          <div id="tc-skill-pills" class="skill-pills" style="margin-bottom: 16px;"></div>
+          <div id="tc-catalog-grid" class="modules-grid"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 3. MODAL: STUDENT 360° PROFILE INSPECTOR (FOR TEACHER) / WORK READER  -->
+  <!-- ===================================================================== -->
+  <div id="app-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <div id="modal-title-wrap">
+          <h3 id="modal-title">Chi tiết</h3>
+          <p id="modal-subtitle"></p>
+        </div>
+        <button type="button" class="modal-close" id="modal-close-btn" aria-label="Đóng">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="catalog.js?v=20261205_v1"></script>
+  <script src="app.js?v=20261205_v1"></script>
+</body>
+</html>

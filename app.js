@@ -1,0 +1,1865 @@
+/**
+ * ============================================================================
+ * E-LEARNING PROFILE – ENGLISH WITH MISS NGUYET (Frontend Application v1.0)
+ * - Đăng nhập Học viên bằng Lớp (B1/B2) + Họ tên + Email cá nhân
+ * - Khóa chéo trình độ tuyệt đối: Lớp B1 không truy cập B2, Lớp B2 không truy cập B1
+ * - Đồng bộ SSO 1 lần cho toàn bộ 30 web kỹ năng trên englishwithmsnguyet-dev.github.io
+ * - Trung tâm Quản lý, Giao bài tập & Theo dõi sát sao cho Miss Nguyệt
+ * ============================================================================
+ */
+(function () {
+  'use strict';
+
+  const CFG = window.ELEARNING_CONFIG;
+  const CATALOG = window.LEARNING_CATALOG || [];
+  const SKILL_GROUPS = window.SKILL_GROUPS || [];
+  const QUOTES = window.DAILY_QUOTES || [];
+
+  // ==========================================================================
+  // STATE
+  // ==========================================================================
+  const state = {
+    mode: null, // 'student' | 'teacher'
+    apiReadyV4: true,
+    portalConfig: null, // { classes, registeredMap, activeAssignCount }
+    rosters: JSON.parse(JSON.stringify(window.DEFAULT_ROSTERS || {})),
+    classMeta: JSON.parse(JSON.stringify(window.CLASS_META || {})),
+    registeredMap: {},
+
+    // Login screen state
+    selectedLevel: 'B1',
+    pendingConfirmEmail: null,
+
+    // Student state
+    student: null, // { studentKey, studentName, classCode, level, email }
+    studentProfile: null,
+    studentTab: 'st-overview',
+    studentSkillFilter: 'all',
+    studentSearch: '',
+
+    // Teacher state
+    teacher: null, // { id, key }
+    teacherData: null,
+    teacherTab: 'tc-radar',
+    tcDays: 7,
+    tcClass: 'ALL',
+    tcStatus: 'ALL',
+    tcSearch: '',
+    tcSubClass: 'ALL',
+    tcSubSkill: 'ALL',
+    tcSubSearch: '',
+    tcAccClass: 'ALL',
+    tcLibLevel: 'ALL',
+    tcLibSkill: 'all',
+    tcLibSearch: ''
+  };
+
+  // ==========================================================================
+  // UTILITIES
+  // ==========================================================================
+  function $(id) { return document.getElementById(id); }
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function stripTones(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .toLowerCase()
+      .trim();
+  }
+
+  function slugKey(str) {
+    return stripTones(str).replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  function normalizeSiteToken(str) {
+    return stripTones(str).replace(/[^a-z0-9]/g, '');
+  }
+
+  function inferClassLevel(code) {
+    const c = String(code || '').toUpperCase().trim();
+    if (state.classMeta[c] && state.classMeta[c].level) return state.classMeta[c].level;
+    return /^B2/i.test(c) ? 'B2' : 'B1';
+  }
+
+  function getSkillMeta(skillId) {
+    return SKILL_GROUPS.find(s => s.id === skillId) || SKILL_GROUPS[0];
+  }
+
+  function canStudentAccess(mod, studentLevel) {
+    if (!mod) return false;
+    if (mod.level === 'BOTH') return true;
+    return mod.level === studentLevel;
+  }
+
+  function showToast(msg, type = 'info') {
+    const wrap = $('toast-container');
+    if (!wrap) return;
+    const el = document.createElement('div');
+    el.className = 'toast ' + type;
+    const icon = type === 'success' ? 'fa-circle-check' : (type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-info');
+    el.innerHTML = `<i class="fa-solid ${icon}"></i><span>${esc(msg)}</span>`;
+    wrap.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateX(16px)';
+      el.style.transition = 'all 0.2s';
+      setTimeout(() => el.remove(), 220);
+    }, 3400);
+  }
+
+  // ==========================================================================
+  // API CLIENT (FETCH JSON + JSONP FALLBACK FOR GOOGLE APPS SCRIPT)
+  // ==========================================================================
+  function fetchViaJsonp(url) {
+    return new Promise((resolve, reject) => {
+      const cb = '__elpCb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+      const script = document.createElement('script');
+      let done = false;
+      const cleanup = () => {
+        try { delete window[cb]; } catch (_) { window[cb] = undefined; }
+        if (script.parentNode) script.parentNode.removeChild(script);
+      };
+      const timer = setTimeout(() => {
+        if (!done) {
+          done = true;
+          cleanup();
+          reject(new Error('Kết nối tới máy chủ Google Sheet quá thời gian chờ.'));
+        }
+      }, 22000);
+      window[cb] = (data) => {
+        if (!done) {
+          done = true;
+          clearTimeout(timer);
+          cleanup();
+          resolve(data);
+        }
+      };
+      script.onerror = () => {
+        if (!done) {
+          done = true;
+          clearTimeout(timer);
+          cleanup();
+          reject(new Error('Không thể kết nối tới Google Apps Script.'));
+        }
+      };
+      script.src = url + (url.indexOf('?') === -1 ? '?' : '&') + 'callback=' + encodeURIComponent(cb);
+      document.head.appendChild(script);
+    });
+  }
+
+  async function apiGet(params) {
+    const qs = new URLSearchParams();
+    Object.keys(params || {}).forEach((k) => {
+      if (params[k] !== undefined && params[k] !== null) {
+        qs.set(k, String(params[k]));
+      }
+    });
+    qs.set('_t', String(Date.now()));
+    const url = CFG.API_URL + '?' + qs.toString();
+    try {
+      const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    } catch (_) {
+      return await fetchViaJsonp(url);
+    }
+  }
+
+  // ==========================================================================
+  // SAME-ORIGIN SSO STORAGE FOR ALL 30 GITHUB PAGES SITES
+  // ==========================================================================
+  function writeStudentSSO(student) {
+    try {
+      const payload = {
+        studentKey: student.studentKey,
+        studentName: student.studentName,
+        classCode: student.classCode,
+        level: student.level,
+        email: student.email,
+        isTeacher: false,
+        updatedAt: Date.now()
+      };
+      localStorage.setItem(CFG.SSO_STORAGE_KEY, JSON.stringify(payload));
+    } catch (_) {}
+  }
+
+  function writeTeacherSSO(teacher) {
+    try {
+      const payload = {
+        studentName: teacher.id || 'PTMN',
+        classCode: 'GV',
+        level: 'ALL',
+        email: '',
+        isTeacher: true,
+        updatedAt: Date.now()
+      };
+      localStorage.setItem(CFG.SSO_STORAGE_KEY, JSON.stringify(payload));
+      if (teacher.remember) {
+        localStorage.setItem(CFG.TEACHER_SESSION_KEY, JSON.stringify({ id: teacher.id, key: teacher.key, savedAt: Date.now() }));
+      }
+    } catch (_) {}
+  }
+
+  function clearSSO() {
+    try {
+      localStorage.removeItem(CFG.SSO_STORAGE_KEY);
+      localStorage.removeItem(CFG.TEACHER_SESSION_KEY);
+    } catch (_) {}
+  }
+
+  function seedChildSiteLocalStorage(mod, identity) {
+    if (!mod || !identity) return;
+    const name = identity.studentName || '';
+    const cls = identity.classCode || '';
+    if (!name) return;
+
+    try {
+      // Seed các key riêng của trang web đích trên cùng origin github.io
+      (mod.storageKeys || []).forEach((spec) => {
+        if (spec.indexOf('pair:') === 0) {
+          const parts = spec.slice(5).split('|');
+          if (parts[0]) localStorage.setItem(parts[0], name);
+          if (parts[1] && cls) localStorage.setItem(parts[1], cls);
+        } else if (spec.indexOf('json:') === 0) {
+          const k = spec.slice(5);
+          const existing = JSON.parse(localStorage.getItem(k) || '{}');
+          existing.name = name;
+          existing.studentName = name;
+          existing.fullName = name;
+          existing.class = cls;
+          existing.classCode = cls;
+          existing.className = cls;
+          existing.studentClass = cls;
+          localStorage.setItem(k, JSON.stringify(existing));
+        }
+      });
+
+      // Seed luôn cache tab của vstep_access_tracker cho site đích
+      if (!identity.isTeacher) {
+        sessionStorage.setItem('vstep_unified_login_cache_' + mod.id, JSON.stringify({
+          studentName: name,
+          classCode: cls,
+          updatedAt: Date.now()
+        }));
+      } else {
+        localStorage.setItem('vstep_unified_teacher_flag_' + mod.id, '1');
+      }
+    } catch (_) {}
+  }
+
+  function launchModule(modId, openInNewTab) {
+    const mod = CATALOG.find(m => m.id === modId);
+    if (!mod) return;
+
+    // CHẶN TUYỆT ĐỐI HỌC VIÊN TRUY CẬP TRÁI TRÌNH ĐỘ B1 <-> B2
+    if (state.mode === 'student' && state.student) {
+      if (!canStudentAccess(mod, state.student.level)) {
+        showToast(
+          `Nội dung này chỉ dành cho Khóa ${mod.level}. Tài khoản của bạn thuộc Khóa ${state.student.level}!`,
+          'error'
+        );
+        return;
+      }
+      writeStudentSSO(state.student);
+      seedChildSiteLocalStorage(mod, state.student);
+    } else if (state.mode === 'teacher' && state.teacher) {
+      writeTeacherSSO(state.teacher);
+      seedChildSiteLocalStorage(mod, { studentName: state.teacher.id, classCode: 'GV', isTeacher: true });
+    }
+
+    const targetUrl = mod.url + (mod.url.indexOf('#') === -1 ? '#from=elearning-profile' : '');
+    if (openInNewTab) {
+      window.open(targetUrl, '_blank', 'noopener');
+    } else {
+      window.location.href = targetUrl;
+    }
+  }
+
+  // ==========================================================================
+  // BOOTSTRAP & PORTAL CONFIG
+  // ==========================================================================
+  async function loadPortalConfig() {
+    try {
+      const res = await apiGet({ action: 'portal_config' });
+      if (res && res.ok && Array.isArray(res.classes)) {
+        state.apiReadyV4 = true;
+        state.portalConfig = res;
+        state.registeredMap = res.registeredMap || {};
+        res.classes.forEach((c) => {
+          state.rosters[c.code] = c.students || [];
+          state.classMeta[c.code] = Object.assign({}, state.classMeta[c.code] || {}, {
+            code: c.code,
+            level: c.level || inferClassLevel(c.code),
+            active: !!c.active
+          });
+        });
+        $('api-version-notice').classList.add('hidden');
+      } else {
+        // Apps Script chưa cập nhật lên v4.0 (vẫn đang chạy v3.1)
+        state.apiReadyV4 = false;
+        showApiUpgradeNotice();
+      }
+    } catch (_) {
+      // Mạng chậm hoặc chưa cập nhật
+    }
+    populateLoginClasses();
+  }
+
+  function showApiUpgradeNotice() {
+    const el = $('api-version-notice');
+    if (!el) return;
+    el.innerHTML = `
+      <i class="fa-solid fa-triangle-exclamation"></i>
+      <strong>Lưu ý cho Miss Nguyệt:</strong> Google Apps Script đang chạy bản cũ (v3.1).
+      Cô hãy dán file <code>GOOGLE_SHEET_ACCESS_LOGGER.gs</code> bản <strong>v4.0</strong> vào Google Sheet Tổng và bấm <em>Deploy → New version</em> để kích hoạt đăng nhập Email & Giao bài tập nhé!
+    `;
+    el.classList.remove('hidden');
+  }
+
+  function renderLoginQuote() {
+    if (!QUOTES.length) return;
+    const idx = Math.floor(Date.now() / (1000 * 60 * 60 * 24)) % QUOTES.length;
+    const q = QUOTES[idx];
+    $('login-quote-en').textContent = `"${q.en}"`;
+    $('login-quote-vi').textContent = `"${q.vi}"`;
+  }
+
+  function populateLoginClasses() {
+    const sel = $('login-class-select');
+    const showArchived = $('toggle-archived-classes').checked;
+    const lvl = state.selectedLevel;
+
+    const classCodes = Object.keys(state.rosters).filter((code) => {
+      const meta = state.classMeta[code] || { level: inferClassLevel(code), active: true };
+      if (meta.level !== lvl) return false;
+      if (!showArchived && meta.active === false) return false;
+      return true;
+    });
+
+    // Sắp xếp lớp đang học lên trước
+    classCodes.sort((a, b) => {
+      const actA = (state.classMeta[a] && state.classMeta[a].active) ? 0 : 1;
+      const actB = (state.classMeta[b] && state.classMeta[b].active) ? 0 : 1;
+      if (actA !== actB) return actA - actB;
+      return a.localeCompare(b);
+    });
+
+    const prevVal = sel.value;
+    sel.innerHTML = `<option value="">-- Chọn lớp Khóa ${lvl} --</option>` + classCodes.map((code) => {
+      const meta = state.classMeta[code] || {};
+      const suffix = meta.active === false ? ' (Đã kết thúc)' : (meta.schedule ? ` • ${meta.schedule}` : '');
+      return `<option value="${esc(code)}">${esc(code)} (${lvl})${esc(suffix)}</option>`;
+    }).join('');
+
+    if (classCodes.includes(prevVal)) {
+      sel.value = prevVal;
+    } else if (classCodes.length === 1) {
+      sel.value = classCodes[0];
+    }
+    populateLoginStudents();
+  }
+
+  function populateLoginStudents() {
+    const cls = $('login-class-select').value;
+    const stSel = $('login-student-select');
+    const pill = $('student-email-status-pill');
+    pill.classList.add('hidden');
+    hideFirstLoginConfirm();
+
+    if (!cls || !state.rosters[cls]) {
+      stSel.disabled = true;
+      stSel.innerHTML = '<option value="">-- Vui lòng chọn lớp trước --</option>';
+      return;
+    }
+
+    const students = state.rosters[cls] || [];
+    stSel.disabled = false;
+    stSel.innerHTML = '<option value="">-- Chọn Họ và tên của bạn --</option>' +
+      students.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
+  }
+
+  function updateStudentEmailPill() {
+    const cls = $('login-class-select').value;
+    const name = $('login-student-select').value;
+    const pill = $('student-email-status-pill');
+    const hint = $('login-email-hint');
+    hideFirstLoginConfirm();
+
+    if (!cls || !name) {
+      pill.classList.add('hidden');
+      return;
+    }
+    const key = cls + '|' + slugKey(name);
+    if (state.registeredMap[key]) {
+      pill.className = 'email-status-pill registered';
+      pill.innerHTML = '<i class="fa-solid fa-lock"></i> Đã đăng ký email';
+      hint.textContent = 'Nhập đúng địa chỉ email bạn đã đăng ký ở lần đầu để mở hồ sơ.';
+    } else {
+      pill.className = 'email-status-pill new';
+      pill.innerHTML = '<i class="fa-solid fa-sparkles"></i> Đăng nhập lần đầu';
+      hint.textContent = 'Lần đầu đăng nhập: nhập email cá nhân của bạn (VD: @gmail.com) để kích hoạt & bảo vệ hồ sơ.';
+    }
+  }
+
+  function hideFirstLoginConfirm() {
+    state.pendingConfirmEmail = null;
+    $('first-login-confirm-box').classList.add('hidden');
+  }
+
+  function showLoginError(elId, msg) {
+    const el = $(elId);
+    if (!msg) {
+      el.classList.add('hidden');
+      el.textContent = '';
+      return;
+    }
+    el.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i><span>${esc(msg)}</span>`;
+    el.classList.remove('hidden');
+  }
+
+  // ==========================================================================
+  // STUDENT LOGIN FLOW (WITH EMAIL VERIFICATION & FIRST-TIME BINDING)
+  // ==========================================================================
+  async function submitStudentLogin(registerMode) {
+    showLoginError('student-login-error', '');
+    const level = state.selectedLevel;
+    const classCode = $('login-class-select').value;
+    const studentName = $('login-student-select').value;
+    const email = ($('login-email-input').value || '').trim().toLowerCase();
+
+    if (!classCode || !studentName) {
+      showLoginError('student-login-error', 'Vui lòng chọn đầy đủ Lớp và Họ tên học viên.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      showLoginError('student-login-error', 'Vui lòng nhập đúng định dạng Email (ví dụ: tenban@gmail.com).');
+      return;
+    }
+
+    const btn = $('btn-student-submit');
+    const confirmBtn = $('btn-confirm-register-email');
+    btn.disabled = true;
+    if (confirmBtn) confirmBtn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xác thực Email...';
+
+    try {
+      const res = await apiGet({
+        action: 'student_login',
+        level,
+        classCode,
+        studentName,
+        email,
+        registerMode: registerMode ? '1' : '0'
+      });
+
+      if (!res || (!res.ok && !res.code && res.service)) {
+        // Apps Script chưa lên v4.0
+        showApiUpgradeNotice();
+        showLoginError(
+          'student-login-error',
+          'Hệ thống Google Sheet chưa được nâng cấp lên v4.0 nên chưa thể xác thực Email. Vui lòng báo Miss Nguyệt cập nhật Apps Script (mất 1 phút).'
+        );
+        return;
+      }
+
+      if (res.ok && res.student) {
+        hideFirstLoginConfirm();
+        state.mode = 'student';
+        state.student = res.student;
+        writeStudentSSO(res.student);
+        showToast(
+          res.isNew
+            ? `Đã kích hoạt hồ sơ với email ${res.student.email}!`
+            : `Chào mừng ${res.student.studentName} quay trở lại!`,
+          'success'
+        );
+        enterStudentApp();
+        return;
+      }
+
+      if (res.code === 'NEEDS_CONFIRM') {
+        state.pendingConfirmEmail = email;
+        $('confirm-email-desc').innerHTML = `
+          Đây là lần đăng nhập đầu tiên của <strong>${esc(studentName)} (${esc(classCode)} – Khóa ${esc(level)})</strong>.<br>
+          Vui lòng kiểm tra kỹ địa chỉ email: <strong>${esc(email)}</strong>. Sau khi xác nhận, bạn sẽ dùng đúng email này cho các lần đăng nhập sau.
+        `;
+        $('first-login-confirm-box').classList.remove('hidden');
+        return;
+      }
+
+      showLoginError('student-login-error', res.error || 'Không thể đăng nhập. Vui lòng thử lại.');
+    } catch (err) {
+      showLoginError('student-login-error', err.message || 'Lỗi kết nối máy chủ.');
+    } finally {
+      btn.disabled = false;
+      if (confirmBtn) confirmBtn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Mở Hồ Sơ Học Tập';
+    }
+  }
+
+  // ==========================================================================
+  // TEACHER LOGIN FLOW
+  // ==========================================================================
+  async function submitTeacherLogin(evt) {
+    if (evt) evt.preventDefault();
+    showLoginError('teacher-login-error', '');
+    const id = ($('teacher-id-input').value || '').trim().toUpperCase();
+    const key = ($('teacher-key-input').value || '').trim();
+    const remember = $('teacher-remember-check').checked;
+
+    if (!['PTMN', 'GV', 'MISSNGUYET', 'ADMIN'].includes(id)) {
+      showLoginError('teacher-login-error', 'Mã giáo viên không đúng (nhập PTMN hoặc GV).');
+      return;
+    }
+    if (key !== CFG.TEACHER_KEY) {
+      showLoginError('teacher-login-error', 'Mật mã quản lý chưa chính xác.');
+      return;
+    }
+
+    state.mode = 'teacher';
+    state.teacher = { id, key, remember };
+    writeTeacherSSO(state.teacher);
+    showToast('Đăng nhập chế độ Giáo viên thành công!', 'success');
+    enterTeacherApp();
+  }
+
+  // ==========================================================================
+  // STUDENT APPLICATION VIEW
+  // ==========================================================================
+  function enterStudentApp() {
+    $('login-screen').classList.add('hidden');
+    $('app-shell').classList.remove('hidden');
+    $('student-workspace').classList.remove('hidden');
+    $('teacher-workspace').classList.add('hidden');
+
+    const st = state.student;
+    const badge = $('topbar-identity-badge');
+    badge.className = 'identity-pill ' + (st.level === 'B2' ? 'b2' : 'b1');
+    badge.innerHTML = `
+      <i class="fa-solid fa-user-graduate"></i>
+      <span>${esc(st.studentName)}</span>
+      <span>•</span>
+      <span>${esc(st.classCode)} (${esc(st.level)})</span>
+    `;
+
+    renderStudentNav();
+    switchStudentTab('st-overview');
+    renderStudentSkillPills();
+    renderStudentCatalog(); // Hiện ngay các kỹ năng trong lúc tải thống kê
+    loadStudentProfileData();
+  }
+
+  function renderStudentNav() {
+    const pendingHw = (state.studentProfile && state.studentProfile.assignments || [])
+      .filter(a => a.progress && a.progress.status !== 'done').length;
+    const nav = $('main-nav-bar');
+    nav.innerHTML = `
+      <button type="button" class="nav-tab ${state.studentTab === 'st-overview' ? 'active' : ''}" data-sttab="st-overview">
+        <i class="fa-solid fa-house-user"></i> Hồ sơ & Bài tập
+        ${pendingHw > 0 ? `<span class="nav-badge">${pendingHw}</span>` : ''}
+      </button>
+      <button type="button" class="nav-tab ${state.studentTab === 'st-skills' ? 'active' : ''}" data-sttab="st-skills">
+        <i class="fa-solid fa-compass"></i> Chọn Kỹ Năng & Nội Dung (${esc(state.student.level)})
+      </button>
+      <button type="button" class="nav-tab ${state.studentTab === 'st-portfolio' ? 'active' : ''}" data-sttab="st-portfolio">
+        <i class="fa-solid fa-folder-open"></i> Bài đã nộp & Nhật ký học
+      </button>
+    `;
+    nav.querySelectorAll('[data-sttab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchStudentTab(btn.getAttribute('data-sttab')));
+    });
+  }
+
+  function switchStudentTab(tabId) {
+    state.studentTab = tabId;
+    document.querySelectorAll('#student-workspace .tab-view').forEach(v => v.classList.add('hidden'));
+    const map = {
+      'st-overview': 'st-view-overview',
+      'st-skills': 'st-view-skills',
+      'st-portfolio': 'st-view-portfolio'
+    };
+    const target = $(map[tabId]);
+    if (target) target.classList.remove('hidden');
+    renderStudentNav();
+  }
+
+  async function loadStudentProfileData() {
+    const st = state.student;
+    if (!st) return;
+    const refreshBtn = $('btn-refresh-data');
+    refreshBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span class="hide-sm">Đang tải...</span>';
+
+    try {
+      const res = await apiGet({
+        action: 'student_profile',
+        classCode: st.classCode,
+        studentName: st.studentName,
+        email: st.email
+      });
+
+      if (res && res.ok) {
+        state.studentProfile = res;
+        if (res.student && res.student.level) {
+          state.student.level = res.student.level;
+          writeStudentSSO(state.student);
+        }
+        renderStudentDashboard();
+      } else if (res && res.code === 'AUTH_INVALID') {
+        showToast(res.error || 'Phiên đăng nhập đã hết hạn.', 'error');
+        logoutAll();
+      } else {
+        showToast((res && res.error) || 'Không tải được dữ liệu hồ sơ từ Google Sheet.', 'error');
+      }
+    } catch (err) {
+      showToast('Không thể kết nối Google Sheet: ' + err.message, 'error');
+    } finally {
+      refreshBtn.innerHTML = '<i class="fa-solid fa-arrows-rotate"></i> <span class="hide-sm">Làm mới</span>';
+    }
+  }
+
+  function renderStudentDashboard() {
+    const st = state.student;
+    const p = state.studentProfile;
+    if (!st || !p) return;
+
+    const sum = p.summary || {};
+    const lvl = st.level;
+
+    // 1. Hero Card
+    const hero = $('st-hero-card');
+    hero.className = 'hero-card ' + (lvl === 'B2' ? 'level-b2' : 'level-b1');
+    hero.innerHTML = `
+      <div>
+        <span class="hero-pill">
+          <i class="fa-solid fa-shield-check"></i> LỘ TRÌNH KHÓA ${esc(lvl)} • LỚP ${esc(st.classCode)}
+        </span>
+        <h1>Xin chào, ${esc(st.studentName)}! 👋</h1>
+        <p>Email hồ sơ: <strong>${esc(st.email)}</strong> • Bạn đang có <strong>${CATALOG.filter(m => canStudentAccess(m, lvl)).length}</strong> trang học liệu chuẩn dành cho Khóa ${esc(lvl)}.</p>
+      </div>
+      <div class="hero-actions">
+        <button type="button" class="hero-btn" id="hero-go-skills">
+          <i class="fa-solid fa-rocket"></i> Chọn Kỹ Năng Để Học Ngay
+        </button>
+      </div>
+    `;
+    $('hero-go-skills').addEventListener('click', () => switchStudentTab('st-skills'));
+
+    // 2. KPI Grid
+    const hwTotal = sum.assignmentsTotal || 0;
+    const hwDone = sum.assignmentsDone || 0;
+    $('st-kpi-grid').innerHTML = `
+      <div class="kpi-card indigo">
+        <span class="kpi-label"><i class="fa-solid fa-clock"></i> Tuần này (7 ngày)</span>
+        <span class="kpi-val">${esc(sum.totalTime7Text || '0 phút')}</span>
+        <span class="kpi-sub">${sum.totalSessions7 || 0} phiên • ${sum.activeDays7 || 0}/7 ngày có học</span>
+      </div>
+      <div class="kpi-card emerald">
+        <span class="kpi-label"><i class="fa-solid fa-fire"></i> Chuỗi học đều</span>
+        <span class="kpi-val">${sum.streakDays || 0} ngày</span>
+        <span class="kpi-sub">Tổng tích lũy: ${esc(sum.totalTimeAllText || '0 phút')}</span>
+      </div>
+      <div class="kpi-card amber">
+        <span class="kpi-label"><i class="fa-solid fa-list-check"></i> Bài tập cô giao</span>
+        <span class="kpi-val">${hwDone} / ${hwTotal}</span>
+        <span class="kpi-sub">${hwTotal === 0 ? 'Chưa có bài giao mới' : (hwDone === hwTotal ? 'Tuyệt vời! Đã xong hết 🎉' : `Còn ${hwTotal - hwDone} bài cần hoàn thành`)}</span>
+      </div>
+      <div class="kpi-card rose">
+        <span class="kpi-label"><i class="fa-solid fa-file-audio"></i> Bài đã lưu hồ sơ</span>
+        <span class="kpi-val">${sum.submissionsCount || 0} bài</span>
+        <span class="kpi-sub">Writing, ghi âm Speaking & điểm thi</span>
+      </div>
+    `;
+
+    // 3. Assignments List
+    const assigns = p.assignments || [];
+    $('st-assign-badge').textContent = `${assigns.length} bài`;
+    const assignWrap = $('st-assignments-list');
+    if (!assigns.length) {
+      assignWrap.innerHTML = `
+        <div class="empty-box">
+          <i class="fa-solid fa-circle-check"></i>
+          Hiện chưa có bài tập bắt buộc nào từ Miss Nguyệt. Bạn hãy vào mục <strong>Chọn Kỹ Năng</strong> để tự luyện thêm nhé!
+        </div>
+      `;
+    } else {
+      assignWrap.innerHTML = assigns.map((a) => {
+        const pr = a.progress || { status: 'pending', minutes: 0, submissionsCount: 0 };
+        const stLabel = pr.status === 'done'
+          ? '<span class="status-badge done"><i class="fa-solid fa-circle-check"></i> Đã hoàn thành</span>'
+          : (pr.status === 'in_progress'
+            ? '<span class="status-badge in_progress"><i class="fa-solid fa-hourglass-half"></i> Đang làm</span>'
+            : '<span class="status-badge pending"><i class="fa-regular fa-circle"></i> Chưa làm</span>');
+        const mod = CATALOG.find(m => m.id === a.siteId || normalizeSiteToken(m.siteName) === normalizeSiteToken(a.siteName));
+        const canOpen = mod && canStudentAccess(mod, lvl);
+
+        return `
+          <div class="hw-card ${pr.status}">
+            <div class="hw-card-top">
+              <div>
+                <div class="hw-title">${esc(a.title)}</div>
+                <span class="hw-site-tag"><i class="fa-solid fa-globe"></i> ${esc(mod ? mod.title : a.siteName)}</span>
+              </div>
+              ${stLabel}
+            </div>
+            ${a.instructions ? `<p class="hw-desc">${esc(a.instructions)}</p>` : ''}
+            <div class="hw-footer">
+              <div class="hw-meta">
+                <span><i class="fa-regular fa-calendar"></i> Hạn: <strong>${esc(a.dueDate || 'Trong tuần')}</strong></span>
+                <span><i class="fa-regular fa-clock"></i> Đã học: <strong>${pr.minutes || 0} phút</strong>${pr.submissionsCount ? ` • ${pr.submissionsCount} bài nộp` : ''}</span>
+              </div>
+              ${canOpen ? `
+                <button type="button" class="btn btn-primary btn-sm" data-launch-mod="${esc(mod.id)}">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i> Vào làm bài ngay
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+      assignWrap.querySelectorAll('[data-launch-mod]').forEach((b) => {
+        b.addEventListener('click', () => launchModule(b.getAttribute('data-launch-mod'), false));
+      });
+    }
+
+    // 4. Teacher Feedbacks
+    const fbs = p.feedbacks || [];
+    const fbWrap = $('st-feedback-list');
+    if (!fbs.length) {
+      fbWrap.innerHTML = `<div class="empty-box" style="padding: 18px 10px;"><i class="fa-regular fa-comment-dots"></i>Chưa có nhận xét mới từ Miss Nguyệt.</div>`;
+    } else {
+      fbWrap.innerHTML = fbs.map((fb) => `
+        <div class="fb-item">
+          <p class="fb-note">“${esc(fb.note)}”</p>
+          <span class="fb-time"><i class="fa-solid fa-heart"></i> Miss Nguyệt • ${esc(fb.createdAt)}</span>
+        </div>
+      `).join('');
+    }
+
+    // 5. Skill Balance Bars
+    const skStats = p.skillStats || {};
+    const skillsToPlot = SKILL_GROUPS.filter(g => g.id !== 'all');
+    const maxMin = Math.max(30, ...skillsToPlot.map(g => (skStats[g.id] && skStats[g.id].minutes) || 0));
+    $('st-skill-bars').innerHTML = skillsToPlot.map((g) => {
+      const d = skStats[g.id] || { minutes: 0, sessions: 0 };
+      const pct = Math.min(100, Math.round((d.minutes / maxMin) * 100));
+      return `
+        <div class="sb-row">
+          <div class="sb-top">
+            <span><i class="${g.icon}" style="color:${g.color}; width:18px;"></i> ${esc(g.short)}</span>
+            <span style="color:var(--text-muted);">${d.minutes} phút (${d.sessions} buổi)</span>
+          </div>
+          <div class="sb-track">
+            <div class="sb-fill" style="width:${pct}%; background:${g.color};"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // 6. Recently Studied Modules
+    renderStudentRecentModules();
+
+    // 7. Re-render Catalog (with live studied stats & assigned badges) & Portfolio
+    renderStudentCatalog();
+    renderStudentPortfolio();
+    renderStudentNav();
+  }
+
+  function renderStudentRecentModules() {
+    const st = state.student;
+    const p = state.studentProfile;
+    const wrap = $('st-recent-modules');
+    const websites = (p && p.websites) || [];
+
+    const matchedMods = [];
+    websites.forEach((w) => {
+      const tok = normalizeSiteToken(w.siteName);
+      const mod = CATALOG.find(m => normalizeSiteToken(m.siteName) === tok || normalizeSiteToken(m.id) === tok);
+      if (mod && canStudentAccess(mod, st.level) && !matchedMods.some(x => x.mod.id === mod.id)) {
+        matchedMods.push({ mod, stat: w });
+      }
+    });
+
+    if (!matchedMods.length) {
+      // Gợi ý 3 bài khởi đầu phù hợp trình độ
+      const starter = CATALOG.filter(m => canStudentAccess(m, st.level)).slice(0, 3);
+      wrap.innerHTML = starter.map(m => renderModuleCardHtml(m, null, false)).join('');
+    } else {
+      wrap.innerHTML = matchedMods.slice(0, 3).map(x => renderModuleCardHtml(x.mod, x.stat, false)).join('');
+    }
+
+    wrap.querySelectorAll('[data-launch-mod]').forEach((btn) => {
+      btn.addEventListener('click', () => launchModule(btn.getAttribute('data-launch-mod'), btn.getAttribute('data-newtab') === '1'));
+    });
+  }
+
+  function renderStudentSkillPills() {
+    const wrap = $('st-skill-pills');
+    wrap.innerHTML = SKILL_GROUPS.map((g) => `
+      <button type="button" class="pill ${state.studentSkillFilter === g.id ? 'active' : ''}" data-stskill="${g.id}">
+        <i class="${g.icon}"></i> ${esc(g.short)}
+      </button>
+    `).join('');
+    wrap.querySelectorAll('[data-stskill]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.studentSkillFilter = btn.getAttribute('data-stskill');
+        renderStudentSkillPills();
+        renderStudentCatalog();
+      });
+    });
+  }
+
+  function getStudentSiteStatMap() {
+    const map = {};
+    const list = (state.studentProfile && state.studentProfile.websites) || [];
+    list.forEach((w) => {
+      map[normalizeSiteToken(w.siteName)] = w;
+    });
+    return map;
+  }
+
+  function getStudentAssignedSiteTokens() {
+    const set = {};
+    const assigns = (state.studentProfile && state.studentProfile.assignments) || [];
+    assigns.forEach((a) => {
+      if (a.progress && a.progress.status === 'done') return;
+      if (a.siteId) set[normalizeSiteToken(a.siteId)] = true;
+      if (a.siteName) set[normalizeSiteToken(a.siteName)] = true;
+    });
+    return set;
+  }
+
+  function renderModuleCardHtml(mod, stat, isAssigned, isTeacherView) {
+    const sk = getSkillMeta(mod.skill);
+    const lvlText = mod.level === 'BOTH' ? 'B1 & B2' : `Khóa ${mod.level}`;
+    const statHtml = stat
+      ? `<span class="mod-stat studied"><i class="fa-solid fa-circle-check"></i> Đã học ${stat.minutes}p (${stat.sessions} buổi)</span>`
+      : `<span class="mod-stat">${isTeacherView ? esc(mod.siteName) : 'Chưa vào học'}</span>`;
+
+    return `
+      <div class="module-card ${isAssigned ? 'assigned' : ''}">
+        <div class="mod-head">
+          <div class="mod-icon" style="background:${sk.color};"><i class="${sk.icon}"></i></div>
+          <div class="mod-badges">
+            ${isAssigned ? '<span class="hw-ribbon"><i class="fa-solid fa-thumbtack"></i> Bài cô giao</span>' : ''}
+            <span class="lvl-tag ${mod.level}">${lvlText}</span>
+          </div>
+        </div>
+        <h3 class="mod-title">${esc(mod.title)}</h3>
+        <p class="mod-sub">${esc(mod.subtitle)}</p>
+        <div class="mod-foot">
+          ${statHtml}
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-primary btn-xs" data-launch-mod="${esc(mod.id)}" data-newtab="${isTeacherView ? '1' : '0'}">
+              Vào học <i class="fa-solid fa-arrow-right"></i>
+            </button>
+            <button type="button" class="btn btn-ghost btn-xs" data-launch-mod="${esc(mod.id)}" data-newtab="1" title="Mở trong tab mới">
+              <i class="fa-solid fa-up-right-from-square"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderStudentCatalog() {
+    const st = state.student;
+    if (!st) return;
+    const lvl = st.level;
+    const blockedLvl = lvl === 'B1' ? 'B2' : 'B1';
+
+    const banner = $('st-level-guard-banner');
+    banner.className = 'level-banner ' + (lvl === 'B2' ? 'b2' : 'b1');
+    banner.innerHTML = `
+      <div>
+        <i class="fa-solid fa-shield-halved"></i>
+        <strong>Lộ trình riêng cho Lớp ${esc(st.classCode)} (Khóa ${esc(lvl)}):</strong>
+        Bạn được mở toàn bộ học liệu <strong>${esc(lvl)} & Kỹ năng chung</strong>. Toàn bộ nội dung riêng của <strong>Khóa ${blockedLvl}</strong> đã được khóa tự động.
+      </div>
+      <span class="count-pill">${CATALOG.filter(m => canStudentAccess(m, lvl)).length} trang học liệu đang mở</span>
+    `;
+
+    const statMap = getStudentSiteStatMap();
+    const assignedSet = getStudentAssignedSiteTokens();
+    const q = stripTones(state.studentSearch);
+
+    // CHỈ lọc những module học viên ĐƯỢC PHÉP TRUY CẬP
+    const allowedMods = CATALOG.filter((m) => {
+      if (!canStudentAccess(m, lvl)) return false;
+      if (state.studentSkillFilter !== 'all' && m.skill !== state.studentSkillFilter) return false;
+      if (q) {
+        const hay = stripTones(`${m.title} ${m.subtitle} ${m.siteName} ${(m.tags || []).join(' ')}`);
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const grid = $('st-catalog-grid');
+    if (!allowedMods.length) {
+      grid.innerHTML = `<div class="panel-card empty-box" style="grid-column:1/-1;"><i class="fa-solid fa-magnifying-glass"></i>Không tìm thấy nội dung phù hợp với từ khóa của bạn.</div>`;
+    } else {
+      grid.innerHTML = allowedMods.map((m) => {
+        const stat = statMap[normalizeSiteToken(m.siteName)] || statMap[normalizeSiteToken(m.id)] || null;
+        const isAss = !!(assignedSet[normalizeSiteToken(m.id)] || assignedSet[normalizeSiteToken(m.siteName)]);
+        return renderModuleCardHtml(m, stat, isAss, false);
+      }).join('');
+
+      grid.querySelectorAll('[data-launch-mod]').forEach((btn) => {
+        btn.addEventListener('click', () => launchModule(btn.getAttribute('data-launch-mod'), btn.getAttribute('data-newtab') === '1'));
+      });
+    }
+
+    // Khu vực thông báo các nội dung thuộc trình độ đối lập ĐÃ BỊ KHÓA (tuyệt đối không gắn URL!)
+    const lockedMods = CATALOG.filter(m => !canStudentAccess(m, lvl));
+    $('st-locked-section').innerHTML = `
+      <div class="locked-head">
+        <i class="fa-solid fa-lock"></i>
+        <span>Nội dung dành riêng cho Khóa ${blockedLvl} (${lockedMods.length} trang – Đã khóa với tài khoản ${esc(lvl)})</span>
+      </div>
+      <div class="locked-chips">
+        ${lockedMods.map(m => `<span class="locked-chip" title="Chỉ mở cho học viên Khóa ${blockedLvl}"><i class="fa-solid fa-lock"></i> ${esc(m.title)}</span>`).join('')}
+      </div>
+    `;
+  }
+
+  function renderStudentPortfolio() {
+    const p = state.studentProfile;
+    if (!p) return;
+
+    // Submissions
+    const subs = p.submissions || [];
+    const subWrap = $('st-submissions-list');
+    if (!subs.length) {
+      subWrap.innerHTML = `<div class="empty-box"><i class="fa-regular fa-folder-open"></i>Chưa có bài nộp chi tiết nào được ghi nhận. Khi bạn viết bài Writing, ghi âm Speaking hoặc làm bài Listening/Reading, kết quả sẽ tự động lưu tại đây!</div>`;
+    } else {
+      subWrap.innerHTML = subs.map((s) => renderSubmissionCardHtml(s, false)).join('');
+      bindSubmissionModalTriggers(subWrap, subs);
+    }
+
+    // Logs
+    const logs = p.recentLogs || [];
+    const tbody = $('st-logs-tbody');
+    if (!logs.length) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:28px; color:var(--text-muted);">Chưa có lịch sử phiên học nào.</td></tr>`;
+    } else {
+      tbody.innerHTML = logs.map((l) => `
+        <tr>
+          <td style="white-space:nowrap;"><strong>${esc(l.startTime)}</strong></td>
+          <td><span class="hw-site-tag">${esc(l.siteName)}</span></td>
+          <td style="white-space:nowrap; font-weight:700; color:var(--emerald);">${esc(l.durationText || (l.durationMin + ' phút'))}</td>
+          <td>${esc(l.content || '—')}</td>
+          <td>${esc(l.result || '—')}</td>
+        </tr>
+      `).join('');
+    }
+  }
+
+  function renderSubmissionCardHtml(s, showStudentHeader) {
+    const audioHtml = (s.audioLinks || []).map((a, idx) => `
+      <button type="button" class="btn btn-soft btn-xs" data-play-audio="${esc(a.previewUrl)}" data-audio-label="${esc(a.label || 'Bản ghi âm ' + (idx + 1))}">
+        <i class="fa-solid fa-play"></i> Nghe: ${esc(a.label || 'Ghi âm ' + (idx + 1))}
+      </button>
+      <a href="${esc(a.viewUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs">
+        <i class="fa-brands fa-google-drive"></i> Mở Drive
+      </a>
+    `).join('');
+
+    return `
+      <div class="sub-card">
+        <div class="sub-card-top">
+          <div>
+            <strong>${showStudentHeader ? `${esc(s.studentName)} (${esc(s.classCode)}) • ` : ''}${esc(s.siteName)}</strong>
+            <div class="sub-meta-line">
+              <i class="fa-regular fa-clock"></i> ${esc(s.time)}
+              ${s.skill ? ` • <strong>${esc(s.skill)}</strong>` : ''}
+              ${s.topic ? ` • ${esc(s.topic)}` : ''}
+            </div>
+          </div>
+          ${s.result ? `<span class="status-badge done">${esc(s.result)}</span>` : ''}
+        </div>
+        ${s.workText ? `<div class="sub-work-preview">${esc(s.workText)}</div>` : ''}
+        ${audioHtml ? `<div class="audio-links-row">${audioHtml}</div>` : ''}
+      </div>
+    `;
+  }
+
+  function bindSubmissionModalTriggers(container) {
+    container.querySelectorAll('[data-play-audio]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const previewUrl = btn.getAttribute('data-play-audio');
+        const label = btn.getAttribute('data-audio-label') || 'Bản ghi âm Speaking';
+        openModal(label, 'Nghe trực tiếp bản ghi âm lưu trên Google Drive', `
+          <iframe src="${esc(previewUrl)}" class="drive-audio-frame" allow="autoplay"></iframe>
+          <div style="text-align:right;">
+            <a href="${esc(previewUrl.replace('/preview', '/view'))}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">
+              <i class="fa-brands fa-google-drive"></i> Mở toàn màn hình trên Google Drive
+            </a>
+          </div>
+        `);
+      });
+    });
+  }
+
+  // ==========================================================================
+  // TEACHER APPLICATION VIEW
+  // ==========================================================================
+  function enterTeacherApp() {
+    $('login-screen').classList.add('hidden');
+    $('app-shell').classList.remove('hidden');
+    $('student-workspace').classList.add('hidden');
+    $('teacher-workspace').classList.remove('hidden');
+
+    const badge = $('topbar-identity-badge');
+    badge.className = 'identity-pill teacher';
+    badge.innerHTML = `<i class="fa-solid fa-chalkboard-user"></i> <span>Miss Nguyệt (Quản lý)</span>`;
+
+    renderTeacherNav();
+    populateTeacherClassDropdowns();
+    renderTeacherLibrarySkills();
+    renderTeacherLibrary();
+    switchTeacherTab('tc-radar');
+    loadTeacherDashboardData();
+  }
+
+  function renderTeacherNav() {
+    const nav = $('main-nav-bar');
+    const activeHwCount = (state.teacherData && state.teacherData.assignments && state.teacherData.assignments.length) || 0;
+    nav.innerHTML = `
+      <button type="button" class="nav-tab ${state.teacherTab === 'tc-radar' ? 'active' : ''}" data-tctab="tc-radar">
+        <i class="fa-solid fa-chart-line"></i> Theo dõi sát sao
+      </button>
+      <button type="button" class="nav-tab ${state.teacherTab === 'tc-homework' ? 'active' : ''}" data-tctab="tc-homework">
+        <i class="fa-solid fa-clipboard-list"></i> Giao bài tập ${activeHwCount ? `<span class="nav-badge" style="background:var(--indigo-600);">${activeHwCount}</span>` : ''}
+      </button>
+      <button type="button" class="nav-tab ${state.teacherTab === 'tc-submissions' ? 'active' : ''}" data-tctab="tc-submissions">
+        <i class="fa-solid fa-inbox"></i> Bài nộp học viên
+      </button>
+      <button type="button" class="nav-tab ${state.teacherTab === 'tc-accounts' ? 'active' : ''}" data-tctab="tc-accounts">
+        <i class="fa-solid fa-user-shield"></i> Email học viên
+      </button>
+      <button type="button" class="nav-tab ${state.teacherTab === 'tc-library' ? 'active' : ''}" data-tctab="tc-library">
+        <i class="fa-solid fa-grid-2"></i> Đủ 30 Web (B1 & B2)
+      </button>
+    `;
+    nav.querySelectorAll('[data-tctab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchTeacherTab(btn.getAttribute('data-tctab')));
+    });
+  }
+
+  function switchTeacherTab(tabId) {
+    state.teacherTab = tabId;
+    document.querySelectorAll('#teacher-workspace .tab-view').forEach(v => v.classList.add('hidden'));
+    const map = {
+      'tc-radar': 'tc-view-radar',
+      'tc-homework': 'tc-view-homework',
+      'tc-submissions': 'tc-view-submissions',
+      'tc-accounts': 'tc-view-accounts',
+      'tc-library': 'tc-view-library'
+    };
+    const target = $(map[tabId]);
+    if (target) target.classList.remove('hidden');
+    renderTeacherNav();
+  }
+
+  function populateTeacherClassDropdowns() {
+    const codes = Object.keys(state.rosters).sort((a, b) => {
+      const actA = (state.classMeta[a] && state.classMeta[a].active) ? 0 : 1;
+      const actB = (state.classMeta[b] && state.classMeta[b].active) ? 0 : 1;
+      if (actA !== actB) return actA - actB;
+      return a.localeCompare(b);
+    });
+
+    const optsAll = '<option value="ALL">Tất cả các lớp</option>' + codes.map((c) => {
+      const lvl = inferClassLevel(c);
+      const act = state.classMeta[c] && state.classMeta[c].active === false ? ' (Lưu trữ)' : '';
+      return `<option value="${esc(c)}">${esc(c)} (${lvl})${act}</option>`;
+    }).join('');
+
+    $('tc-class-filter').innerHTML = optsAll;
+    $('tc-sub-class-filter').innerHTML = optsAll;
+    $('tc-acc-class-filter').innerHTML = optsAll;
+
+    // Dropdown giao bài tập
+    $('hw-class-select').innerHTML = `
+      <optgroup label="Lớp đang giảng dạy">
+        ${codes.filter(c => !state.classMeta[c] || state.classMeta[c].active !== false).map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (Khóa ${inferClassLevel(c)})</option>`).join('')}
+      </optgroup>
+      <optgroup label="Giao hàng loạt theo Khóa">
+        <option value="ALL_B1">Tất cả các lớp Khóa B1</option>
+        <option value="ALL_B2">Tất cả các lớp Khóa B2</option>
+        <option value="ALL">Tất cả học viên (chỉ web Chung B1 & B2)</option>
+      </optgroup>
+      <optgroup label="Lớp đã kết thúc">
+        ${codes.filter(c => state.classMeta[c] && state.classMeta[c].active === false).map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (Khóa ${inferClassLevel(c)})</option>`).join('')}
+      </optgroup>
+    `;
+    populateHomeworkSiteSelect();
+  }
+
+  function populateHomeworkSiteSelect() {
+    const targetCls = $('hw-class-select').value || 'ALL';
+    let targetLevel = 'BOTH';
+    if (targetCls === 'ALL_B1') targetLevel = 'B1';
+    else if (targetCls === 'ALL_B2') targetLevel = 'B2';
+    else if (targetCls !== 'ALL') targetLevel = inferClassLevel(targetCls);
+
+    const eligible = CATALOG.filter((m) => {
+      if (targetLevel === 'BOTH') return m.level === 'BOTH';
+      return m.level === 'BOTH' || m.level === targetLevel;
+    });
+
+    $('hw-site-select').innerHTML = eligible.map((m) => {
+      const sk = getSkillMeta(m.skill);
+      const lvl = m.level === 'BOTH' ? 'B1&B2' : m.level;
+      return `<option value="${esc(m.id)}">[${sk.short} • ${lvl}] ${esc(m.title)}</option>`;
+    }).join('');
+
+    $('hw-site-level-hint').textContent = targetLevel === 'BOTH'
+      ? `Đang hiện ${eligible.length} trang web chung (cả B1 & B2 đều truy cập được).`
+      : `Đang lọc đúng ${eligible.length} trang web hợp lệ cho Khóa ${targetLevel} (ẩn web của khóa khác).`;
+  }
+
+  async function loadTeacherDashboardData() {
+    if (!state.teacher) return;
+    const refreshBtn = $('btn-refresh-data');
+    refreshBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span class="hide-sm">Đang tải...</span>';
+
+    try {
+      let res = await apiGet({
+        action: 'teacher_dashboard',
+        days: state.tcDays,
+        classCode: 'ALL',
+        key: state.teacher.key
+      });
+
+      // Fallback về action=stats nếu cô chưa cập nhật Apps Script lên v4.0
+      if (!res || (!res.ok && res.service)) {
+        state.apiReadyV4 = false;
+        res = await apiGet({
+          action: 'stats',
+          days: state.tcDays,
+          classCode: 'ALL',
+          key: state.teacher.key
+        });
+        if (res && res.ok) {
+          showToast('Đang tải dữ liệu từ Apps Script v3.1. Hãy cập nhật lên v4.0 để dùng Giao bài tập & Email!', 'info');
+        }
+      } else {
+        state.apiReadyV4 = true;
+      }
+
+      if (res && res.ok) {
+        state.teacherData = res;
+        if (res.masterSheetUrl) {
+          const link = $('tc-master-sheet-link');
+          link.href = res.masterSheetUrl;
+          link.classList.remove('hidden');
+        }
+        renderTeacherRadar();
+        renderTeacherHomeworks();
+        renderTeacherSubmissions();
+        renderTeacherAccounts();
+        renderTeacherNav();
+      } else {
+        showToast((res && res.error) || 'Không tải được dữ liệu giáo viên.', 'error');
+      }
+    } catch (err) {
+      showToast('Lỗi tải dữ liệu: ' + err.message, 'error');
+    } finally {
+      refreshBtn.innerHTML = '<i class="fa-solid fa-arrows-rotate"></i> <span class="hide-sm">Làm mới</span>';
+    }
+  }
+
+  function getFilteredTeacherStudents() {
+    const all = (state.teacherData && state.teacherData.students) || [];
+    const q = stripTones(state.tcSearch);
+    return all.filter((s) => {
+      if (state.tcClass !== 'ALL' && s.classCode !== state.tcClass) return false;
+      if (state.tcStatus !== 'ALL' && s.status !== state.tcStatus) return false;
+      if (q) {
+        const hay = stripTones(`${s.studentName} ${s.classCode} ${s.email || ''}`);
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderTeacherRadar() {
+    const data = state.teacherData;
+    if (!data) return;
+    const filtered = getFilteredTeacherStudents();
+    const activeCount = filtered.filter(s => s.sessions > 0).length;
+    const zeroCount = filtered.filter(s => s.sessions === 0).length;
+    const totalMins = Math.round(filtered.reduce((acc, s) => acc + (s.totalMinutes || 0), 0) * 10) / 10;
+    const totalHrs = (totalMins / 60).toFixed(1);
+    const assigns = data.assignments || [];
+
+    $('tc-kpi-grid').innerHTML = `
+      <div class="kpi-card emerald">
+        <span class="kpi-label"><i class="fa-solid fa-user-check"></i> Học viên có học</span>
+        <span class="kpi-val">${activeCount} / ${filtered.length}</span>
+        <span class="kpi-sub">Tỷ lệ tích cực: ${filtered.length ? Math.round((activeCount / filtered.length) * 100) : 0}%</span>
+      </div>
+      <div class="kpi-card rose">
+        <span class="kpi-label"><i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo 0 phút</span>
+        <span class="kpi-val">${zeroCount} bạn</span>
+        <span class="kpi-sub">Cần nhắc nhở trong kỳ đang xem</span>
+      </div>
+      <div class="kpi-card indigo">
+        <span class="kpi-label"><i class="fa-solid fa-stopwatch"></i> Tổng thời lượng học</span>
+        <span class="kpi-val">${totalMins} phút</span>
+        <span class="kpi-sub">Tương đương ~${totalHrs} giờ tự học</span>
+      </div>
+      <div class="kpi-card amber">
+        <span class="kpi-label"><i class="fa-solid fa-clipboard-check"></i> Bài tập đang giao</span>
+        <span class="kpi-val">${assigns.length} bài</span>
+        <span class="kpi-sub">${(data.submissions || []).length} bài nộp chi tiết gần đây</span>
+      </div>
+    `;
+
+    const tbody = $('tc-students-tbody');
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:32px; color:var(--text-muted);">Không có học viên nào khớp bộ lọc.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map((s) => {
+      const lvl = s.level || inferClassLevel(s.classCode);
+      return `
+        <tr>
+          <td>
+            <strong>${esc(s.studentName)}</strong>
+            <div style="font-size:0.75rem; color:var(--text-muted);">
+              ${s.email ? `<i class="fa-regular fa-envelope"></i> ${esc(s.email)}` : '<span style="color:#d97706;">Chưa gắn email</span>'}
+            </div>
+          </td>
+          <td style="white-space:nowrap;">
+            <strong>${esc(s.classCode)}</strong>
+            <span class="lvl-tag ${lvl}" style="margin-left:4px;">${lvl}</span>
+          </td>
+          <td><span class="status-badge ${s.status}">${esc(s.statusLabel)}</span></td>
+          <td style="white-space:nowrap;">
+            <strong>${esc(s.totalTimeText || '0 phút')}</strong>
+            <div style="font-size:0.75rem; color:var(--text-muted);">${s.sessions} buổi • ${s.activeDays} ngày</div>
+          </td>
+          <td style="max-width:260px; font-size:0.8rem; color:var(--text-sub);">${esc(s.websitesSummary)}</td>
+          <td style="white-space:nowrap; font-size:0.8rem; color:var(--text-muted);">${esc(s.latestSeen || '—')}</td>
+          <td style="white-space:nowrap;">
+            <button type="button" class="btn btn-soft btn-xs" data-inspect-student="${esc(s.studentKey)}">
+              <i class="fa-solid fa-magnifying-glass-chart"></i> Hồ sơ 360°
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    tbody.querySelectorAll('[data-inspect-student]').forEach((btn) => {
+      btn.addEventListener('click', () => openTeacherStudent360(btn.getAttribute('data-inspect-student')));
+    });
+  }
+
+  function openTeacherStudent360(studentKey) {
+    const all = (state.teacherData && state.teacherData.students) || [];
+    const st = all.find(s => s.studentKey === studentKey);
+    if (!st) return;
+
+    const lvl = st.level || inferClassLevel(st.classCode);
+    const logsHtml = (st.logs || []).length
+      ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Thời gian</th><th>Trang web</th><th>Thời lượng</th><th>Nội dung & Kết quả</th></tr></thead><tbody>
+          ${st.logs.slice(0, 20).map(l => `
+            <tr>
+              <td style="white-space:nowrap;">${esc(l.startTime)}</td>
+              <td><strong>${esc(l.siteName)}</strong></td>
+              <td style="white-space:nowrap;">${esc(l.durationText)}</td>
+              <td>${esc(l.content)}${l.result ? `<br><strong style="color:var(--emerald);">${esc(l.result)}</strong>` : ''}</td>
+            </tr>
+          `).join('')}
+        </tbody></table></div>`
+      : '<div class="empty-box" style="padding:16px;">Chưa có phiên học nào trong kỳ đang xem.</div>';
+
+    const subsHtml = (st.submissions || []).length
+      ? st.submissions.map(s => renderSubmissionCardHtml(s, false)).join('')
+      : '<div class="empty-box" style="padding:16px;">Chưa có bài viết / bản ghi âm nào được nộp.</div>';
+
+    const fbListHtml = (st.feedbacks || []).length
+      ? st.feedbacks.map(f => `<div class="fb-item"><p class="fb-note">${esc(f.note)}</p><span class="fb-time">${esc(f.createdAt)}</span></div>`).join('')
+      : '<p style="font-size:0.83rem; color:var(--text-muted); margin:0;">Chưa gửi nhận xét nào cho học viên này.</p>';
+
+    openModal(
+      `${st.studentName} — Lớp ${st.classCode} (Khóa ${lvl})`,
+      `Email: ${st.email || 'Chưa đăng ký'} • Tổng thời gian kỳ này: ${st.totalTimeText} (${st.sessions} buổi)`,
+      `
+        <div class="panel-card" style="background:#fff1f2; border-color:#fecdd3; padding:16px;">
+          <h4 style="margin:0 0 8px; font-size:0.94rem; color:#9f1239;"><i class="fa-solid fa-heart"></i> Gửi lời nhận xét trực tiếp vào Hồ sơ học viên</h4>
+          <textarea id="modal-fb-input" class="form-control" rows="2" placeholder="VD: Tuần này em luyện Speaking rất tiến bộ, cần tăng thêm phần Listening Part 2 nhé!"></textarea>
+          <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span style="font-size:0.78rem; color:#881337;">Học viên đăng nhập E-Learning Profile sẽ thấy ngay lời nhắn này.</span>
+            <button type="button" class="btn btn-primary btn-sm" id="modal-btn-send-fb">
+              <i class="fa-solid fa-paper-plane"></i> Lưu Nhận Xét
+            </button>
+          </div>
+          <div id="modal-fb-history" class="feedback-stack" style="margin-top:12px;">${fbListHtml}</div>
+        </div>
+
+        <div>
+          <h4 style="margin:0 0 10px; font-size:0.96rem;"><i class="fa-solid fa-folder-open text-indigo"></i> Bài làm đã nộp (${(st.submissions || []).length})</h4>
+          <div id="modal-subs-wrap" class="submissions-list">${subsHtml}</div>
+        </div>
+
+        <div>
+          <h4 style="margin:0 0 10px; font-size:0.96rem;"><i class="fa-solid fa-clock-rotate-left text-emerald"></i> Lịch sử truy cập gần nhất</h4>
+          ${logsHtml}
+        </div>
+      `
+    );
+
+    bindSubmissionModalTriggers($('modal-subs-wrap'));
+
+    $('modal-btn-send-fb').addEventListener('click', async () => {
+      const note = ($('modal-fb-input').value || '').trim();
+      if (!note) {
+        showToast('Vui lòng nhập nội dung nhận xét.', 'error');
+        return;
+      }
+      const btn = $('modal-btn-send-fb');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang gửi...';
+      try {
+        const res = await apiGet({
+          action: 'save_feedback',
+          key: state.teacher.key,
+          classCode: st.classCode,
+          studentName: st.studentName,
+          note
+        });
+        if (res && res.ok) {
+          showToast('Đã lưu nhận xét vào hồ sơ học viên!', 'success');
+          $('modal-fb-input').value = '';
+          const newFb = { note, createdAt: res.createdAt || 'Vừa xong' };
+          st.feedbacks = [newFb].concat(st.feedbacks || []);
+          $('modal-fb-history').innerHTML = st.feedbacks.map(f => `<div class="fb-item"><p class="fb-note">${esc(f.note)}</p><span class="fb-time">${esc(f.createdAt)}</span></div>`).join('');
+        } else {
+          showToast((res && res.error) || 'Chưa lưu được nhận xét (kiểm tra Apps Script v4.0).', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Lưu Nhận Xét';
+      }
+    });
+  }
+
+  function copyZaloWeeklyReport() {
+    const list = getFilteredTeacherStudents();
+    if (!list.length) {
+      showToast('Không có dữ liệu học viên để sao chép.', 'error');
+      return;
+    }
+    const clsTitle = state.tcClass === 'ALL' ? 'TẤT CẢ CÁC LỚP' : `LỚP ${state.tcClass}`;
+    const daysLabel = state.tcDays === 0 ? 'Toàn khóa' : (state.tcDays === 1 ? 'Hôm nay' : `${state.tcDays} ngày qua`);
+    const good = list.filter(s => s.status === 'good');
+    const low = list.filter(s => s.status === 'low');
+    const none = list.filter(s => s.status === 'none');
+
+    let text = `📊 BÁO CÁO TỰ HỌC E-LEARNING – ${clsTitle} (${daysLabel})\n`;
+    text += `👩‍🏫 English with Miss Nguyet\n`;
+    text += `━━━━━━━━━━━━━━━━━━━━\n`;
+    text += `✅ Có học: ${good.length + low.length}/${list.length} bạn | ⚠️ Chưa học: ${none.length} bạn\n\n`;
+
+    if (good.length) {
+      text += `🌟 TUYÊN DƯƠNG CHĂM CHỈ (${good.length} bạn):\n`;
+      good.forEach((s, i) => { text += `${i + 1}. ${s.studentName} – ${s.totalTimeText} (${s.sessions} buổi)\n`; });
+      text += '\n';
+    }
+    if (low.length) {
+      text += `🟡 CẦN TĂNG TỐC THÊM (${low.length} bạn):\n`;
+      low.forEach((s, i) => { text += `${i + 1}. ${s.studentName} – ${s.totalTimeText}\n`; });
+      text += '\n';
+    }
+    if (none.length) {
+      text += `🔴 CHƯA VÀO HỌC (0 PHÚT – ${none.length} bạn):\n`;
+      none.forEach((s, i) => { text += `${i + 1}. ${s.studentName}\n`; });
+      text += '\n';
+    }
+    text += `👉 Các em đăng nhập Hồ sơ học tập tại: ${CFG.PORTAL_URL}`;
+
+    navigator.clipboard.writeText(text)
+      .then(() => showToast('Đã copy Báo cáo Zalo! Cô chỉ cần dán (Ctrl+V / Cmd+V) vào nhóm lớp.', 'success'))
+      .catch(() => openModal('Báo cáo Zalo (Copy thủ công)', 'Bôi đen và sao chép đoạn dưới đây', `<textarea class="form-control" rows="14">${esc(text)}</textarea>`));
+  }
+
+  // ---------- TEACHER HOMEWORK MANAGER ----------
+  async function handleCreateHomework(evt) {
+    evt.preventDefault();
+    const classCode = $('hw-class-select').value;
+    const siteId = $('hw-site-select').value;
+    const title = ($('hw-title-input').value || '').trim();
+    const instructions = ($('hw-instructions-input').value || '').trim();
+    const dueDate = $('hw-due-input').value || '';
+
+    const mod = CATALOG.find(m => m.id === siteId);
+    if (!classCode || !mod || !title) {
+      showToast('Vui lòng điền đầy đủ thông tin bài tập.', 'error');
+      return;
+    }
+
+    const btn = $('btn-save-homework');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang giao bài...';
+
+    try {
+      const res = await apiGet({
+        action: 'save_assignment',
+        key: state.teacher.key,
+        classCode,
+        level: classCode === 'ALL_B2' ? 'B2' : (classCode === 'ALL_B1' ? 'B1' : (classCode === 'ALL' ? 'BOTH' : inferClassLevel(classCode))),
+        title,
+        siteId: mod.id,
+        siteName: mod.siteName,
+        instructions,
+        dueDate
+      });
+      if (res && res.ok) {
+        showToast('Đã giao bài tập thành công!', 'success');
+        $('hw-title-input').value = '';
+        $('hw-instructions-input').value = '';
+        await loadTeacherDashboardData();
+      } else {
+        showToast((res && res.error) || 'Chưa giao được bài (kiểm tra Apps Script v4.0).', 'error');
+      }
+    } catch (err) {
+      showToast('Lỗi kết nối: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Giao Bài Tập Ngay';
+    }
+  }
+
+  function renderTeacherHomeworks() {
+    const assigns = (state.teacherData && state.teacherData.assignments) || [];
+    $('tc-hw-count').textContent = `${assigns.length} bài đang mở`;
+    const wrap = $('tc-homework-list');
+
+    if (!assigns.length) {
+      wrap.innerHTML = `<div class="empty-box"><i class="fa-solid fa-clipboard-list"></i>Chưa có bài tập nào đang giao. Cô hãy tạo bài tập đầu tiên ở cột bên trái nhé!</div>`;
+      return;
+    }
+
+    wrap.innerHTML = assigns.map((a) => {
+      const pct = a.totalTargets ? Math.round((a.doneCount / a.totalTargets) * 100) : 0;
+      const clsLabel = a.classCode === 'ALL' ? 'Tất cả lớp' : (a.classCode === 'ALL_B1' ? 'Tất cả B1' : (a.classCode === 'ALL_B2' ? 'Tất cả B2' : `Lớp ${a.classCode}`));
+      return `
+        <div class="tc-hw-item">
+          <div class="hw-card-top">
+            <div>
+              <div class="hw-title">${esc(a.title)}</div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
+                <span class="lvl-tag ${a.level === 'B2' ? 'B2' : (a.level === 'B1' ? 'B1' : 'BOTH')}">${esc(clsLabel)}</span>
+                <span class="hw-site-tag">${esc(a.siteName)}</span>
+                ${a.dueDate ? `<span class="hw-ribbon">Hạn: ${esc(a.dueDate)}</span>` : ''}
+              </div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn btn-soft btn-xs" data-copy-hw="${esc(a.id)}" title="Copy nhắc bài gửi Zalo">
+                <i class="fa-solid fa-copy"></i> Zalo
+              </button>
+              <button type="button" class="btn btn-outline-danger btn-xs" data-del-hw="${esc(a.id)}" title="Lưu trữ / Đóng bài tập">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          </div>
+
+          ${a.instructions ? `<p class="hw-desc" style="margin-top:8px;">${esc(a.instructions)}</p>` : ''}
+
+          <div class="tc-hw-progress-bar"><div class="tc-hw-progress-fill" style="width:${pct}%;"></div></div>
+          <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:700; color:var(--text-sub);">
+            <span>✅ Đã xong: ${a.doneCount}/${a.totalTargets} (${pct}%)</span>
+            <span>⏳ Đang làm: ${a.inProgressCount} • 🔴 Chưa làm: ${a.pendingCount}</span>
+          </div>
+
+          <details style="margin-top:10px;">
+            <summary style="cursor:pointer; font-size:0.82rem; font-weight:700; color:var(--indigo);">
+              Xem chi tiết ai đã làm / chưa làm
+            </summary>
+            ${a.doneList.length ? `<div style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#065f46;">✅ Đã hoàn thành (${a.doneList.length}):</div>
+              <div class="tc-hw-student-chips">${a.doneList.map(x => `<span class="st-chip done">${esc(x.studentName)} (${x.minutes}p)</span>`).join('')}</div>` : ''}
+            ${a.inProgressList.length ? `<div style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#92400e;">⏳ Đang làm (${a.inProgressList.length}):</div>
+              <div class="tc-hw-student-chips">${a.inProgressList.map(x => `<span class="st-chip in_progress">${esc(x.studentName)} (${x.minutes}p)</span>`).join('')}</div>` : ''}
+            ${a.pendingList.length ? `<div style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#9f1239;">🔴 Chưa làm (${a.pendingList.length}):</div>
+              <div class="tc-hw-student-chips">${a.pendingList.map(x => `<span class="st-chip pending">${esc(x.studentName)}</span>`).join('')}</div>` : ''}
+          </details>
+        </div>
+      `;
+    }).join('');
+
+    wrap.querySelectorAll('[data-del-hw]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-del-hw');
+        if (!confirm('Đóng (lưu trữ) bài tập này?')) return;
+        const res = await apiGet({ action: 'delete_assignment', key: state.teacher.key, id });
+        if (res && res.ok) {
+          showToast('Đã đóng bài tập.', 'success');
+          loadTeacherDashboardData();
+        } else {
+          showToast((res && res.error) || 'Không xóa được bài tập.', 'error');
+        }
+      });
+    });
+
+    wrap.querySelectorAll('[data-copy-hw]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const a = assigns.find(x => x.id === btn.getAttribute('data-copy-hw'));
+        if (!a) return;
+        let msg = `📌 NHẮC BÀI TẬP – ${a.classCode}\n`;
+        msg += `📚 Bài tập: ${a.title}\n`;
+        if (a.instructions) msg += `📝 Yêu cầu: ${a.instructions}\n`;
+        if (a.dueDate) msg += `⏰ Hạn nộp: ${a.dueDate}\n`;
+        msg += `✅ Đã hoàn thành: ${a.doneCount}/${a.totalTargets} bạn.\n`;
+        if (a.pendingList.length) {
+          msg += `⚠️ Các bạn chưa làm (${a.pendingList.length}): ${a.pendingList.map(x => x.studentName).join(', ')}\n`;
+        }
+        msg += `👉 Vào làm ngay tại E-Learning Profile: ${CFG.PORTAL_URL}`;
+        navigator.clipboard.writeText(msg)
+          .then(() => showToast('Đã copy tin nhắc bài tập Zalo!', 'success'))
+          .catch(() => openModal('Tin nhắc bài Zalo', '', `<textarea class="form-control" rows="10">${esc(msg)}</textarea>`));
+      });
+    });
+  }
+
+  // ---------- TEACHER SUBMISSIONS INBOX ----------
+  function renderTeacherSubmissions() {
+    const all = (state.teacherData && state.teacherData.submissions) || [];
+    const q = stripTones(state.tcSubSearch);
+    const filtered = all.filter((s) => {
+      if (state.tcSubClass !== 'ALL' && s.classCode !== state.tcSubClass) return false;
+      if (state.tcSubSkill !== 'ALL' && !String(s.skill || '').toUpperCase().includes(state.tcSubSkill)) return false;
+      if (q) {
+        const hay = stripTones(`${s.studentName} ${s.classCode} ${s.siteName} ${s.topic} ${s.result}`);
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const wrap = $('tc-submissions-list');
+    if (!filtered.length) {
+      wrap.innerHTML = `<div class="empty-box"><i class="fa-regular fa-folder-open"></i>Chưa có bài nộp nào khớp bộ lọc.</div>`;
+      return;
+    }
+    wrap.innerHTML = filtered.slice(0, 80).map(s => renderSubmissionCardHtml(s, true)).join('');
+    bindSubmissionModalTriggers(wrap);
+  }
+
+  // ---------- TEACHER STUDENT EMAIL ACCOUNTS ----------
+  function renderTeacherAccounts() {
+    const students = (state.teacherData && state.teacherData.students) || [];
+    const filtered = students.filter(s => state.tcAccClass === 'ALL' || s.classCode === state.tcAccClass);
+    const tbody = $('tc-accounts-tbody');
+
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:28px; color:var(--text-muted);">Không có học viên nào.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map((s) => {
+      const lvl = s.level || inferClassLevel(s.classCode);
+      const inputId = 'acc-email-' + btoa(unescape(encodeURIComponent(s.studentKey))).replace(/[^a-zA-Z0-9]/g, '');
+      return `
+        <tr>
+          <td><strong>${esc(s.studentName)}</strong></td>
+          <td>${esc(s.classCode)}</td>
+          <td><span class="lvl-tag ${lvl}">${lvl}</span></td>
+          <td>${s.email ? `<span style="color:var(--emerald); font-weight:700;">${esc(s.email)}</span>` : '<span style="color:var(--text-muted);">Chưa đăng ký</span>'}</td>
+          <td style="font-size:0.8rem; color:var(--text-muted);">${esc(s.lastLogin || '—')}</td>
+          <td>
+            <div class="email-edit-row">
+              <input type="email" id="${inputId}" class="form-control sm" value="${esc(s.email || '')}" placeholder="Nhập email học viên..." />
+              <button type="button" class="btn btn-primary btn-xs" data-save-email-input="${inputId}" data-cls="${esc(s.classCode)}" data-name="${esc(s.studentName)}" data-lvl="${lvl}">
+                Lưu
+              </button>
+              ${s.email ? `<button type="button" class="btn btn-outline-danger btn-xs" data-reset-email="1" data-cls="${esc(s.classCode)}" data-name="${esc(s.studentName)}" data-lvl="${lvl}" title="Xóa email để học viên tự đăng ký lại">Reset</button>` : ''}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    tbody.querySelectorAll('[data-save-email-input]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const input = $(btn.getAttribute('data-save-email-input'));
+        const email = (input.value || '').trim().toLowerCase();
+        await saveTeacherStudentEmail(btn.getAttribute('data-cls'), btn.getAttribute('data-name'), email, btn.getAttribute('data-lvl'));
+      });
+    });
+
+    tbody.querySelectorAll('[data-reset-email]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const name = btn.getAttribute('data-name');
+        if (!confirm(`Đặt lại (xóa) email của "${name}" để học viên tự nhập lại ở lần đăng nhập sau?`)) return;
+        await saveTeacherStudentEmail(btn.getAttribute('data-cls'), name, '', btn.getAttribute('data-lvl'));
+      });
+    });
+  }
+
+  async function saveTeacherStudentEmail(classCode, studentName, email, level) {
+    try {
+      const res = await apiGet({
+        action: 'manage_student_email',
+        key: state.teacher.key,
+        classCode,
+        studentName,
+        email,
+        level
+      });
+      if (res && res.ok) {
+        showToast(email ? `Đã cập nhật email cho ${studentName}!` : `Đã reset email cho ${studentName}!`, 'success');
+        await loadTeacherDashboardData();
+      } else {
+        showToast((res && res.error) || 'Không cập nhật được email.', 'error');
+      }
+    } catch (err) {
+      showToast('Lỗi kết nối: ' + err.message, 'error');
+    }
+  }
+
+  // ---------- TEACHER ALL 30 WEBSITES LIBRARY ----------
+  function renderTeacherLibrarySkills() {
+    const wrap = $('tc-skill-pills');
+    wrap.innerHTML = SKILL_GROUPS.map((g) => `
+      <button type="button" class="pill ${state.tcLibSkill === g.id ? 'active' : ''}" data-tclibskill="${g.id}">
+        <i class="${g.icon}"></i> ${esc(g.short)}
+      </button>
+    `).join('');
+    wrap.querySelectorAll('[data-tclibskill]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.tcLibSkill = btn.getAttribute('data-tclibskill');
+        renderTeacherLibrarySkills();
+        renderTeacherLibrary();
+      });
+    });
+  }
+
+  function renderTeacherLibrary() {
+    const q = stripTones(state.tcLibSearch);
+    const list = CATALOG.filter((m) => {
+      if (state.tcLibLevel !== 'ALL' && m.level !== state.tcLibLevel) return false;
+      if (state.tcLibSkill !== 'all' && m.skill !== state.tcLibSkill) return false;
+      if (q) {
+        const hay = stripTones(`${m.title} ${m.subtitle} ${m.siteName} ${(m.tags || []).join(' ')}`);
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const grid = $('tc-catalog-grid');
+    grid.innerHTML = list.map(m => renderModuleCardHtml(m, null, false, true)).join('');
+    grid.querySelectorAll('[data-launch-mod]').forEach((btn) => {
+      btn.addEventListener('click', () => launchModule(btn.getAttribute('data-launch-mod'), true));
+    });
+  }
+
+  // ==========================================================================
+  // MODAL & LOGOUT
+  // ==========================================================================
+  function openModal(title, subtitle, bodyHtml) {
+    $('modal-title').textContent = title || 'Chi tiết';
+    $('modal-subtitle').textContent = subtitle || '';
+    $('modal-body').innerHTML = bodyHtml || '';
+    $('app-modal').classList.remove('hidden');
+  }
+
+  function closeModal() {
+    $('app-modal').classList.add('hidden');
+    $('modal-body').innerHTML = '';
+  }
+
+  function logoutAll() {
+    clearSSO();
+    state.mode = null;
+    state.student = null;
+    state.studentProfile = null;
+    state.teacher = null;
+    state.teacherData = null;
+    $('app-shell').classList.add('hidden');
+    $('login-screen').classList.remove('hidden');
+    showToast('Đã đăng xuất an toàn.', 'info');
+  }
+
+  // ==========================================================================
+  // AUTO-RESTORE SAVED SESSION
+  // ==========================================================================
+  function tryRestoreSession() {
+    try {
+      const savedTeacher = JSON.parse(localStorage.getItem(CFG.TEACHER_SESSION_KEY) || 'null');
+      if (savedTeacher && savedTeacher.key === CFG.TEACHER_KEY) {
+        state.mode = 'teacher';
+        state.teacher = { id: savedTeacher.id || 'PTMN', key: savedTeacher.key, remember: true };
+        enterTeacherApp();
+        return true;
+      }
+      const sso = JSON.parse(localStorage.getItem(CFG.SSO_STORAGE_KEY) || 'null');
+      if (sso && !sso.isTeacher && sso.studentName && sso.classCode && sso.email) {
+        state.mode = 'student';
+        state.student = {
+          studentKey: sso.studentKey || (sso.classCode + '|' + slugKey(sso.studentName)),
+          studentName: sso.studentName,
+          classCode: sso.classCode,
+          level: sso.level || inferClassLevel(sso.classCode),
+          email: sso.email
+        };
+        enterStudentApp();
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  // ==========================================================================
+  // EVENT BINDINGS & INIT
+  // ==========================================================================
+  function bindEvents() {
+    // Role tabs
+    $('tab-role-student').addEventListener('click', () => {
+      $('tab-role-student').classList.add('active');
+      $('tab-role-teacher').classList.remove('active');
+      $('student-login-form').classList.remove('hidden');
+      $('teacher-login-form').classList.add('hidden');
+    });
+    $('tab-role-teacher').addEventListener('click', () => {
+      $('tab-role-teacher').classList.add('active');
+      $('tab-role-student').classList.remove('active');
+      $('teacher-login-form').classList.remove('hidden');
+      $('student-login-form').classList.add('hidden');
+    });
+
+    // Level picker B1 / B2
+    ['pick-level-b1', 'pick-level-b2'].forEach((id) => {
+      $(id).addEventListener('click', () => {
+        state.selectedLevel = $(id).getAttribute('data-level');
+        $('pick-level-b1').classList.toggle('active', state.selectedLevel === 'B1');
+        $('pick-level-b2').classList.toggle('active', state.selectedLevel === 'B2');
+        populateLoginClasses();
+      });
+    });
+
+    $('toggle-archived-classes').addEventListener('change', populateLoginClasses);
+    $('login-class-select').addEventListener('change', populateLoginStudents);
+    $('login-student-select').addEventListener('change', updateStudentEmailPill);
+    $('login-email-input').addEventListener('input', hideFirstLoginConfirm);
+
+    $('student-login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitStudentLogin(false);
+    });
+    $('btn-confirm-register-email').addEventListener('click', () => submitStudentLogin(true));
+    $('btn-cancel-register-email').addEventListener('click', () => {
+      hideFirstLoginConfirm();
+      $('login-email-input').focus();
+    });
+
+    $('teacher-login-form').addEventListener('submit', submitTeacherLogin);
+
+    // Topbar actions
+    $('btn-logout').addEventListener('click', logoutAll);
+    $('btn-refresh-data').addEventListener('click', () => {
+      if (state.mode === 'student') loadStudentProfileData();
+      else if (state.mode === 'teacher') loadTeacherDashboardData();
+    });
+
+    // Jump buttons
+    document.querySelectorAll('[data-jump-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchStudentTab(btn.getAttribute('data-jump-tab')));
+    });
+
+    // Student catalog search
+    $('st-catalog-search').addEventListener('input', (e) => {
+      state.studentSearch = e.target.value;
+      renderStudentCatalog();
+    });
+
+    // Student portfolio subtabs
+    document.querySelectorAll('[data-subtab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sub = btn.getAttribute('data-subtab');
+        document.querySelectorAll('[data-subtab]').forEach(b => b.classList.toggle('active', b === btn));
+        $('st-subpanel-subs').classList.toggle('hidden', sub !== 'st-subs');
+        $('st-subpanel-logs').classList.toggle('hidden', sub !== 'st-logs');
+      });
+    });
+
+    // Teacher radar filters
+    $('tc-days-filter').addEventListener('change', (e) => {
+      state.tcDays = parseInt(e.target.value, 10) || 0;
+      loadTeacherDashboardData();
+    });
+    $('tc-class-filter').addEventListener('change', (e) => {
+      state.tcClass = e.target.value;
+      renderTeacherRadar();
+    });
+    $('tc-status-filter').addEventListener('change', (e) => {
+      state.tcStatus = e.target.value;
+      renderTeacherRadar();
+    });
+    $('tc-search-student').addEventListener('input', (e) => {
+      state.tcSearch = e.target.value;
+      renderTeacherRadar();
+    });
+    $('btn-copy-zalo-report').addEventListener('click', copyZaloWeeklyReport);
+
+    // Teacher homework form
+    $('hw-class-select').addEventListener('change', populateHomeworkSiteSelect);
+    $('tc-homework-form').addEventListener('submit', handleCreateHomework);
+
+    // Teacher submissions filters
+    $('tc-sub-class-filter').addEventListener('change', (e) => { state.tcSubClass = e.target.value; renderTeacherSubmissions(); });
+    $('tc-sub-skill-filter').addEventListener('change', (e) => { state.tcSubSkill = e.target.value; renderTeacherSubmissions(); });
+    $('tc-sub-search').addEventListener('input', (e) => { state.tcSubSearch = e.target.value; renderTeacherSubmissions(); });
+
+    // Teacher accounts filter
+    $('tc-acc-class-filter').addEventListener('change', (e) => { state.tcAccClass = e.target.value; renderTeacherAccounts(); });
+
+    // Teacher 30-web library filters
+    document.querySelectorAll('[data-tclevel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.tcLibLevel = btn.getAttribute('data-tclevel');
+        document.querySelectorAll('[data-tclevel]').forEach(b => b.classList.toggle('active', b === btn));
+        renderTeacherLibrary();
+      });
+    });
+    $('tc-catalog-search').addEventListener('input', (e) => {
+      state.tcLibSearch = e.target.value;
+      renderTeacherLibrary();
+    });
+
+    // Modal close
+    $('modal-close-btn').addEventListener('click', closeModal);
+    $('app-modal').addEventListener('click', (e) => {
+      if (e.target === $('app-modal')) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+  }
+
+  function init() {
+    renderLoginQuote();
+    bindEvents();
+    populateLoginClasses();
+    loadPortalConfig();
+    tryRestoreSession();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
