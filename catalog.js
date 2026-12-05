@@ -76,13 +76,14 @@ window.DEFAULT_ROSTERS = {
 };
 
 window.SKILL_GROUPS = [
-  { id: 'all',        label: 'Tất cả kỹ năng',   short: 'Tất cả',      icon: 'fa-solid fa-layer-group',   color: '#4338ca' },
-  { id: 'speaking',   label: 'Speaking (Nói)',    short: 'Speaking',    icon: 'fa-solid fa-microphone-lines', color: '#e11d48' },
-  { id: 'writing',    label: 'Writing (Viết)',    short: 'Writing',     icon: 'fa-solid fa-pen-nib',       color: '#7c3aed' },
-  { id: 'listening',  label: 'Listening (Nghe)',  short: 'Listening',   icon: 'fa-solid fa-headphones',    color: '#0284c7' },
-  { id: 'reading',    label: 'Reading (Đọc)',     short: 'Reading',     icon: 'fa-solid fa-book-open-reader', color: '#059669' },
-  { id: 'foundation', label: 'Nền tảng (Ngữ âm)', short: 'Nền tảng',    icon: 'fa-solid fa-spell-check',   color: '#d97706' },
-  { id: 'mocktest',   label: 'Thi thử (Mock Tests)', short: 'Thi thử',  icon: 'fa-solid fa-trophy',        color: '#b45309' }
+  { id: 'all',        label: 'Tất cả kỹ năng',       short: 'Tất cả',        icon: 'fa-solid fa-layer-group',      color: '#4338ca' },
+  { id: 'speaking',   label: 'Speaking (Nói)',        short: 'Speaking',      icon: 'fa-solid fa-microphone-lines', color: '#e11d48' },
+  { id: 'writing',    label: 'Writing (Viết)',        short: 'Writing',       icon: 'fa-solid fa-pen-nib',          color: '#7c3aed' },
+  { id: 'listening',  label: 'Listening (Nghe)',      short: 'Listening',     icon: 'fa-solid fa-headphones',       color: '#0284c7' },
+  { id: 'reading',    label: 'Reading (Đọc)',         short: 'Reading',       icon: 'fa-solid fa-book-open-reader', color: '#059669' },
+  { id: 'foundation', label: 'Nền tảng (Ngữ âm)',     short: 'Ngữ âm',        icon: 'fa-solid fa-spell-check',      color: '#d97706' },
+  { id: 'mocktest',   label: 'Thi thử (Mock Tests)',  short: 'Thi thử',       icon: 'fa-solid fa-trophy',           color: '#b45309' },
+  { id: 'extra',      label: 'TOEIC / APTIS & Khác',  short: 'TOEIC & Khác',  icon: 'fa-solid fa-graduation-cap',   color: '#0f766e' }
 ];
 
 /**
@@ -305,6 +306,17 @@ window.LEARNING_CATALOG = [
     tags: ['writing', 'task 1', 'viet thu', 'tong hop', 'b1', 'b2'],
     storageKeys: ['json:letter_student_profile']
   },
+  {
+    id: 'vstepwritingpractice',
+    siteName: 'VIET LUAN PRACTICE',
+    title: 'Kho Luyện Viết Luận Tổng Hợp (Task 2)',
+    subtitle: 'Ngân hàng đề luyện viết luận Task 2 đa chủ đề cho cả trình độ B1 & B2.',
+    skill: 'writing',
+    level: 'BOTH',
+    url: 'https://englishwithmsnguyet-dev.github.io/vstepwritingpractice/',
+    tags: ['writing', 'task 2', 'essay', 'viet luan', 'tong hop', 'b1', 'b2'],
+    storageKeys: []
+  },
 
   // ===================== LISTENING (4 + 1 mock) =====================
   {
@@ -378,13 +390,14 @@ window.LEARNING_CATALOG = [
     storageKeys: ['pair:miss_nguyet_student_name|']
   },
 
-  // ===================== MOCK TESTS (5) =====================
+  // ===================== MOCK TESTS (5 – HIỆN CẢ Ở TAB KỸ NĂNG TƯƠNG ỨNG) =====================
   {
     id: 'vstepspeakingmocktests',
     siteName: 'SPEAKING MOCK TESTS',
     title: 'Thi Thử Speaking (Mock Tests)',
     subtitle: 'Phòng thi thử Nói đầy đủ 3 phần có đồng hồ bấm giờ & ghi âm tự động lưu về hồ sơ.',
     skill: 'mocktest',
+    skills: ['mocktest', 'speaking'],
     level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/vstepspeakingmocktests/',
     tags: ['mock test', 'thi thu', 'speaking', 'noi'],
@@ -396,6 +409,7 @@ window.LEARNING_CATALOG = [
     title: 'Thi Thử Writing (Mock Tests)',
     subtitle: 'Thi thử Viết 60 phút (Task 1 + Task 2) như thi thật, tự động lưu bài viết cho cô chấm.',
     skill: 'mocktest',
+    skills: ['mocktest', 'writing'],
     level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/vstepwritingmocktests/',
     tags: ['mock test', 'thi thu', 'writing', 'viet'],
@@ -407,6 +421,7 @@ window.LEARNING_CATALOG = [
     title: 'Thi Thử Listening (Mock Tests)',
     subtitle: 'Bộ đề thi thử Nghe 35 câu chuẩn định dạng VSTEP, chấm điểm tức thì.',
     skill: 'mocktest',
+    skills: ['mocktest', 'listening'],
     level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/vsteplisteningmocktests/',
     tags: ['mock test', 'thi thu', 'listening', 'nghe'],
@@ -418,6 +433,7 @@ window.LEARNING_CATALOG = [
     title: 'Thi Thử Reading (Mock Tests)',
     subtitle: 'Bộ đề thi thử Đọc hiểu 4 Passages – 40 câu, phân tích đáp án & quy đổi điểm VSTEP.',
     skill: 'mocktest',
+    skills: ['mocktest', 'reading'],
     level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/vstepreadingmocktests/',
     tags: ['mock test', 'thi thu', 'reading', 'doc'],
@@ -429,10 +445,85 @@ window.LEARNING_CATALOG = [
     title: 'Thi Thử Tổng Hợp 4 Kỹ Năng (Full Mock Tests)',
     subtitle: 'Trải nghiệm kỳ thi VSTEP trọn vẹn cả 4 kỹ năng trên giao diện sát phòng thi thật.',
     skill: 'mocktest',
+    skills: ['mocktest', 'speaking', 'writing', 'listening', 'reading'],
     level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/vstepmocktests/',
     tags: ['mock test', 'thi thu', 'full', '4 ky nang', 'vstep'],
     storageKeys: ['pair:vstep_student_name|vstep_student_class']
+  },
+
+  // ===================== TOEIC / APTIS / MỞ RỘNG (6) =====================
+  {
+    id: 'toeiclistening',
+    siteName: 'TOEIC LISTENING',
+    title: 'TOEIC Listening Practice',
+    subtitle: 'Luyện kỹ năng Nghe chuẩn định dạng đề thi TOEIC quốc tế.',
+    skill: 'extra',
+    skills: ['extra', 'listening'],
+    level: 'BOTH',
+    url: 'https://englishwithmsnguyet-dev.github.io/toeiclistening/',
+    tags: ['toeic', 'listening', 'nghe'],
+    storageKeys: []
+  },
+  {
+    id: 'toeicreadingpart5',
+    siteName: 'TOEIC READING PART 5',
+    title: 'TOEIC Reading Part 5',
+    subtitle: 'Luyện ngữ pháp & từ vựng điền câu nhanh Part 5 TOEIC.',
+    skill: 'extra',
+    skills: ['extra', 'reading'],
+    level: 'BOTH',
+    url: 'https://englishwithmsnguyet-dev.github.io/toeicreadingpart5/',
+    tags: ['toeic', 'reading', 'part 5', 'ngu phap'],
+    storageKeys: []
+  },
+  {
+    id: 'toeicwriting',
+    siteName: 'TOEIC WRITING',
+    title: 'TOEIC Writing Practice',
+    subtitle: 'Luyện viết câu, viết email và bài luận theo cấu trúc TOEIC Writing.',
+    skill: 'extra',
+    skills: ['extra', 'writing'],
+    level: 'BOTH',
+    url: 'https://englishwithmsnguyet-dev.github.io/toeicwriting/',
+    tags: ['toeic', 'writing', 'viet'],
+    storageKeys: []
+  },
+  {
+    id: 'toeicplacementtest',
+    siteName: 'TOEIC PLACEMENT TEST',
+    title: 'TOEIC Placement Test (Kiểm tra đầu vào)',
+    subtitle: 'Bài kiểm tra đánh giá năng lực đầu vào TOEIC nhanh chóng.',
+    skill: 'extra',
+    skills: ['extra', 'mocktest'],
+    level: 'BOTH',
+    url: 'https://englishwithmsnguyet-dev.github.io/toeicplacementtest/',
+    tags: ['toeic', 'placement', 'test', 'dau vao'],
+    storageKeys: []
+  },
+  {
+    id: 'luyendeaptiswriting',
+    siteName: 'APTIS WRITING',
+    title: 'Luyện Đề APTIS Writing',
+    subtitle: 'Hệ thống luyện đề viết APTIS ESOL đầy đủ các phần.',
+    skill: 'extra',
+    skills: ['extra', 'writing'],
+    level: 'BOTH',
+    url: 'https://englishwithmsnguyet-dev.github.io/luyendeaptiswriting/',
+    tags: ['aptis', 'writing', 'viet', 'luyen de'],
+    storageKeys: []
+  },
+  {
+    id: 'QUIZ-SLA',
+    siteName: 'QUIZ SLA',
+    title: 'Quiz SLA (Second Language Acquisition)',
+    subtitle: 'Trắc nghiệm ôn tập chuyên ngành Ngôn ngữ học & Thụ đắc ngôn ngữ.',
+    skill: 'extra',
+    skills: ['extra'],
+    level: 'BOTH',
+    url: 'https://englishwithmsnguyet-dev.github.io/QUIZ-SLA/',
+    tags: ['quiz', 'sla', 'trac nghiem'],
+    storageKeys: []
   }
 ];
 

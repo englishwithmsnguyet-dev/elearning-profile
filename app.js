@@ -790,13 +790,26 @@
     });
   }
 
+  function moduleMatchesSkill(mod, skillFilter) {
+    if (!skillFilter || skillFilter === 'all') return true;
+    if (Array.isArray(mod.skills)) return mod.skills.includes(skillFilter);
+    return mod.skill === skillFilter;
+  }
+
   function renderStudentSkillPills() {
     const wrap = $('st-skill-pills');
-    wrap.innerHTML = SKILL_GROUPS.map((g) => `
-      <button type="button" class="pill ${state.studentSkillFilter === g.id ? 'active' : ''}" data-stskill="${g.id}">
-        <i class="${g.icon}"></i> ${esc(g.short)}
-      </button>
-    `).join('');
+    const lvl = state.student ? state.student.level : 'B1';
+    const eligibleAll = CATALOG.filter(m => canStudentAccess(m, lvl));
+    wrap.innerHTML = SKILL_GROUPS.map((g) => {
+      const cnt = g.id === 'all'
+        ? eligibleAll.length
+        : eligibleAll.filter(m => moduleMatchesSkill(m, g.id)).length;
+      return `
+        <button type="button" class="pill ${state.studentSkillFilter === g.id ? 'active' : ''}" data-stskill="${g.id}">
+          <i class="${g.icon}"></i> ${esc(g.short)} <span style="opacity:0.75; font-size:0.76rem;">(${cnt})</span>
+        </button>
+      `;
+    }).join('');
     wrap.querySelectorAll('[data-stskill]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.studentSkillFilter = btn.getAttribute('data-stskill');
@@ -883,7 +896,7 @@
     // CHỈ lọc những module học viên ĐƯỢC PHÉP TRUY CẬP
     const allowedMods = CATALOG.filter((m) => {
       if (!canStudentAccess(m, lvl)) return false;
-      if (state.studentSkillFilter !== 'all' && m.skill !== state.studentSkillFilter) return false;
+      if (!moduleMatchesSkill(m, state.studentSkillFilter)) return false;
       if (q) {
         const hay = stripTones(`${m.title} ${m.subtitle} ${m.siteName} ${(m.tags || []).join(' ')}`);
         if (!hay.includes(q)) return false;
@@ -1035,7 +1048,7 @@
         <i class="fa-solid fa-key"></i> Mật khẩu lớp & Email
       </button>
       <button type="button" class="nav-tab ${state.teacherTab === 'tc-library' ? 'active' : ''}" data-tctab="tc-library">
-        <i class="fa-solid fa-grid-2"></i> Đủ 30 Web (B1 & B2)
+        <i class="fa-solid fa-grid-2"></i> Đủ ${CATALOG.length} Web (B1 & B2)
       </button>
     `;
     nav.querySelectorAll('[data-tctab]').forEach((btn) => {
@@ -1893,14 +1906,20 @@
     }
   }
 
-  // ---------- TEACHER ALL 30 WEBSITES LIBRARY ----------
+  // ---------- TEACHER ALL WEBSITES LIBRARY ----------
   function renderTeacherLibrarySkills() {
     const wrap = $('tc-skill-pills');
-    wrap.innerHTML = SKILL_GROUPS.map((g) => `
-      <button type="button" class="pill ${state.tcLibSkill === g.id ? 'active' : ''}" data-tclibskill="${g.id}">
-        <i class="${g.icon}"></i> ${esc(g.short)}
-      </button>
-    `).join('');
+    const levelPool = CATALOG.filter(m => state.tcLibLevel === 'ALL' || m.level === state.tcLibLevel);
+    wrap.innerHTML = SKILL_GROUPS.map((g) => {
+      const cnt = g.id === 'all'
+        ? levelPool.length
+        : levelPool.filter(m => moduleMatchesSkill(m, g.id)).length;
+      return `
+        <button type="button" class="pill ${state.tcLibSkill === g.id ? 'active' : ''}" data-tclibskill="${g.id}">
+          <i class="${g.icon}"></i> ${esc(g.short)} <span style="opacity:0.75; font-size:0.76rem;">(${cnt})</span>
+        </button>
+      `;
+    }).join('');
     wrap.querySelectorAll('[data-tclibskill]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.tcLibSkill = btn.getAttribute('data-tclibskill');
@@ -1914,7 +1933,7 @@
     const q = stripTones(state.tcLibSearch);
     const list = CATALOG.filter((m) => {
       if (state.tcLibLevel !== 'ALL' && m.level !== state.tcLibLevel) return false;
-      if (state.tcLibSkill !== 'all' && m.skill !== state.tcLibSkill) return false;
+      if (!moduleMatchesSkill(m, state.tcLibSkill)) return false;
       if (q) {
         const hay = stripTones(`${m.title} ${m.subtitle} ${m.siteName} ${(m.tags || []).join(' ')}`);
         if (!hay.includes(q)) return false;
@@ -2118,6 +2137,7 @@
       btn.addEventListener('click', () => {
         state.tcLibLevel = btn.getAttribute('data-tclevel');
         document.querySelectorAll('[data-tclevel]').forEach(b => b.classList.toggle('active', b === btn));
+        renderTeacherLibrarySkills();
         renderTeacherLibrary();
       });
     });
