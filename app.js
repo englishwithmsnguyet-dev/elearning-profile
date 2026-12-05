@@ -183,6 +183,7 @@
         studentKey: student.studentKey,
         studentName: student.studentName,
         classCode: student.classCode,
+        classPassword: student.classPassword || '',
         level: student.level,
         email: student.email,
         isTeacher: false,
@@ -392,11 +393,16 @@
     showLoginError('student-login-error', '');
     const level = state.selectedLevel;
     const classCode = normalizeClassInput($('login-class-input').value);
+    const classPassword = ($('login-class-password-input').value || '').trim();
     const studentName = ($('login-student-input').value || '').replace(/\s+/g, ' ').trim();
     const email = ($('login-email-input').value || '').trim().toLowerCase();
 
     if (!classCode || classCode.length < 2) {
       showLoginError('student-login-error', 'Vui lòng nhập Mã lớp của bạn (ví dụ: CB219, B212).');
+      return;
+    }
+    if (!classPassword) {
+      showLoginError('student-login-error', 'Vui lòng nhập Mật khẩu lớp do Miss Nguyệt cấp.');
       return;
     }
     if (!studentName || studentName.length < 2) {
@@ -408,43 +414,28 @@
       return;
     }
 
-    // Kiểm tra nhanh lớp đã xác định rõ B1/B2 (ví dụ lớp B212 không thể chọn Khóa B1, lớp CB219/ONB103 không thể chọn Khóa B2)
-    const knownMeta = state.classMeta[classCode];
-    if (knownMeta && knownMeta.level && knownMeta.level !== level) {
-      showLoginError('student-login-error', `Lớp ${classCode} thuộc Khóa ${knownMeta.level}, không thuộc Khóa ${level}. Vui lòng chọn đúng Khóa học ở mục 1.`);
-      return;
-    }
-    if (/^B2/i.test(classCode) && level === 'B1') {
-      showLoginError('student-login-error', `Lớp ${classCode} thuộc Khóa B2, vui lòng chọn Khóa VSTEP B2 ở mục 1.`);
-      return;
-    }
-    if (/^(CB|ONB1|B1)/i.test(classCode) && level === 'B2') {
-      showLoginError('student-login-error', `Lớp ${classCode} thuộc Khóa B1, vui lòng chọn Khóa VSTEP B1 ở mục 1.`);
-      return;
-    }
-
     const btn = $('btn-student-submit');
     const confirmBtn = $('btn-confirm-register-email');
     btn.disabled = true;
     if (confirmBtn) confirmBtn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xác thực Email...';
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xác thực Mật khẩu lớp & Email...';
 
     try {
       const res = await apiGet({
         action: 'student_login',
         level,
         classCode,
+        classPassword,
         studentName,
         email,
         registerMode: registerMode ? '1' : '0'
       });
 
       if (!res || (!res.ok && !res.code && res.service)) {
-        // Apps Script chưa lên v4.0
         showApiUpgradeNotice();
         showLoginError(
           'student-login-error',
-          'Hệ thống Google Sheet chưa được nâng cấp lên v4.0 nên chưa thể xác thực Email. Vui lòng báo Miss Nguyệt cập nhật Apps Script (mất 1 phút).'
+          'Hệ thống Google Sheet chưa được nâng cấp lên bản mới nhất nên chưa thể xác thực Mật khẩu lớp & Email. Vui lòng báo Miss Nguyệt cập nhật Apps Script (mất 1 phút).'
         );
         return;
       }
@@ -452,8 +443,8 @@
       if (res.ok && res.student) {
         hideFirstLoginConfirm();
         state.mode = 'student';
-        state.student = res.student;
-        writeStudentSSO(res.student);
+        state.student = Object.assign({}, res.student, { classPassword });
+        writeStudentSSO(state.student);
         showToast(
           res.isNew
             ? `Đã kích hoạt hồ sơ với email ${res.student.email}!`
@@ -580,6 +571,7 @@
       const res = await apiGet({
         action: 'student_profile',
         classCode: st.classCode,
+        classPassword: st.classPassword || '',
         studentName: st.studentName,
         email: st.email
       });
@@ -1021,7 +1013,7 @@
         <i class="fa-solid fa-inbox"></i> Bài nộp học viên
       </button>
       <button type="button" class="nav-tab ${state.teacherTab === 'tc-accounts' ? 'active' : ''}" data-tctab="tc-accounts">
-        <i class="fa-solid fa-user-shield"></i> Email học viên
+        <i class="fa-solid fa-key"></i> Mật khẩu lớp & Email
       </button>
       <button type="button" class="nav-tab ${state.teacherTab === 'tc-library' ? 'active' : ''}" data-tctab="tc-library">
         <i class="fa-solid fa-grid-2"></i> Đủ 30 Web (B1 & B2)
@@ -1136,6 +1128,17 @@
 
       if (res && res.ok) {
         state.teacherData = res;
+        // Đồng bộ danh sách lớp mới từ MatKhauLop vào dropdown toàn hệ thống
+        (res.classPasswords || []).forEach((cp) => {
+          if (!state.rosters[cp.classCode]) state.rosters[cp.classCode] = [];
+          state.classMeta[cp.classCode] = {
+            code: cp.classCode,
+            level: cp.level || inferClassLevel(cp.classCode),
+            active: cp.status === 'ACTIVE',
+            schedule: cp.note || ''
+          };
+        });
+        populateTeacherClassDropdowns();
         if (res.masterSheetUrl) {
           const link = $('tc-master-sheet-link');
           link.href = res.masterSheetUrl;
@@ -1144,6 +1147,7 @@
         renderTeacherRadar();
         renderTeacherHomeworks();
         renderTeacherSubmissions();
+        renderTeacherClassPasswords();
         renderTeacherAccounts();
         renderTeacherNav();
       } else {
@@ -1536,6 +1540,126 @@
     bindSubmissionModalTriggers(wrap);
   }
 
+  // ---------- TEACHER CLASS PASSWORDS MANAGER ----------
+  function renderTeacherClassPasswords() {
+    const list = (state.teacherData && state.teacherData.classPasswords) || [];
+    const tbody = $('tc-class-passwords-tbody');
+    if (!tbody) return;
+
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">Chưa có dữ liệu mật khẩu lớp (hãy đảm bảo Apps Script đã Deploy phiên bản mới nhất).</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = list.map((c) => {
+      const pwInputId = 'clspw-' + c.classCode.replace(/[^a-zA-Z0-9]/g, '');
+      const lvlSelectId = 'clslvl-' + c.classCode.replace(/[^a-zA-Z0-9]/g, '');
+      const isActive = c.status === 'ACTIVE';
+      return `
+        <tr>
+          <td><strong>${esc(c.classCode)}</strong></td>
+          <td>
+            <select id="${lvlSelectId}" class="form-control sm" style="min-width:78px;">
+              <option value="B1" ${c.level === 'B1' ? 'selected' : ''}>B1</option>
+              <option value="B2" ${c.level === 'B2' ? 'selected' : ''}>B2</option>
+            </select>
+          </td>
+          <td>
+            <span class="status-badge ${isActive ? 'done' : 'pending'}">
+              ${isActive ? '🟢 Đang mở' : '🔒 Đã khóa'}
+            </span>
+          </td>
+          <td>
+            <div class="email-edit-row">
+              <input type="text" id="${pwInputId}" class="form-control sm" value="${esc(c.password)}" placeholder="Mật khẩu lớp..." />
+              <button type="button" class="btn btn-primary btn-xs" data-save-clspw="${esc(c.classCode)}" data-pw-id="${pwInputId}" data-lvl-id="${lvlSelectId}" data-status="${esc(c.status)}" data-note="${esc(c.note || '')}">
+                Đổi MK
+              </button>
+            </div>
+          </td>
+          <td style="font-size:0.8rem; color:var(--text-muted);">${esc(c.note || '—')}</td>
+          <td style="white-space:nowrap;">
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn btn-soft btn-xs" data-copy-clspw="${esc(c.classCode)}" title="Copy hướng dẫn + mật khẩu gửi nhóm Zalo lớp">
+                <i class="fa-solid fa-copy"></i> Zalo
+              </button>
+              <button type="button" class="btn ${isActive ? 'btn-outline-danger' : 'btn-emerald'} btn-xs" data-toggle-cls="${esc(c.classCode)}" data-pw-id="${pwInputId}" data-lvl-id="${lvlSelectId}" data-next-status="${isActive ? 'LOCKED' : 'ACTIVE'}" data-note="${esc(c.note || '')}">
+                ${isActive ? 'Khóa lớp' : 'Mở lớp'}
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    tbody.querySelectorAll('[data-save-clspw]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const cls = btn.getAttribute('data-save-clspw');
+        const pw = ($(btn.getAttribute('data-pw-id')).value || '').trim();
+        const lvl = $(btn.getAttribute('data-lvl-id')).value;
+        const st = btn.getAttribute('data-status');
+        const note = btn.getAttribute('data-note');
+        await saveClassPasswordApi(cls, lvl, pw, st, note);
+      });
+    });
+
+    tbody.querySelectorAll('[data-toggle-cls]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const cls = btn.getAttribute('data-toggle-cls');
+        const pw = ($(btn.getAttribute('data-pw-id')).value || '').trim();
+        const lvl = $(btn.getAttribute('data-lvl-id')).value;
+        const nextStatus = btn.getAttribute('data-next-status');
+        const note = btn.getAttribute('data-note');
+        await saveClassPasswordApi(cls, lvl, pw, nextStatus, note);
+      });
+    });
+
+    tbody.querySelectorAll('[data-copy-clspw]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cls = btn.getAttribute('data-copy-clspw');
+        const item = list.find(x => x.classCode === cls);
+        if (!item) return;
+        const msg =
+          `🎓 THÔNG TIN ĐĂNG NHẬP E-LEARNING PROFILE – LỚP ${item.classCode} (KHÓA ${item.level})\n` +
+          `🌐 Link học tập: ${CFG.PORTAL_URL}\n` +
+          `📘 Chọn khóa: Khóa VSTEP ${item.level}\n` +
+          `🏫 Mã lớp: ${item.classCode}\n` +
+          `🔑 Mật khẩu lớp: ${item.password}\n` +
+          `📧 Nhập đúng Họ tên & Email cá nhân của em (lần đầu nhập để kích hoạt hồ sơ riêng).\n` +
+          `👉 Tuyệt đối không chia sẻ mật khẩu lớp ra ngoài nhé các em! ❤️ Miss Nguyệt`;
+        navigator.clipboard.writeText(msg)
+          .then(() => showToast(`Đã copy thông tin đăng nhập lớp ${item.classCode} để dán Zalo!`, 'success'))
+          .catch(() => openModal('Thông tin đăng nhập lớp ' + item.classCode, '', `<textarea class="form-control" rows="9">${esc(msg)}</textarea>`));
+      });
+    });
+  }
+
+  async function saveClassPasswordApi(classCode, level, password, status, note) {
+    if (!password || password.length < 3) {
+      showToast('Mật khẩu lớp phải có ít nhất 3 ký tự.', 'error');
+      return;
+    }
+    try {
+      const res = await apiGet({
+        action: 'save_class_password',
+        key: state.teacher.key,
+        classCode,
+        level,
+        password,
+        status,
+        note: note || ''
+      });
+      if (res && res.ok) {
+        showToast(`Đã cập nhật lớp ${classCode} (${status === 'ACTIVE' ? 'Đang mở' : 'Đã khóa'})!`, 'success');
+        await loadTeacherDashboardData();
+      } else {
+        showToast((res && res.error) || 'Chưa lưu được mật khẩu lớp (hãy đảm bảo Apps Script đã Deploy phiên bản mới nhất).', 'error');
+      }
+    } catch (err) {
+      showToast('Lỗi kết nối: ' + err.message, 'error');
+    }
+  }
+
   // ---------- TEACHER STUDENT EMAIL ACCOUNTS ----------
   function renderTeacherAccounts() {
     const students = (state.teacherData && state.teacherData.students) || [];
@@ -1684,12 +1808,13 @@
         return true;
       }
       const sso = JSON.parse(localStorage.getItem(CFG.SSO_STORAGE_KEY) || 'null');
-      if (sso && !sso.isTeacher && sso.studentName && sso.classCode && sso.email) {
+      if (sso && !sso.isTeacher && sso.studentName && sso.classCode && sso.email && sso.classPassword) {
         state.mode = 'student';
         state.student = {
           studentKey: sso.studentKey || (sso.classCode + '|' + slugKey(sso.studentName)),
           studentName: sso.studentName,
           classCode: sso.classCode,
+          classPassword: sso.classPassword,
           level: sso.level || inferClassLevel(sso.classCode),
           email: sso.email
         };
@@ -1731,6 +1856,14 @@
     $('login-class-input').addEventListener('input', updateStudentEmailPill);
     $('login-student-input').addEventListener('input', updateStudentEmailPill);
     $('login-email-input').addEventListener('input', hideFirstLoginConfirm);
+    $('btn-toggle-student-pw').addEventListener('click', () => {
+      const inp = $('login-class-password-input');
+      const isPw = inp.type === 'password';
+      inp.type = isPw ? 'text' : 'password';
+      $('btn-toggle-student-pw').innerHTML = isPw
+        ? '<i class="fa-regular fa-eye-slash"></i>'
+        : '<i class="fa-regular fa-eye"></i>';
+    });
 
     $('student-login-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1800,8 +1933,23 @@
     $('tc-sub-skill-filter').addEventListener('change', (e) => { state.tcSubSkill = e.target.value; renderTeacherSubmissions(); });
     $('tc-sub-search').addEventListener('input', (e) => { state.tcSubSearch = e.target.value; renderTeacherSubmissions(); });
 
-    // Teacher accounts filter
+    // Teacher accounts & class passwords
     $('tc-acc-class-filter').addEventListener('change', (e) => { state.tcAccClass = e.target.value; renderTeacherAccounts(); });
+    $('tc-add-class-pw-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const cls = normalizeClassInput($('new-cls-code').value);
+      const lvl = $('new-cls-level').value;
+      const pw = ($('new-cls-pw').value || '').trim();
+      const note = ($('new-cls-note').value || '').trim();
+      if (!cls || !pw) return;
+      const btn = $('btn-add-class-pw');
+      btn.disabled = true;
+      await saveClassPasswordApi(cls, lvl, pw, 'ACTIVE', note);
+      btn.disabled = false;
+      $('new-cls-code').value = '';
+      $('new-cls-pw').value = '';
+      $('new-cls-note').value = '';
+    });
 
     // Teacher 30-web library filters
     document.querySelectorAll('[data-tclevel]').forEach((btn) => {

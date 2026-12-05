@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="styles.css?v=20261205_v1" />
+  <link rel="stylesheet" href="styles.css?v=20261205_v3" />
 </head>
 <body>
   <!-- Toast notification container -->
@@ -119,8 +119,26 @@
           </div>
 
           <div class="form-step-block">
+            <label for="login-class-password-input" class="form-label">3. Nhập Mật khẩu lớp (do Miss Nguyệt cấp) <span class="req">*</span></label>
+            <div class="input-icon-wrap input-has-toggle">
+              <i class="fa-solid fa-key"></i>
+              <input
+                type="password"
+                id="login-class-password-input"
+                class="form-control"
+                placeholder="Nhập mật khẩu lớp của bạn..."
+                autocomplete="current-password"
+                required
+              />
+              <button type="button" class="toggle-pw-btn" id="btn-toggle-student-pw" aria-label="Hiện/ẩn mật khẩu">
+                <i class="fa-regular fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-step-block">
             <div class="form-label-row">
-              <label for="login-student-input" class="form-label">3. Nhập Họ và tên <span class="req">*</span></label>
+              <label for="login-student-input" class="form-label">4. Nhập Họ và tên <span class="req">*</span></label>
               <span id="student-email-status-pill" class="email-status-pill hidden"></span>
             </div>
             <div class="input-icon-wrap">
@@ -137,7 +155,7 @@
           </div>
 
           <div class="form-step-block">
-            <label for="login-email-input" class="form-label">4. Nhập Email cá nhân <span class="req">*</span></label>
+            <label for="login-email-input" class="form-label">5. Nhập Email cá nhân <span class="req">*</span></label>
             <div class="input-icon-wrap">
               <i class="fa-regular fa-envelope"></i>
               <input
@@ -533,8 +551,59 @@
           </div>
         </div>
 
-        <!-- TAB 4: STUDENT EMAIL ACCOUNTS -->
+        <!-- TAB 4: CLASS PASSWORDS & STUDENT EMAIL ACCOUNTS -->
         <div id="tc-view-accounts" class="tab-view hidden">
+          <!-- Class Passwords Manager Card -->
+          <div class="panel-card" style="margin-bottom: 20px;">
+            <div class="panel-head">
+              <div>
+                <h2><i class="fa-solid fa-key text-amber"></i> Quản lý Mật khẩu riêng từng Lớp (Đổi bất cứ lúc nào)</h2>
+                <p>Mỗi lớp có mật khẩu riêng do cô cấp. Khi cô đổi mật khẩu hoặc khóa lớp, học viên dùng mật khẩu cũ sẽ tự động bị đăng xuất ngay lập tức.</p>
+              </div>
+            </div>
+
+            <form id="tc-add-class-pw-form" class="add-class-pw-bar">
+              <div class="fg">
+                <label>Mã lớp mới *</label>
+                <input type="text" id="new-cls-code" class="form-control sm" placeholder="VD: CB221, B213..." required />
+              </div>
+              <div class="fg" style="min-width: 120px;">
+                <label>Khóa *</label>
+                <select id="new-cls-level" class="form-control sm">
+                  <option value="B1">Khóa B1</option>
+                  <option value="B2">Khóa B2</option>
+                </select>
+              </div>
+              <div class="fg fg-grow">
+                <label>Mật khẩu lớp *</label>
+                <input type="text" id="new-cls-pw" class="form-control sm" placeholder="VD: CB221@2026" required />
+              </div>
+              <div class="fg fg-grow">
+                <label>Ghi chú lịch học</label>
+                <input type="text" id="new-cls-note" class="form-control sm" placeholder="VD: Tối 2-4-6 • 19h30" />
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-add-class-pw" style="height:38px;">
+                <i class="fa-solid fa-plus"></i> Thêm / Lưu Lớp
+              </button>
+            </form>
+
+            <div class="table-wrap" style="margin-top: 14px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Mã lớp</th>
+                    <th>Khóa</th>
+                    <th>Trạng thái</th>
+                    <th>Mật khẩu lớp (có thể đổi ngay)</th>
+                    <th>Ghi chú</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="tc-class-passwords-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
           <div class="panel-card">
             <div class="panel-head">
               <div>
@@ -602,7 +671,7 @@
     </div>
   </div>
 
-  <script src="catalog.js?v=20261205_v2"></script>
-  <script src="app.js?v=20261205_v2"></script>
+  <script src="catalog.js?v=20261205_v3"></script>
+  <script src="app.js?v=20261205_v3"></script>
 </body>
 </html>
