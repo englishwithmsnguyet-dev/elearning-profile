@@ -198,7 +198,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingtask1b1',
     siteName: 'ON TAP THU B1',
-    title: 'ÔN TẬP VIẾT THƯ (TASK 1) – B1',
+    title: 'PHÒNG ÔN TẬP THƯ B1',
     subtitle: 'Hệ thống mẫu thư Formal & Informal, khung chuẩn và bài mẫu trọng tâm B1.',
     skill: 'writing',
     level: 'B1',
@@ -209,7 +209,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingtask1practice-b1',
     siteName: 'VIET THU PRACTICE B1',
-    title: 'THỰC HÀNH VIẾT THƯ (TASK 1 PRACTICE) – B1',
+    title: 'PHÒNG VIẾT THƯ B1',
     subtitle: 'Phòng luyện viết thư tương tác theo từng đề B1, đếm từ và lưu bài làm tự động.',
     skill: 'writing',
     level: 'B1',
@@ -220,7 +220,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingtask2b1',
     siteName: 'ON TAP LUAN B1',
-    title: 'ÔN TẬP VIẾT LUẬN (TASK 2) – B1',
+    title: 'PHÒNG ÔN TẬP LUẬN B1',
     subtitle: '4 dạng bài luận VSTEP (Opinion, Discussion, Advantages, Problem-Solution) mức B1.',
     skill: 'writing',
     level: 'B1',
@@ -231,7 +231,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingpractice-b1',
     siteName: 'VIET LUAN PRACTICE B1',
-    title: 'THỰC HÀNH VIẾT LUẬN (TASK 2 PRACTICE) – B1',
+    title: 'PHÒNG VIẾT LUẬN B1',
     subtitle: 'Luyện viết bài luận hoàn chỉnh 250+ từ với gợi ý dàn ý và chấm nộp trực tiếp.',
     skill: 'writing',
     level: 'B1',
@@ -242,7 +242,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingtask1b2',
     siteName: 'ON TAP THU B2',
-    title: 'ÔN TẬP VIẾT THƯ (TASK 1) – B2',
+    title: 'PHÒNG ÔN TẬP THƯ B2',
     subtitle: 'Lý thuyết & kho thư mẫu chuẩn B2 với văn phong tự nhiên, cấu trúc ăn điểm cao.',
     skill: 'writing',
     level: 'B2',
@@ -253,7 +253,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingtask1practice-b2',
     siteName: 'VIET THU PRACTICE B2',
-    title: 'THỰC HÀNH VIẾT THƯ (TASK 1 PRACTICE) – B2',
+    title: 'PHÒNG VIẾT THƯ B2',
     subtitle: 'Luyện viết thư tương tác bộ đề B2 kèm kiểm tra từ vựng & nộp bài cho cô chấm.',
     skill: 'writing',
     level: 'B2',
@@ -264,7 +264,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'writingtask1practice-b2nangcao',
     siteName: 'VIET THU B2 NANG CAO',
-    title: 'VIẾT THƯ B2 NÂNG CAO (ADVANCED TASK 1)',
+    title: 'PHÒNG VIẾT THƯ B2 NÂNG CAO',
     subtitle: 'Chuyên đề thư B2 nâng cao: diễn đạt linh hoạt, xử lý tình huống khó sát đề thật.',
     skill: 'writing',
     level: 'B2',
@@ -275,7 +275,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingtask2b2',
     siteName: 'ON TAP LUAN B2',
-    title: 'ÔN TẬP VIẾT LUẬN (TASK 2) – B2',
+    title: 'PHÒNG ÔN TẬP LUẬN B2',
     subtitle: 'Hệ thống lập luận sắc bén, từ nối học thuật và bài luận mẫu band B2.',
     skill: 'writing',
     level: 'B2',
@@ -286,7 +286,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepwritingpractice-b2',
     siteName: 'VIET LUAN PRACTICE B2',
-    title: 'THỰC HÀNH VIẾT LUẬN (TASK 2 PRACTICE) – B2',
+    title: 'PHÒNG VIẾT LUẬN B2',
     subtitle: 'Phòng luyện viết Essay B2 theo bộ đề thực tế, tự động lưu bài viết về hồ sơ.',
     skill: 'writing',
     level: 'B2',
