@@ -112,7 +112,7 @@ window.LEARNING_CATALOG = [
     subtitle: 'Tương tác xã hội (Social Interaction): Công thức, bảng từ vựng & câu mẫu B1 chuẩn.',
     skill: 'speaking',
     level: 'B1',
-    url: 'https://englishwithmsnguyet-dev.github.io/vstepspeakingpart1/',
+    url: 'https://englishwithmsnguyet-dev.github.io/vstepspeakingpart1b1/',
     tags: ['speaking', 'part 1', 'b1', 'social interaction', 'noi'],
     storageKeys: []
   },
@@ -123,7 +123,7 @@ window.LEARNING_CATALOG = [
     subtitle: 'Thảo luận giải pháp (Solution Discussion): Dàn ý chọn 1 trong 3 phương án + luyện ghi âm.',
     skill: 'speaking',
     level: 'B1',
-    url: 'https://englishwithmsnguyet-dev.github.io/speakingpart2b1/',
+    url: 'https://englishwithmsnguyet-dev.github.io/vstepspeakingpart2b1/',
     tags: ['speaking', 'part 2', 'b1', 'solution discussion', 'tinh huong'],
     storageKeys: ['pair:vstep_sp2_name|vstep_sp2_class']
   },
@@ -134,7 +134,7 @@ window.LEARNING_CATALOG = [
     subtitle: 'Phát triển chủ đề (Topic Development): Sơ đồ tư duy & luyện nói theo khung chuẩn B1.',
     skill: 'speaking',
     level: 'B1',
-    url: 'https://englishwithmsnguyet-dev.github.io/speakingpart3b1/',
+    url: 'https://englishwithmsnguyet-dev.github.io/vstepspeakingpart3b1/',
     tags: ['speaking', 'part 3', 'b1', 'topic development', 'mindmap'],
     storageKeys: ['pair:vstep_student_name|vstep_student_class']
   },
@@ -145,7 +145,7 @@ window.LEARNING_CATALOG = [
     subtitle: 'Luyện phản xạ Part 1 chuẩn B2 với collocations tự nhiên & audio mẫu từng chủ đề.',
     skill: 'speaking',
     level: 'B2',
-    url: 'https://englishwithmsnguyet-dev.github.io/vstepspeakingpart1b2level/',
+    url: 'https://englishwithmsnguyet-dev.github.io/vstepspeakingpart1b2/',
     tags: ['speaking', 'part 1', 'b2', 'collocations', 'noi'],
     storageKeys: []
   },
@@ -156,7 +156,7 @@ window.LEARNING_CATALOG = [
     subtitle: 'Phân tích tình huống & lập luận sâu trình độ B2, có ghi âm nộp bài trực tiếp.',
     skill: 'speaking',
     level: 'B2',
-    url: 'https://englishwithmsnguyet-dev.github.io/speakingpart2b2/',
+    url: 'https://englishwithmsnguyet-dev.github.io/vstepspeakingpart2b2/',
     tags: ['speaking', 'part 2', 'b2', 'solution discussion'],
     storageKeys: ['pair:vstep_sp2_b2_name|vstep_sp2_b2_class']
   },
@@ -167,7 +167,7 @@ window.LEARNING_CATALOG = [
     subtitle: 'Phát triển chủ đề & trả lời câu hỏi mở rộng (Follow-up) nâng band B2.',
     skill: 'speaking',
     level: 'B2',
-    url: 'https://englishwithmsnguyet-dev.github.io/speakingpart3b2/',
+    url: 'https://englishwithmsnguyet-dev.github.io/vstepspeakingpart3b2/',
     tags: ['speaking', 'part 3', 'b2', 'topic development', 'follow up'],
     storageKeys: ['pair:vstep_sp3_b2_name|vstep_sp3_b2_class']
   },
