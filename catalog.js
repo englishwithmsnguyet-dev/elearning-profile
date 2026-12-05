@@ -444,7 +444,7 @@ window.LEARNING_CATALOG = [
     title: 'Thi Thử Tổng Hợp 4 Kỹ Năng (Full Mock Tests)',
     subtitle: 'Trải nghiệm kỳ thi VSTEP trọn vẹn cả 4 kỹ năng trên giao diện sát phòng thi thật.',
     skill: 'mocktest',
-    skills: ['mocktest', 'speaking', 'writing', 'listening', 'reading'],
+    skills: ['mocktest'],
     level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/vstepmocktests/',
     tags: ['mock test', 'thi thu', 'full', '4 ky nang', 'vstep'],
