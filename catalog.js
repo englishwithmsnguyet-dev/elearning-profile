@@ -341,17 +341,6 @@ window.LEARNING_CATALOG = [
     storageKeys: ['pair:vstep_student_name|vstep_student_class']
   },
   {
-    id: 'listeningpartpractice',
-    siteName: 'LISTENING PART 01',
-    title: 'LUYỆN NGHE VSTEP PART 1',
-    subtitle: 'Tập trung chinh phục 8 câu ngắn Part 1 (thông báo, hướng dẫn) để ăn điểm chắc chắn.',
-    skill: 'listening',
-    level: 'BOTH',
-    url: 'https://englishwithmsnguyet-dev.github.io/listeningpartpractice/',
-    tags: ['listening', 'part 1', 'nghe', 'vstep'],
-    storageKeys: []
-  },
-  {
     id: 'vsteplistening',
     siteName: 'LISTENING VSTEP',
     title: 'KỸ NĂNG LISTENING VSTEP (3 PARTS)',
