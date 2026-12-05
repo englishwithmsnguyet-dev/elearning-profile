@@ -262,17 +262,6 @@ window.LEARNING_CATALOG = [
     storageKeys: ['json:letter_student_profile']
   },
   {
-    id: 'writingtask1practice-b2nangcao',
-    siteName: 'VIET THU B2 NANG CAO',
-    title: 'PHÒNG VIẾT THƯ B2 NÂNG CAO',
-    subtitle: 'Chuyên đề thư B2 nâng cao: diễn đạt linh hoạt, xử lý tình huống khó sát đề thật.',
-    skill: 'writing',
-    level: 'B2',
-    url: 'https://englishwithmsnguyet-dev.github.io/writingtask1practice-b2nangcao/',
-    tags: ['writing', 'task 1', 'b2 nang cao', 'advanced', 'viet thu'],
-    storageKeys: ['json:letter_student_profile']
-  },
-  {
     id: 'vstepwritingtask2b2',
     siteName: 'ON TAP LUAN B2',
     title: 'PHÒNG ÔN TẬP LUẬN B2',
