@@ -959,8 +959,8 @@
       tbody.innerHTML = logs.map((l) => `
         <tr>
           <td style="white-space:nowrap;"><strong>${esc(l.startTime)}</strong></td>
-          <td><span class="hw-site-tag">${esc(l.siteName)}</span></td>
-          <td style="white-space:nowrap; font-weight:700; color:var(--emerald);">${esc(l.durationText || (l.durationMin + ' phút'))}</td>
+          <td><span class="hw-site-tag">${esc(getFriendlySiteInfo(l.siteName).label)}</span></td>
+          <td style="white-space:nowrap; font-weight:700; color:var(--emerald);">${esc(l.durationMin > 0 ? formatMinutesShort(l.durationMin) : (l.durationText || '1 lượt'))}</td>
           <td>${esc(l.content || '—')}</td>
           <td>${esc(l.result || '—')}</td>
         </tr>
@@ -1235,11 +1235,119 @@
   }
 
   function formatMinutesShort(mins) {
-    const m = Math.round((Number(mins) || 0) * 10) / 10;
+    const raw = Number(mins) || 0;
+    if (raw <= 0) return '0 phút';
+    if (raw < 1) return '< 1 phút';
+    const m = Math.round(raw);
     if (m < 60) return `${m} phút`;
     const h = Math.floor(m / 60);
-    const rem = Math.round(m % 60);
+    const rem = m % 60;
     return rem ? `${h}g ${rem}p` : `${h} giờ`;
+  }
+
+  function getFriendlySiteInfo(rawSiteName) {
+    const raw = String(rawSiteName || '').trim();
+    const tok = normalizeSiteToken(raw);
+
+    // 1. Tra cứu trực tiếp từ danh mục chuẩn CATALOG
+    const mod = CATALOG.find(m => normalizeSiteToken(m.siteName) === tok || normalizeSiteToken(m.id) === tok);
+    if (mod) {
+      let shortTitle = mod.title
+        .replace(/^PHÒNG\s+/i, 'Phòng ')
+        .replace(/^LUYỆN NGHE CHỐNG ĐIẾC.*/i, 'Luyện Nghe Chống Điếc')
+        .replace(/^LUYỆN NGHE TĂNG CƯỜNG.*/i, 'Luyện Nghe Tăng Cường')
+        .replace(/^BASIC WRITING.*/i, 'Basic Writing')
+        .replace(/^NHẬP MÔN.*/i, 'Nhập môn Speaking')
+        .replace(/^KỸ NĂNG ĐỌC HIỂU.*/i, 'Reading Skills')
+        .replace(/^KỸ NĂNG LISTENING.*/i, 'Listening VSTEP (3 Parts)')
+        .replace(/^NGỮ ÂM CHUẨN.*/i, 'Ngữ âm IPA')
+        .replace(/^SPEAKING PART 0?(\d).*/i, (_, n) => `Speaking Part ${n} (${mod.level})`)
+        .replace(/^VSTEP FULL MOCK TESTS.*/i, 'Full Mock Tests (4 kỹ năng)');
+
+      // Chuyển Title Case gọn đẹp dễ đọc nếu còn toàn chữ hoa
+      if (shortTitle === shortTitle.toUpperCase() && !/MOCK TESTS|IPA|B1|B2/.test(shortTitle)) {
+        shortTitle = shortTitle.charAt(0) + shortTitle.slice(1).toLowerCase();
+      } else if (/^Phòng /i.test(shortTitle)) {
+        // Ví dụ: "Phòng VIẾT LUẬN B2" -> "Phòng Viết Luận B2"
+        const mapNice = {
+          'vstepwritingtask1b1': 'Phòng Ôn Tập Thư B1',
+          'vstepwritingtask1practice-b1': 'Phòng Viết Thư B1',
+          'vstepwritingtask2b1': 'Phòng Ôn Tập Luận B1',
+          'vstepwritingpractice-b1': 'Phòng Viết Luận B1',
+          'vstepwritingtask1b2': 'Phòng Ôn Tập Thư B2',
+          'vstepwritingtask1practice-b2': 'Phòng Viết Thư B2',
+          'vstepwritingtask2b2': 'Phòng Ôn Tập Luận B2',
+          'vstepwritingpractice-b2': 'Phòng Viết Luận B2',
+          'sentencewritingpractice': 'Phòng Luyện Viết Câu B1–B2'
+        };
+        if (mapNice[mod.id]) shortTitle = mapNice[mod.id];
+      }
+      return { label: shortTitle, skill: mod.skill, isLegacyGeneric: false };
+    }
+
+    // 2. Các tên nguồn cũ hoặc đã gộp
+    if (tok.includes('vstepwebsitesmissnguyet') || tok === 'vstepweb') {
+      return { label: 'Bài cũ trên hệ thống', skill: 'legacy', isLegacyGeneric: true };
+    }
+    if (tok.includes('vietluanpractice')) return { label: 'Phòng Viết Luận (Chung)', skill: 'writing', isLegacyGeneric: false };
+    if (tok.includes('vietthupractice')) return { label: 'Phòng Viết Thư (Chung)', skill: 'writing', isLegacyGeneric: false };
+    if (tok.includes('b2nangcao')) return { label: 'Phòng Viết Thư B2 Nâng Cao', skill: 'writing', isLegacyGeneric: false };
+    if (tok.includes('listeningpart')) return { label: 'Listening Part 1', skill: 'listening', isLegacyGeneric: false };
+    if (tok.includes('speaking')) return { label: raw, skill: 'speaking', isLegacyGeneric: false };
+    if (tok.includes('writing') || tok.includes('viet')) return { label: raw, skill: 'writing', isLegacyGeneric: false };
+    if (tok.includes('listening') || tok.includes('nghe')) return { label: raw, skill: 'listening', isLegacyGeneric: false };
+    if (tok.includes('reading') || tok.includes('doc')) return { label: raw, skill: 'reading', isLegacyGeneric: false };
+    return { label: raw || 'Trang học liệu', skill: 'foundation', isLegacyGeneric: false };
+  }
+
+  function renderWebsitesChipsHtml(websites) {
+    const list = Array.isArray(websites) ? websites : [];
+    if (!list.length) {
+      return '<span style="color:var(--text-muted); font-size:0.8rem;">Chưa vào trang nào</span>';
+    }
+    // Gộp các web có cùng nhãn thân thiện
+    const grouped = {};
+    list.forEach((w) => {
+      const info = getFriendlySiteInfo(w.siteName);
+      if (!grouped[info.label]) {
+        grouped[info.label] = {
+          label: info.label,
+          skill: info.skill,
+          isLegacyGeneric: info.isLegacyGeneric,
+          sessions: 0,
+          minutes: 0
+        };
+      }
+      grouped[info.label].sessions += (Number(w.sessions) || 0);
+      grouped[info.label].minutes += (Number(w.minutes) || 0);
+    });
+
+    let items = Object.values(grouped);
+    // Ưu tiên hiển thị web có tên kỹ năng rõ ràng lên trước, đẩy mục "Bài cũ trên hệ thống (0p)" xuống cuối (hoặc ẩn nếu đã có nhiều web rõ)
+    items.sort((a, b) => {
+      if (a.isLegacyGeneric !== b.isLegacyGeneric) return a.isLegacyGeneric ? 1 : -1;
+      return b.minutes - a.minutes || b.sessions - a.sessions;
+    });
+
+    const visible = items.slice(0, 4);
+    const extraCount = items.length - visible.length;
+    const iconMap = {
+      speaking: 'fa-microphone-lines',
+      writing: 'fa-pen-nib',
+      listening: 'fa-headphones',
+      reading: 'fa-book-open-reader',
+      foundation: 'fa-spell-check',
+      mocktest: 'fa-trophy',
+      legacy: 'fa-clock-rotate-left'
+    };
+
+    return `<div class="site-chips-wrap">` + visible.map((it) => {
+      const detail = it.minutes > 0
+        ? `${formatMinutesShort(it.minutes)}${it.sessions > 1 ? ` · ${it.sessions} buổi` : ''}`
+        : `${it.sessions} lượt`;
+      const ic = iconMap[it.skill] || 'fa-globe';
+      return `<span class="site-skill-chip sk-${it.skill}" title="${esc(it.label)} (${esc(detail)})"><i class="fa-solid ${ic}"></i> <strong>${esc(it.label)}</strong> <em>${esc(detail)}</em></span>`;
+    }).join('') + (extraCount > 0 ? `<span class="site-skill-chip sk-legacy">+${extraCount} mục khác</span>` : '') + `</div>`;
   }
 
   function sanitizeTeacherPayload(res) {
@@ -1410,7 +1518,7 @@
             <strong>${esc(s.totalTimeText || '0 phút')}</strong>
             <div style="font-size:0.75rem; color:var(--text-muted);">${s.sessions} buổi • ${s.activeDays} ngày</div>
           </td>
-          <td style="max-width:260px; font-size:0.8rem; color:var(--text-sub);">${esc(s.websitesSummary)}</td>
+          <td style="min-width:250px; max-width:340px;">${renderWebsitesChipsHtml(s.websites)}</td>
           <td style="white-space:nowrap; font-size:0.8rem; color:var(--text-muted);">${esc(s.latestSeen || '—')}</td>
           <td style="white-space:nowrap;">
             <button type="button" class="btn btn-soft btn-xs" data-inspect-student="${esc(s.studentKey)}">
@@ -1437,8 +1545,8 @@
           ${st.logs.slice(0, 20).map(l => `
             <tr>
               <td style="white-space:nowrap;">${esc(l.startTime)}</td>
-              <td><strong>${esc(l.siteName)}</strong></td>
-              <td style="white-space:nowrap;">${esc(l.durationText)}</td>
+              <td><strong>${esc(getFriendlySiteInfo(l.siteName).label)}</strong></td>
+              <td style="white-space:nowrap;">${esc(l.durationMin > 0 ? formatMinutesShort(l.durationMin) : '1 lượt')}</td>
               <td>${esc(l.content)}${l.result ? `<br><strong style="color:var(--emerald);">${esc(l.result)}</strong>` : ''}</td>
             </tr>
           `).join('')}
