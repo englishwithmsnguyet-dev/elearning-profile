@@ -1911,9 +1911,14 @@
   }
 
   // ---------- TEACHER ALL WEBSITES LIBRARY ----------
+  function matchesTeacherLevelFilter(mod, levelFilter) {
+    if (!levelFilter || levelFilter === 'ALL') return true;
+    return mod.level === levelFilter || mod.level === 'BOTH';
+  }
+
   function renderTeacherLibrarySkills() {
     const wrap = $('tc-skill-pills');
-    const levelPool = CATALOG.filter(m => state.tcLibLevel === 'ALL' || m.level === state.tcLibLevel);
+    const levelPool = CATALOG.filter(m => matchesTeacherLevelFilter(m, state.tcLibLevel));
     wrap.innerHTML = SKILL_GROUPS.map((g) => {
       const cnt = g.id === 'all'
         ? levelPool.length
@@ -1936,7 +1941,7 @@
   function renderTeacherLibrary() {
     const q = stripTones(state.tcLibSearch);
     const list = CATALOG.filter((m) => {
-      if (state.tcLibLevel !== 'ALL' && m.level !== state.tcLibLevel) return false;
+      if (!matchesTeacherLevelFilter(m, state.tcLibLevel)) return false;
       if (!moduleMatchesSkill(m, state.tcLibSkill)) return false;
       if (q) {
         const hay = stripTones(`${m.title} ${m.subtitle} ${m.siteName} ${(m.tags || []).join(' ')}`);
