@@ -132,6 +132,113 @@
     return s;
   }
 
+  function parseFlexibleTsMs(raw) {
+    const s = String(raw == null ? '' : raw).trim();
+    if (!s) return 0;
+    const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    if (m) {
+      const a = Number(m[1]);
+      const b = Number(m[2]);
+      const y = Number(m[3]);
+      const hh = Number(m[4] || 0);
+      const mm = Number(m[5] || 0);
+      const ss = Number(m[6] || 0);
+      const maxFuture = Date.now() + 24 * 3600 * 1000;
+      const cands = [];
+      if (b >= 1 && b <= 12 && a >= 1 && a <= 31) cands.push(new Date(y, b - 1, a, hh, mm, ss).getTime());
+      if (a >= 1 && a <= 12 && b >= 1 && b <= 31) cands.push(new Date(y, a - 1, b, hh, mm, ss).getTime());
+      const valid = cands.filter(t => !isNaN(t) && t <= maxFuture);
+      if (valid.length) return Math.max.apply(null, valid);
+      if (cands.length) return cands[0];
+    }
+    const dt = new Date(s);
+    return isNaN(dt.getTime()) ? 0 : dt.getTime();
+  }
+
+  function extractTestNumber(str) {
+    const s = stripTones(str);
+    const m = s.match(/(?:mock\s*tests?|writing\s*tests?|speaking\s*tests?|listening\s*tests?|reading\s*tests?|\btests?|\bde(?:\s*so)?)\s*0*(\d{1,3})\b/);
+    return m ? Number(m[1]) : null;
+  }
+
+  function evaluateAssignmentProgressLocal(asg, studentLogs, studentSubs, fallbackBackend) {
+    const asgSiteTok = normalizeSiteToken(asg.siteName);
+    const asgIdTok = normalizeSiteToken(asg.siteId);
+    const matchesSite = (rawName) => {
+      const tok = normalizeSiteToken(rawName);
+      return !!tok && ((asgSiteTok && tok === asgSiteTok) || (asgIdTok && tok === asgIdTok));
+    };
+
+    const idMatch = String(asg.id || '').match(/^hw_(\d{13})/);
+    const createdMs = idMatch ? Number(idMatch[1]) : parseFlexibleTsMs(asg.createdAt);
+    const isMockSite = /MOCK/i.test(asg.siteName || '') || /MOCK/i.test(asg.title || '');
+    const targetTestNum = isMockSite ? extractTestNumber(asg.title) : null;
+
+    const siteSubs = (studentSubs || []).filter((sub) =>
+      matchesSite(sub.siteName) && !/lich su cu tren may/i.test(stripTones(sub.topic))
+    );
+    const siteLogs = (studentLogs || []).filter((l) => matchesSite(l.siteName));
+
+    if (targetTestNum != null) {
+      const exactSubs = siteSubs.filter((sub) => extractTestNumber(sub.topic) === targetTestNum);
+      const recentLogs = siteLogs.filter((l) => {
+        const t = parseFlexibleTsMs(l.startTime || l.lastSeen);
+        return !createdMs || !t || t >= createdMs - 48 * 3600 * 1000;
+      });
+      const recentMins = Math.round(recentLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
+
+      const afterLogs = siteLogs.filter((l) => {
+        const t = parseFlexibleTsMs(l.startTime || l.lastSeen);
+        return !createdMs || !t || t >= createdMs - 60 * 1000;
+      });
+      const afterMins = Math.round(afterLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
+      const otherTestSubsAfter = siteSubs.filter((sub) => {
+        const tn = extractTestNumber(sub.topic);
+        const t = parseFlexibleTsMs(sub.time);
+        return tn != null && tn !== targetTestNum && (!createdMs || !t || t >= createdMs - 60 * 1000);
+      });
+
+      if (exactSubs.length > 0) {
+        return {
+          status: 'done',
+          minutes: recentMins,
+          submissionsCount: exactSubs.length,
+          lastSeen: (exactSubs[0] && exactSubs[0].time) || ''
+        };
+      }
+      if (otherTestSubsAfter.length === 0 && afterMins >= 5) {
+        return { status: 'done', minutes: afterMins, submissionsCount: 0, lastSeen: '' };
+      }
+      if (otherTestSubsAfter.length === 0 && (afterLogs.length > 0 || afterMins > 0)) {
+        return { status: 'in_progress', minutes: afterMins, submissionsCount: 0, lastSeen: '' };
+      }
+      return { status: 'pending', minutes: 0, submissionsCount: 0, lastSeen: '' };
+    }
+
+    const minMs = createdMs ? (createdMs - 24 * 3600 * 1000) : 0;
+    const matchedSubs = siteSubs.filter((sub) => {
+      const t = parseFlexibleTsMs(sub.time);
+      return !minMs || !t || t >= minMs;
+    });
+    const matchedLogs = siteLogs.filter((l) => {
+      const t = parseFlexibleTsMs(l.startTime || l.lastSeen);
+      return !minMs || !t || t >= minMs;
+    });
+    const mins = Math.round(matchedLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
+
+    if (matchedSubs.length > 0 || mins >= 5 || matchedLogs.length >= 2) {
+      return { status: 'done', minutes: mins, submissionsCount: matchedSubs.length, lastSeen: '' };
+    }
+    if (matchedLogs.length > 0 || mins > 0) {
+      return { status: 'in_progress', minutes: mins, submissionsCount: 0, lastSeen: '' };
+    }
+    // Giữ trạng thái hoàn thành từ server nếu bài tập giao từ > 6 ngày trước (ngoài cửa sổ log 7 ngày)
+    if (fallbackBackend && fallbackBackend.status === 'done' && createdMs > 0 && createdMs < Date.now() - 6 * 24 * 3600 * 1000) {
+      return fallbackBackend;
+    }
+    return { status: 'pending', minutes: 0, submissionsCount: 0, lastSeen: '' };
+  }
+
   function normalizeSiteToken(str) {
     return stripTones(str).replace(/[^a-z0-9]/g, '');
   }
@@ -802,7 +909,10 @@
       if (res && res.ok) {
         if (Array.isArray(res.assignments)) {
           res.assignments.forEach((a) => {
-            if (a && a.dueDate) a.dueDate = formatCleanDueDate(a.dueDate);
+            if (!a) return;
+            if (a.dueDate) a.dueDate = formatCleanDueDate(a.dueDate);
+            const recomputed = evaluateAssignmentProgressLocal(a, res.logs || [], res.submissions || [], a.progress);
+            a.progress = Object.assign({}, a.progress || {}, recomputed);
           });
         }
         state.studentProfile = res;
@@ -1703,7 +1813,7 @@
       cls = mHv[2].toUpperCase().trim();
     } else {
       const mParen = name.match(/^([^(\[|:]{2,45}?)\s*\(\s*(?:Lớp\s*)?([A-Za-z0-9_-]{2,12})\s*\)/i);
-      if (mParen && (!/^[A-Z0-9_-]{2,12}$/.test(cls))) {
+      if (mParen && !isKnownAllowedClass(cls)) {
         name = mParen[1].replace(/\s+/g, ' ').trim();
         cls = mParen[2].toUpperCase().trim();
       }
@@ -1972,50 +2082,58 @@
         })
         .filter(Boolean);
     }
-    // 3. Loại bỏ các học viên đã nghỉ khỏi tiến độ bài tập & chuẩn hóa ngày hạn nộp
+    // 3. Tính lại tiến độ bài tập chính xác từ dữ liệu học viên đã làm sạch & gộp trùng
+    //    (khắc phục lỗi đổi ngày DD/MM <-> MM/DD của Google Sheet & ghép chuẩn mã Đề Mock Test)
     if (Array.isArray(res.assignments)) {
       res.assignments.forEach((a) => {
         if (a.dueDate) a.dueDate = formatCleanDueDate(a.dueDate);
-        const keepItem = (x) => x && !isExcludedStudent(x.classCode || a.classCode, x.studentName, x.studentKey);
-        if (Array.isArray(a.doneList)) a.doneList = a.doneList.filter(keepItem);
-        if (Array.isArray(a.inProgressList)) a.inProgressList = a.inProgressList.filter(keepItem);
-        if (Array.isArray(a.pendingList)) a.pendingList = a.pendingList.filter(keepItem);
-
-        // Bổ sung học viên mới trong DEFAULT_ROSTERS (vd: Nguyễn Hoàng Thông - B212) nếu bài tập giao cho lớp đó
         const aCls = String(a.classCode || '').toUpperCase().trim();
-        const existingNormKeys = new Set(
-          []
-            .concat(a.doneList || [], a.inProgressList || [], a.pendingList || [])
-            .map((x) => {
-              const c = String(x.classCode || aCls || '').toUpperCase().trim();
-              const n = x.studentName || String(x.studentKey || '').split('|').slice(1).join(' ');
-              return c + '|' + slugKey(n);
-            })
-        );
-        const defaultRosters = window.DEFAULT_ROSTERS || {};
-        Object.keys(defaultRosters).forEach((cls) => {
-          if (EXCLUDED_CLASSES.has(cls)) return;
-          const lvl = inferClassLevel(cls);
-          const matchesTarget = (aCls === 'ALL') || (aCls === 'ALL_B1' && lvl === 'B1') || (aCls === 'ALL_B2' && lvl === 'B2') || (aCls === cls);
-          if (!matchesTarget) return;
-          (defaultRosters[cls] || []).forEach((name) => {
-            const normKey = cls + '|' + slugKey(name);
-            if (EXCLUDED_STUDENT_KEYS.has(normKey) || existingNormKeys.has(normKey)) return;
-            existingNormKeys.add(normKey);
-            if (!Array.isArray(a.pendingList)) a.pendingList = [];
-            a.pendingList.push({
-              studentKey: normKey,
-              studentName: name,
-              classCode: cls,
-              status: 'pending',
-              minutes: 0
-            });
-          });
+
+        // Lưu lại trạng thái backend cũ phòng trường hợp bài giao > 6 ngày trước
+        const backendByNormKey = {};
+        [].concat(a.doneList || [], a.inProgressList || [], a.pendingList || []).forEach((x) => {
+          if (!x || isExcludedStudent(x.classCode || aCls, x.studentName, x.studentKey)) return;
+          const c = String(x.classCode || aCls || '').toUpperCase().trim();
+          const n = x.studentName || String(x.studentKey || '').split('|').slice(1).join(' ');
+          backendByNormKey[c + '|' + slugKey(n)] = x;
         });
 
-        a.doneCount = (a.doneList || []).length;
-        a.inProgressCount = (a.inProgressList || []).length;
-        a.pendingCount = (a.pendingList || []).length;
+        const doneList = [];
+        const inProgressList = [];
+        const pendingList = [];
+
+        const targetStudents = (res.students || []).filter((st) => {
+          if (!st || EXCLUDED_CLASSES.has(st.classCode) || EXCLUDED_STUDENT_KEYS.has(st.studentKey)) return false;
+          const lvl = st.level || inferClassLevel(st.classCode);
+          return (aCls === 'ALL') || (aCls === 'ALL_B1' && lvl === 'B1') || (aCls === 'ALL_B2' && lvl === 'B2') || (aCls === st.classCode);
+        });
+
+        targetStudents.forEach((st) => {
+          const ev = evaluateAssignmentProgressLocal(
+            a,
+            st.logs || [],
+            st.submissions || [],
+            backendByNormKey[st.studentKey] || null
+          );
+          const item = {
+            studentKey: st.studentKey,
+            studentName: st.studentName,
+            classCode: st.classCode,
+            status: ev.status,
+            minutes: ev.minutes || 0,
+            submissionsCount: ev.submissionsCount || 0
+          };
+          if (ev.status === 'done') doneList.push(item);
+          else if (ev.status === 'in_progress') inProgressList.push(item);
+          else pendingList.push(item);
+        });
+
+        a.doneList = doneList;
+        a.inProgressList = inProgressList;
+        a.pendingList = pendingList;
+        a.doneCount = doneList.length;
+        a.inProgressCount = inProgressList.length;
+        a.pendingCount = pendingList.length;
         a.totalTargets = a.doneCount + a.inProgressCount + a.pendingCount;
       });
     }
@@ -2335,7 +2453,7 @@
               Xem chi tiết ai đã làm / chưa làm
             </summary>
             ${a.doneList.length ? `<div style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#065f46;">✅ Đã hoàn thành (${a.doneList.length}):</div>
-              <div class="tc-hw-student-chips">${a.doneList.map(x => `<span class="st-chip done">${esc(x.studentName)} (${x.minutes}p)</span>`).join('')}</div>` : ''}
+              <div class="tc-hw-student-chips">${a.doneList.map(x => `<span class="st-chip done">${esc(x.studentName)} (${x.minutes > 0 ? `${x.minutes}p` : 'Đã nộp'})</span>`).join('')}</div>` : ''}
             ${a.inProgressList.length ? `<div style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#92400e;">⏳ Đang làm (${a.inProgressList.length}):</div>
               <div class="tc-hw-student-chips">${a.inProgressList.map(x => `<span class="st-chip in_progress">${esc(x.studentName)} (${x.minutes}p)</span>`).join('')}</div>` : ''}
             ${a.pendingList.length ? `<div style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#9f1239;">🔴 Chưa làm (${a.pendingList.length}):</div>
