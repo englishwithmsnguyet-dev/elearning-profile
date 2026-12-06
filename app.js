@@ -882,6 +882,25 @@
     renderStudentCatalog();
     renderStudentPortfolio();
     renderStudentNav();
+
+    // 8. Cập nhật Mèo Quản Lý Na Na nhắc bài tập mới & nhận xét từ Miss Nguyệt
+    if (window.CatManager) {
+      window.CatManager.updateStudent({
+        student: st,
+        assignments: assigns,
+        feedbacks: fbs,
+        isPreview: !!state.teacherPreview,
+        onLaunchSite: (siteId, siteName) => {
+          const mod = CATALOG.find(m => m.id === siteId || normalizeSiteToken(m.siteName) === normalizeSiteToken(siteName));
+          if (mod) {
+            launchModule(mod.id, !!state.teacherPreview);
+          } else {
+            switchStudentTab('st-overview');
+          }
+        },
+        onGoOverview: () => switchStudentTab('st-overview')
+      });
+    }
   }
 
   function renderStudentRecentModules() {
@@ -1382,7 +1401,20 @@
 
     renderTeacherNav();
     switchTeacherTab(state.teacherTab || 'tc-radar');
+    updateTeacherCatWidget();
     showToast('Đã quay về chế độ Giáo viên!', 'success');
+  }
+
+  function updateTeacherCatWidget() {
+    if (!window.CatManager || state.mode !== 'teacher' || state.teacherPreview) return;
+    const data = state.teacherData || {};
+    const students = data.students || [];
+    const zeroCount = students.filter(s => s.sessions === 0).length;
+    const activeAssignments = (data.assignments || []).length;
+    window.CatManager.updateTeacher({
+      summary: { activeAssignments, zeroMinStudents: zeroCount },
+      onGoTeacherHw: () => switchTeacherTab('tc-homework')
+    });
   }
 
   function renderTeacherNav() {
@@ -1861,6 +1893,7 @@
     const totalMins = Math.round(filtered.reduce((acc, s) => acc + (s.totalMinutes || 0), 0) * 10) / 10;
     const totalHrs = (totalMins / 60).toFixed(1);
     const assigns = data.assignments || [];
+    updateTeacherCatWidget();
 
     $('tc-kpi-grid').innerHTML = `
       <div class="kpi-card emerald">
@@ -2622,6 +2655,7 @@
     state.teacherData = null;
     $('teacher-preview-bar').classList.add('hidden');
     $('btn-teacher-preview-student').classList.add('hidden');
+    if (window.CatManager) window.CatManager.hide();
     const stHost = $('st-garden-host');
     const tcHost = $('tc-garden-host');
     if (stHost) stHost.classList.remove('garden-dedicated-view');
@@ -2839,6 +2873,13 @@
     updateLoginClassPlaceholder();
     loadPortalConfig();
     tryRestoreSession();
+
+    // Tự động kiểm tra bài tập mới mỗi 3 phút khi học viên đang mở trang để Mèo Quản Lý bật nhắc ngay
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && state.mode === 'student' && !state.teacherPreview && state.student) {
+        loadStudentProfileData();
+      }
+    }, 3 * 60 * 1000);
   }
 
   if (document.readyState === 'loading') {
