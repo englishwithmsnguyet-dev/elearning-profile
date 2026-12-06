@@ -136,6 +136,26 @@
     return stripTones(str).replace(/[^a-z0-9]/g, '');
   }
 
+  function getDisplaySiteTitle(siteId, rawSiteName) {
+    const idStr = String(siteId || '').trim();
+    const rawStr = String(rawSiteName || '').trim();
+    const tok = normalizeSiteToken(rawStr);
+    const idTok = normalizeSiteToken(idStr);
+    const mod = CATALOG.find((m) =>
+      (idStr && m.id === idStr) ||
+      (tok && normalizeSiteToken(m.siteName) === tok) ||
+      (tok && normalizeSiteToken(m.id) === tok) ||
+      (idTok && normalizeSiteToken(m.id) === idTok)
+    );
+    if (mod) {
+      if (/^SPEAKING PART 0?\d/i.test(mod.title) && (mod.level === 'B1' || mod.level === 'B2') && !/\bB[12]\b/.test(mod.title)) {
+        return `${mod.title} (${mod.level})`;
+      }
+      return mod.title;
+    }
+    return rawStr || idStr;
+  }
+
   function inferClassLevel(code) {
     const c = String(code || '').toUpperCase().trim();
     if (state.classMeta[c] && state.classMeta[c].level) return state.classMeta[c].level;
@@ -892,7 +912,7 @@
             <div class="hw-card-top">
               <div>
                 <div class="hw-title">${esc(a.title)}</div>
-                <span class="hw-site-tag"><i class="fa-solid fa-globe"></i> ${esc(mod ? mod.title : a.siteName)}</span>
+                <span class="hw-site-tag"><i class="fa-solid fa-globe"></i> ${esc(getDisplaySiteTitle(a.siteId, a.siteName))}</span>
               </div>
               ${stLabel}
             </div>
@@ -1061,9 +1081,7 @@
     const sk = getSkillMeta(mod.skill);
     const lvlText = mod.level === 'BOTH' ? 'B1 - B2' : `Khóa ${mod.level}`;
     const footerLevelTag = mod.level === 'BOTH' ? 'B1 - B2' : mod.level;
-    const teacherFootText = mod.level === 'BOTH' && !/B1[\s-]*B2/i.test(mod.siteName || '')
-      ? `${mod.siteName} • B1 - B2`
-      : mod.siteName;
+    const teacherFootText = `${sk.short} • ${footerLevelTag}`;
 
     if (isLockedByClass) {
       const clsName = (state.student && state.student.classCode) || '';
@@ -1229,7 +1247,7 @@
       <div class="sub-card">
         <div class="sub-card-top">
           <div>
-            <strong>${showStudentHeader ? `${esc(s.studentName)} (${esc(s.classCode)}) • ` : ''}${esc(s.siteName)}</strong>
+            <strong>${showStudentHeader ? `${esc(s.studentName)} (${esc(s.classCode)}) • ` : ''}${esc(getDisplaySiteTitle(s.siteId, s.siteName))}</strong>
             <div class="sub-meta-line">
               <i class="fa-regular fa-clock"></i> ${esc(s.time)}
               ${s.skill ? ` • <strong>${esc(s.skill)}</strong>` : ''}
@@ -2290,7 +2308,7 @@
               <div class="hw-title">${esc(a.title)}</div>
               <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
                 <span class="lvl-tag ${a.level === 'B2' ? 'B2' : (a.level === 'B1' ? 'B1' : 'BOTH')}">${esc(clsLabel)}</span>
-                <span class="hw-site-tag">${esc(a.siteName)}</span>
+                <span class="hw-site-tag">${esc(getDisplaySiteTitle(a.siteId, a.siteName))}</span>
                 ${a.dueDate ? `<span class="hw-ribbon">Hạn: ${esc(a.dueDate)}</span>` : ''}
               </div>
             </div>

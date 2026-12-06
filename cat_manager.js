@@ -83,6 +83,30 @@
     } catch (_) {}
   }
 
+  function resolveSiteTitle(siteId, rawSiteName) {
+    const catalog = window.LEARNING_CATALOG || [];
+    const norm = (s) => String(s || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd')
+      .toLowerCase().replace(/[^a-z0-9]/g, '');
+    const idStr = String(siteId || '').trim();
+    const rawStr = String(rawSiteName || '').trim();
+    const tok = norm(rawStr);
+    const idTok = norm(idStr);
+    const mod = catalog.find((m) =>
+      (idStr && m.id === idStr) ||
+      (tok && norm(m.siteName) === tok) ||
+      (tok && norm(m.id) === tok) ||
+      (idTok && norm(m.id) === idTok)
+    );
+    if (mod) {
+      if (/^SPEAKING PART 0?\d/i.test(mod.title) && (mod.level === 'B1' || mod.level === 'B2') && !/\bB[12]\b/.test(mod.title)) {
+        return `${mod.title} (${mod.level})`;
+      }
+      return mod.title;
+    }
+    return rawStr || idStr;
+  }
+
   function parseDueDaysLeft(dueStr) {
     if (!dueStr) return null;
     const s = String(dueStr).trim();
@@ -335,7 +359,7 @@
                 <strong>${esc(a.title)}</strong>
               </div>
               <div class="cat-hw-meta">
-                <span>${esc(a.siteName || '')}</span>
+                <span>${esc(resolveSiteTitle(a.siteId, a.siteName))}</span>
                 ${dueBadge}
               </div>
             </div>
