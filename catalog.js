@@ -21,8 +21,7 @@ window.CLASS_META = {
   CB219: { code: 'CB219', level: 'B1', active: true,  schedule: 'Tối 2-4-6 • 20h15 - 21h45' },
   CB220: { code: 'CB220', level: 'B1', active: true,  schedule: 'Tối 2-4-6 • 18h30 - 20h00' },
   B212:  { code: 'B212',  level: 'B2', active: true,  schedule: 'Tối 3-5-7 • Khóa B2' },
-  ONB103:{ code: 'ONB103',level: 'B1', active: true,  schedule: 'Khóa B1 Online' },
-  CB206: { code: 'CB206', level: 'B1', active: false, schedule: 'Đã hoàn thành khóa' }
+  ONB103:{ code: 'ONB103',level: 'B1', active: true,  schedule: 'Khóa B1 Online' }
 };
 
 window.DEFAULT_ROSTERS = {
@@ -66,12 +65,6 @@ window.DEFAULT_ROSTERS = {
     'Phạm Thị Út Lụa', 'Lê Huỳnh Diễm My', 'Nguyễn Thị Ngọc Mỹ', 'Huỳnh Thị Kim Ngân',
     'Trần Thị Kim Ngân', 'Nguyễn Thị Tiểu Phụng', 'Trần Yến Phụng', 'Phạm Ngọc Thạch',
     'Cao Thị Thu Trang', 'Nguyễn Thị Thanh Tuyền', 'Trần Phạm Phương Uyên', 'Trần Ngô Mỹ Vy'
-  ],
-  CB206: [
-    'Văn Như Anh', 'Nguyễn Thị Vân Anh', 'Nguyễn Thị Hồng Duyên', 'Nguyễn Thị Thúy Hồng',
-    'Trương Ngọc Nhi', 'Nguyễn Phạm Như Quỳnh', 'Trần Lê Quỳnh', 'Thị Mỹ Tâm', 'Ông Lê Thành',
-    'Trần Nguyễn Thanh Thảo', 'Phan Nhật Thiện', 'Nguyễn Mỹ Tiên', 'Trần Thị Cẩm Tiên',
-    'Võ Trần Bảo Tính', 'Trương Thanh Toàn', 'Phạm Ngọc Trâm', 'Nguyễn Võ Bảo Trân'
   ]
 };
 

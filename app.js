@@ -296,6 +296,7 @@
         state.portalConfig = res;
         state.registeredMap = res.registeredMap || {};
         res.classes.forEach((c) => {
+          if (String(c.code || '').toUpperCase() === 'CB206') return;
           state.rosters[c.code] = c.students || [];
           state.classMeta[c.code] = Object.assign({}, state.classMeta[c.code] || {}, {
             code: c.code,
@@ -1163,9 +1164,11 @@
       }
 
       if (res && res.ok) {
-        sanitizeTeacherPayload(res);
-        state.teacherData = res;
-        // Đồng bộ danh sách lớp mới từ MatKhauLop vào dropdown toàn hệ thống
+        // Loại bỏ hoàn toàn lớp CB206 khỏi danh sách lớp & mật khẩu
+        if (Array.isArray(res.classPasswords)) {
+          res.classPasswords = res.classPasswords.filter(cp => String(cp.classCode || '').toUpperCase() !== 'CB206');
+        }
+        // Đồng bộ danh sách lớp mới từ MatKhauLop vào dropdown toàn hệ thống (trước khi lọc dữ liệu học viên)
         (res.classPasswords || []).forEach((cp) => {
           if (!state.rosters[cp.classCode]) state.rosters[cp.classCode] = [];
           state.classMeta[cp.classCode] = {
@@ -1175,6 +1178,8 @@
             schedule: cp.note || ''
           };
         });
+        sanitizeTeacherPayload(res);
+        state.teacherData = res;
         populateTeacherClassDropdowns();
         if (res.masterSheetUrl) {
           const link = $('tc-master-sheet-link');
@@ -1197,6 +1202,16 @@
     }
   }
 
+  const EXCLUDED_CLASSES = new Set(['CB206', 'CHUARO', 'KHAC', 'GV', 'PTMN', 'ADMIN', 'TEST']);
+
+  function isKnownAllowedClass(cls) {
+    if (!cls || EXCLUDED_CLASSES.has(cls)) return false;
+    if (state.classMeta[cls] || state.rosters[cls]) return true;
+    // Cho phép các lớp mới chuẩn dạng CB..., B1..., B2..., ONB... (không nhận dạng rác ghép tên như MN-CB201, VY-ONB103)
+    if (cls.includes('-')) return false;
+    return /^(CB|B1|B2|ONB)\d{2,4}$/i.test(cls);
+  }
+
   function extractCleanIdentity(rawName, rawClass) {
     let name = String(rawName || '').replace(/\s+/g, ' ').trim();
     let cls = String(rawClass || '').replace(/^(LỚP|LOP|CLASS)\s*/i, '').replace(/\s+/g, '').toUpperCase().trim();
@@ -1215,10 +1230,14 @@
       }
     }
 
-    // Kiểm tra hợp lệ: tên không chứa ký hiệu bài thi/báo cáo rác, mã lớp gọn chuẩn
-    const isDirtyName = !name || name.length > 48 || /[\[\]|✓•]|CHỦ ĐỀ|ĐIỂM\s*TASK|BÀI\s*LUYỆN|LETTER\s*OF|ESSAY|http/i.test(name);
-    const isValidClass = /^[A-Z0-9_-]{2,12}$/.test(cls);
-    if (isDirtyName || !isValidClass) {
+    // Loại bỏ chuỗi ngày giờ bị ghi nhầm vào cột tên (vd: "Mon Nov 30 2026 00:00:00 GMT+0700")
+    const isDateGarbage = /GMT[+-]|\d{2}:\d{2}:\d{2}|\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\b20\d{2}\b/i.test(name);
+    // Loại bỏ tài khoản thử nghiệm / viết tắt 1 từ (vd: "TIỂN", "MN", "VY")
+    const wordCount = name.split(/\s+/).filter(Boolean).length;
+    const isTestOrShort = wordCount < 2 || /^(MN|PTMN|GV|ADMIN|TEST|DEMO|MISS\s*NGUYET)$/i.test(stripTones(name));
+    // Kiểm tra hợp lệ: tên không chứa ký hiệu bài thi/báo cáo rác, mã lớp thuộc danh sách lớp thật
+    const isDirtyName = !name || name.length > 48 || isDateGarbage || isTestOrShort || /[\[\]|✓•]|CHỦ ĐỀ|ĐIỂM\s*TASK|BÀI\s*LUYỆN|LETTER\s*OF|ESSAY|http/i.test(name);
+    if (isDirtyName || !isKnownAllowedClass(cls)) {
       return null;
     }
 
@@ -1432,17 +1451,19 @@
 
     res.students = cleanList;
 
-    // 2. Làm sạch tên & lớp trong danh sách Bài nộp chi tiết (Submissions Inbox)
+    // 2. Làm sạch tên & lớp trong danh sách Bài nộp chi tiết (bỏ CB206 và dòng rác)
     if (Array.isArray(res.submissions)) {
-      res.submissions = res.submissions.map((sub) => {
-        const clean = extractCleanIdentity(sub.studentName, sub.classCode);
-        if (!clean) return sub;
-        return Object.assign({}, sub, {
-          studentName: clean.studentName,
-          classCode: clean.classCode,
-          studentKey: clean.studentKey
-        });
-      });
+      res.submissions = res.submissions
+        .map((sub) => {
+          const clean = extractCleanIdentity(sub.studentName, sub.classCode);
+          if (!clean) return null;
+          return Object.assign({}, sub, {
+            studentName: clean.studentName,
+            classCode: clean.classCode,
+            studentKey: clean.studentKey
+          });
+        })
+        .filter(Boolean);
     }
   }
 
