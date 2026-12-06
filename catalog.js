@@ -303,7 +303,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vsteplistening',
     siteName: 'LISTENING VSTEP',
-    title: 'KỸ NĂNG LISTENING VSTEP (3 PARTS)',
+    title: 'LISTENING SKILLS',
     subtitle: 'Luyện chiến thuật làm đủ 3 phần Listening VSTEP với transcript & giải thích chi tiết.',
     skill: 'listening',
     level: 'BOTH',
@@ -316,7 +316,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepreadingskills',
     siteName: 'VSTEP READING SKILLS',
-    title: 'KỸ NĂNG ĐỌC HIỂU VSTEP (READING SKILLS)',
+    title: 'READING SKILLS',
     subtitle: 'Chiến thuật Skimming, Scanning, tìm ý chính, suy luận & xử lý từng dạng câu hỏi Đọc.',
     skill: 'reading',
     level: 'BOTH',
