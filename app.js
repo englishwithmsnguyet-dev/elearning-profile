@@ -56,6 +56,29 @@
   };
 
   // ==========================================================================
+  // EXCLUDED CLASSES & DROPPED-OUT STUDENTS
+  // ==========================================================================
+  const EXCLUDED_CLASSES = new Set(['CB206', 'CHUARO', 'KHAC', 'GV', 'PTMN', 'ADMIN', 'TEST']);
+  const EXCLUDED_STUDENT_KEYS = new Set([
+    'CB210|tran thi thanh thao',
+    'ONB103|nguyen thi thanh tuyen',
+    'ONB103|pham ngoc thach',
+    'ONB103|pham thi ut lua',
+    'ONB103|cao thi thu trang',
+    'B212|tran thi anh tuyet',
+    'CB213|nguyen quoc anh',
+    'CB213|hoang hop minh chau',
+    'CB213|dang chau gia huy',
+    'CB213|dang thi truc mang',
+    'CB213|ngo diem my',
+    'CB213|truong thi kha my',
+    'CB213|chiem chuc ngan',
+    'CB213|huynh thi yen nhi',
+    'CB213|le thi tu trinh',
+    'CB213|tran ngoc vinh'
+  ]);
+
+  // ==========================================================================
   // UTILITIES
   // ==========================================================================
   function $(id) { return document.getElementById(id); }
@@ -326,8 +349,11 @@
         state.portalConfig = res;
         state.registeredMap = res.registeredMap || {};
         res.classes.forEach((c) => {
-          if (String(c.code || '').toUpperCase() === 'CB206') return;
-          state.rosters[c.code] = c.students || [];
+          const code = String(c.code || '').toUpperCase().trim();
+          if (!code || EXCLUDED_CLASSES.has(code)) return;
+          state.rosters[c.code] = (c.students || []).filter(
+            (name) => !EXCLUDED_STUDENT_KEYS.has(code + '|' + slugKey(name))
+          );
           state.classMeta[c.code] = Object.assign({}, state.classMeta[c.code] || {}, {
             code: c.code,
             level: c.level || inferClassLevel(c.code),
@@ -442,6 +468,11 @@
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       showLoginError('student-login-error', 'Vui lòng nhập đúng định dạng Email (ví dụ: tenban@gmail.com).');
+      return;
+    }
+    const studentLoginKey = classCode + '|' + slugKey(studentName);
+    if (EXCLUDED_CLASSES.has(classCode) || EXCLUDED_STUDENT_KEYS.has(studentLoginKey)) {
+      showLoginError('student-login-error', 'Tài khoản này không còn nằm trong danh sách lớp hiện tại. Vui lòng liên hệ Miss Nguyệt nếu cần hỗ trợ.');
       return;
     }
 
@@ -1590,9 +1621,6 @@
     }
   }
 
-  const EXCLUDED_CLASSES = new Set(['CB206', 'CHUARO', 'KHAC', 'GV', 'PTMN', 'ADMIN', 'TEST']);
-  const EXCLUDED_STUDENT_KEYS = new Set(['CB210|tran thi thanh thao']);
-
   function isKnownAllowedClass(cls) {
     if (!cls || EXCLUDED_CLASSES.has(cls)) return false;
     if (state.classMeta[cls] || state.rosters[cls]) return true;
@@ -2679,9 +2707,15 @@
       }
       const sso = JSON.parse(localStorage.getItem(CFG.SSO_STORAGE_KEY) || 'null');
       if (sso && !sso.isTeacher && sso.studentName && sso.classCode && sso.email && sso.classPassword) {
+        const ssoCls = String(sso.classCode || '').toUpperCase().trim();
+        const ssoKey = ssoCls + '|' + slugKey(sso.studentName);
+        if (EXCLUDED_CLASSES.has(ssoCls) || EXCLUDED_STUDENT_KEYS.has(ssoKey)) {
+          clearSSO();
+          return false;
+        }
         state.mode = 'student';
         state.student = {
-          studentKey: sso.studentKey || (sso.classCode + '|' + slugKey(sso.studentName)),
+          studentKey: ssoKey,
           studentName: sso.studentName,
           classCode: sso.classCode,
           classPassword: sso.classPassword,

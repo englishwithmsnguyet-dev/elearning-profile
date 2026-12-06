@@ -42,7 +42,7 @@ window.DEFAULT_ROSTERS = {
     'Nguyễn Quốc Khải', 'Lê Nguyễn Gia Khánh', 'Nguyễn Hữu Khánh', 'Hồ Thị Ngọc Lan',
     'Trần Thị Hồng Lỉnh', 'Võ Thị Triệu Minh', 'Hứa Đình Nghi', 'Võ Thị Bảo Ngọc',
     'Lê Tiến Phát', 'Nguyễn Kim Tiền', 'Lê Thị Bảo Trân', 'Võ Thị Diễm Trinh',
-    'Nguyễn Tấn Trung', 'Trần Thị Ánh Tuyết', 'Đặng Nguyễn Khánh Uyên', 'Nguyễn Thị Chúc Yến'
+    'Nguyễn Tấn Trung', 'Đặng Nguyễn Khánh Uyên', 'Nguyễn Thị Chúc Yến'
   ],
   CB210: [
     'Nguyễn Võ Thành Đạt', 'Lê Huỳnh Thanh Duy', 'Nguyễn Cao Kỳ Duyên', 'Đào Ngọc Hân',
@@ -55,16 +55,13 @@ window.DEFAULT_ROSTERS = {
     'Mai Trần Xuân Mai', 'Lê Thị Uyển Nhi', 'Nguyễn Thụy Thanh Trúc'
   ],
   CB213: [
-    'Nguyễn Quốc Anh', 'Hoàng Hợp Minh Châu', 'Đặng Châu Gia Huy', 'Trần Minh Tuệ Mẩn',
-    'Đặng Thị Trúc Măng', 'Trương Thị Kha My', 'Ngô Diễm My', 'Chiêm Chúc Ngân',
-    'Huỳnh Thị Yến Nhi', 'Phạm Nguyễn Tâm Như', 'Phạm Nhựt Tiến', 'Lê Thị Tú Trinh',
-    'Trần Ngọc Vinh'
+    'Trần Minh Tuệ Mẩn', 'Phạm Nguyễn Tâm Như', 'Phạm Nhựt Tiến'
   ],
   ONB103: [
     'Nguyễn Thị Duy', 'Phạm Trần Mỹ Hân', 'Trịnh Thị Thu Hiền', 'Nguyễn Hoàng Kha',
-    'Phạm Thị Út Lụa', 'Lê Huỳnh Diễm My', 'Nguyễn Thị Ngọc Mỹ', 'Huỳnh Thị Kim Ngân',
-    'Trần Thị Kim Ngân', 'Nguyễn Thị Tiểu Phụng', 'Trần Yến Phụng', 'Phạm Ngọc Thạch',
-    'Cao Thị Thu Trang', 'Nguyễn Thị Thanh Tuyền', 'Trần Phạm Phương Uyên', 'Trần Ngô Mỹ Vy'
+    'Lê Huỳnh Diễm My', 'Nguyễn Thị Ngọc Mỹ', 'Huỳnh Thị Kim Ngân',
+    'Trần Thị Kim Ngân', 'Nguyễn Thị Tiểu Phụng', 'Trần Yến Phụng',
+    'Trần Phạm Phương Uyên', 'Trần Ngô Mỹ Vy'
   ]
 };
 
