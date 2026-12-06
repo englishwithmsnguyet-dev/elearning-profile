@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="styles.css?v=20261206_v26" />
+  <link rel="stylesheet" href="styles.css?v=20261206_v28" />
   <link rel="stylesheet" href="flower_garden.css?v=20261206_v26" />
 </head>
 <body>
@@ -242,6 +242,23 @@
   <!-- 2. MAIN APPLICATION SHELL (STUDENT MODE & TEACHER MODE)               -->
   <!-- ===================================================================== -->
   <div id="app-shell" class="app-shell hidden">
+    <!-- Teacher Student-View Preview Control Bar -->
+    <div id="teacher-preview-bar" class="preview-bar hidden">
+      <div class="preview-bar-inner">
+        <div class="preview-bar-label">
+          <i class="fa-solid fa-eye"></i>
+          <span>CHẾ ĐỘ XEM THỬ GIAO DIỆN HỌC VIÊN</span>
+        </div>
+        <div class="preview-bar-controls">
+          <select id="preview-class-select" class="preview-select" title="Đổi lớp muốn xem thử"></select>
+          <select id="preview-student-select" class="preview-select" title="Chọn học viên cụ thể hoặc học viên mẫu"></select>
+          <button type="button" class="btn-exit-preview" id="btn-exit-student-preview">
+            <i class="fa-solid fa-arrow-left"></i> Quay về Giáo viên
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Top Header -->
     <header class="topbar">
       <div class="topbar-inner">
@@ -255,6 +272,10 @@
 
         <div class="topbar-user">
           <div id="topbar-identity-badge" class="identity-pill"></div>
+          <button type="button" class="btn btn-soft btn-sm hidden" id="btn-teacher-preview-student" title="Chuyển sang xem thử giao diện tài khoản Học viên theo từng lớp">
+            <i class="fa-solid fa-eye"></i>
+            <span class="hide-sm">Xem mode Học viên</span>
+          </button>
           <button type="button" class="btn btn-icon-label" id="btn-refresh-data" title="Đồng bộ dữ liệu mới nhất từ Google Sheet">
             <i class="fa-solid fa-arrows-rotate"></i>
             <span class="hide-sm">Làm mới</span>
@@ -681,9 +702,9 @@
     </div>
   </div>
 
-  <script src="catalog.js?v=20261206_v27"></script>
+  <script src="catalog.js?v=20261206_v28"></script>
   <script src="flower_definitions.js?v=20261206_v26"></script>
   <script src="flower_garden.js?v=20261206_v26"></script>
-  <script src="app.js?v=20261206_v26"></script>
+  <script src="app.js?v=20261206_v28"></script>
 </body>
 </html>

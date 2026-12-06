@@ -518,6 +518,68 @@ html, body {
   color: #92400e;
 }
 
+/* ==================== TEACHER PREVIEW BAR ==================== */
+.preview-bar {
+  background: linear-gradient(90deg, #b45309 0%, #d97706 50%, #ea580c 100%);
+  color: #fff;
+  padding: 9px 18px;
+  position: sticky;
+  top: 0;
+  z-index: 120;
+  box-shadow: 0 4px 14px rgba(180, 83, 9, 0.28);
+}
+.preview-bar-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.preview-bar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.preview-bar-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.preview-select {
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f172a;
+  background: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 10px;
+  outline: none;
+  cursor: pointer;
+}
+.btn-exit-preview {
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 8px;
+  padding: 6px 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s;
+}
+.btn-exit-preview:hover { background: rgba(15, 23, 42, 0.58); }
+
 /* ==================== TOPBAR & NAVIGATION ==================== */
 .topbar {
   position: sticky;

@@ -41,6 +41,7 @@
     teacher: null, // { id, key }
     teacherData: null,
     teacherTab: 'tc-radar',
+    teacherPreview: false,
     tcDays: 7,
     tcClass: 'ALL',
     tcStatus: 'ALL',
@@ -293,8 +294,14 @@
         );
         return;
       }
-      writeStudentSSO(state.student);
-      seedChildSiteLocalStorage(mod, state.student);
+      // Trong chế độ Xem thử của Giáo viên -> giữ nguyên SSO Giáo viên để không bị khóa ngược
+      if (state.teacherPreview && state.teacher) {
+        writeTeacherSSO(state.teacher);
+        openInNewTab = true;
+      } else {
+        writeStudentSSO(state.student);
+        seedChildSiteLocalStorage(mod, state.student);
+      }
     } else if (state.mode === 'teacher' && state.teacher) {
       writeTeacherSSO(state.teacher);
       seedChildSiteLocalStorage(mod, { studentName: state.teacher.id, classCode: 'GV', isTeacher: true });
@@ -531,7 +538,7 @@
   window.showToast = showToast;
 
   window.ELEARNING_GARDEN_IDENTITY = function () {
-    if (state.mode === 'teacher' && state.teacher) {
+    if ((state.mode === 'teacher' || state.teacherPreview) && state.teacher) {
       return { isTeacher: true, studentName: 'Cô Nguyệt', classCode: 'GV' };
     }
     if (state.mode === 'student' && state.student) {
@@ -1164,10 +1171,13 @@
   // TEACHER APPLICATION VIEW
   // ==========================================================================
   function enterTeacherApp() {
+    state.teacherPreview = false;
     $('login-screen').classList.add('hidden');
     $('app-shell').classList.remove('hidden');
     $('student-workspace').classList.add('hidden');
     $('teacher-workspace').classList.remove('hidden');
+    $('teacher-preview-bar').classList.add('hidden');
+    $('btn-teacher-preview-student').classList.remove('hidden');
 
     const badge = $('topbar-identity-badge');
     badge.className = 'identity-pill teacher';
@@ -1180,6 +1190,199 @@
     renderTeacherLibrary();
     switchTeacherTab('tc-radar');
     loadTeacherDashboardData();
+  }
+
+  // ==========================================================================
+  // TEACHER -> STUDENT PREVIEW MODE (XEM THỬ GIAO DIỆN HỌC VIÊN THEO TỪNG LỚP)
+  // ==========================================================================
+  function populatePreviewClassSelect(selectedClass) {
+    const sel = $('preview-class-select');
+    const cpList = (state.teacherData && state.teacherData.classPasswords) || [];
+    const codes = cpList.length
+      ? cpList.map(c => c.classCode)
+      : Object.keys(state.classMeta);
+    const uniqueCodes = Array.from(new Set(codes)).filter(c => c && c !== 'CB206');
+
+    sel.innerHTML = uniqueCodes.map((code) => {
+      const cp = cpList.find(x => x.classCode === code);
+      const lvl = (cp && cp.level) || inferClassLevel(code);
+      return `<option value="${esc(code)}">Lớp ${esc(code)} (Khóa ${lvl})</option>`;
+    }).join('');
+
+    if (selectedClass && uniqueCodes.includes(selectedClass)) {
+      sel.value = selectedClass;
+    } else if (uniqueCodes.length) {
+      sel.value = uniqueCodes[0];
+    }
+  }
+
+  function populatePreviewStudentSelect(classCode, selectedKey) {
+    const sel = $('preview-student-select');
+    const allSt = (state.teacherData && state.teacherData.students) || [];
+    const inClass = allSt.filter(s => s.classCode === classCode);
+    sel.innerHTML = `<option value="__SAMPLE__">👤 Học viên mẫu (Lớp ${esc(classCode)})</option>` +
+      inClass.map(s => `<option value="${esc(s.studentKey)}">${esc(s.studentName)}${s.totalMinutes > 0 ? ` (${formatMinutesShort(s.totalMinutes)})` : ''}</option>`).join('');
+    if (selectedKey && inClass.some(s => s.studentKey === selectedKey)) {
+      sel.value = selectedKey;
+    } else {
+      sel.value = '__SAMPLE__';
+    }
+  }
+
+  function buildPreviewProfilePayload(classCode, studentKey) {
+    const data = state.teacherData || {};
+    const cpList = data.classPasswords || [];
+    const cp = cpList.find(x => x.classCode === classCode);
+    const level = (cp && cp.level) || inferClassLevel(classCode);
+    const allowedSites = (cp && cp.allowedSites) || 'ALL';
+
+    const realSt = studentKey && studentKey !== '__SAMPLE__'
+      ? (data.students || []).find(s => s.studentKey === studentKey)
+      : null;
+
+    const studentObj = {
+      studentKey: realSt ? realSt.studentKey : (classCode + '|hoc vien mau'),
+      studentName: realSt ? realSt.studentName : `Học viên mẫu (${classCode})`,
+      classCode,
+      level,
+      email: (realSt && realSt.email) || `hocvien.${classCode.toLowerCase()}@gmail.com`,
+      allowedSites
+    };
+
+    const rawAssigns = (data.assignments || []).filter((a) => {
+      if (a.classCode === classCode || a.classCode === 'ALL') return true;
+      if (a.classCode === 'ALL_B1' && level === 'B1') return true;
+      if (a.classCode === 'ALL_B2' && level === 'B2') return true;
+      return false;
+    });
+
+    const mappedAssigns = rawAssigns.map((a) => {
+      let pr = { status: 'pending', minutes: 0, submissionsCount: 0 };
+      if (realSt) {
+        const dHit = (a.doneList || []).find(x => x.studentKey === realSt.studentKey);
+        const iHit = (a.inProgressList || []).find(x => x.studentKey === realSt.studentKey);
+        if (dHit) pr = { status: 'done', minutes: dHit.minutes || 0, submissionsCount: dHit.submissionsCount || 0 };
+        else if (iHit) pr = { status: 'in_progress', minutes: iHit.minutes || 0, submissionsCount: iHit.submissionsCount || 0 };
+      }
+      return {
+        id: a.id,
+        classCode: a.classCode,
+        level: a.level,
+        title: a.title,
+        siteId: a.siteId,
+        siteName: a.siteName,
+        instructions: a.instructions,
+        dueDate: a.dueDate,
+        createdAt: a.createdAt,
+        progress: pr
+      };
+    });
+
+    const skillStats = {
+      speaking: { minutes: 0, sessions: 0 },
+      writing: { minutes: 0, sessions: 0 },
+      listening: { minutes: 0, sessions: 0 },
+      reading: { minutes: 0, sessions: 0 },
+      foundation: { minutes: 0, sessions: 0 },
+      mocktest: { minutes: 0, sessions: 0 }
+    };
+    if (realSt && Array.isArray(realSt.websites)) {
+      realSt.websites.forEach((w) => {
+        const info = getFriendlySiteInfo(w.siteName);
+        const k = skillStats[info.skill] ? info.skill : 'foundation';
+        skillStats[k].minutes = Math.round((skillStats[k].minutes + (Number(w.minutes) || 0)) * 10) / 10;
+        skillStats[k].sessions += (Number(w.sessions) || 0);
+      });
+    }
+
+    const totalMin = realSt ? (Number(realSt.totalMinutes) || 0) : 0;
+    const doneCount = mappedAssigns.filter(a => a.progress.status === 'done').length;
+
+    return {
+      student: studentObj,
+      profile: {
+        ok: true,
+        student: studentObj,
+        summary: {
+          totalSessions: realSt ? (realSt.sessions || 0) : 0,
+          totalMinutesAll: totalMin,
+          totalTimeAllText: formatMinutesShort(totalMin),
+          totalMinutes7: totalMin,
+          totalTime7Text: formatMinutesShort(totalMin),
+          totalSessions7: realSt ? (realSt.sessions || 0) : 0,
+          activeDays7: realSt ? (realSt.activeDays || 0) : 0,
+          streakDays: realSt ? (realSt.activeDays || 0) : 0,
+          submissionsCount: realSt ? ((realSt.submissions || []).length) : 0,
+          assignmentsTotal: mappedAssigns.length,
+          assignmentsDone: doneCount
+        },
+        skillStats,
+        websites: realSt ? (realSt.websites || []) : [],
+        assignments: mappedAssigns,
+        feedbacks: realSt ? (realSt.feedbacks || []) : [],
+        recentLogs: realSt ? (realSt.logs || []) : [],
+        submissions: realSt ? (realSt.submissions || []) : []
+      }
+    };
+  }
+
+  function enterStudentPreviewMode(classCode, studentKey) {
+    if (!state.teacher) return;
+    populatePreviewClassSelect(classCode);
+    const activeCls = $('preview-class-select').value;
+    populatePreviewStudentSelect(activeCls, studentKey);
+    const activeStKey = $('preview-student-select').value;
+
+    const built = buildPreviewProfilePayload(activeCls, activeStKey);
+    state.teacherPreview = true;
+    state.mode = 'student';
+    state.student = built.student;
+    state.studentProfile = built.profile;
+    state.studentSkillFilter = 'all';
+    state.studentSearch = '';
+    if ($('st-catalog-search')) $('st-catalog-search').value = '';
+
+    $('teacher-workspace').classList.add('hidden');
+    $('student-workspace').classList.remove('hidden');
+    $('teacher-preview-bar').classList.remove('hidden');
+    $('btn-teacher-preview-student').classList.add('hidden');
+
+    const st = state.student;
+    const badge = $('topbar-identity-badge');
+    badge.className = 'identity-pill ' + (st.level === 'B2' ? 'b2' : 'b1');
+    badge.innerHTML = `
+      <i class="fa-solid fa-eye"></i>
+      <span>Xem thử: ${esc(st.studentName)}</span>
+      <span>•</span>
+      <span>${esc(st.classCode)} (${esc(st.level)})</span>
+    `;
+
+    renderStudentNav();
+    switchStudentTab('st-skills');
+    renderStudentSkillPills();
+    renderStudentDashboard();
+    showToast(`Đang xem giao diện Học viên – Lớp ${st.classCode} (Khóa ${st.level})`, 'info');
+  }
+
+  function exitStudentPreviewMode() {
+    if (!state.teacher) return;
+    state.teacherPreview = false;
+    state.mode = 'teacher';
+    state.student = null;
+    state.studentProfile = null;
+
+    $('teacher-preview-bar').classList.add('hidden');
+    $('student-workspace').classList.add('hidden');
+    $('teacher-workspace').classList.remove('hidden');
+    $('btn-teacher-preview-student').classList.remove('hidden');
+
+    const badge = $('topbar-identity-badge');
+    badge.className = 'identity-pill teacher';
+    badge.innerHTML = `<i class="fa-solid fa-chalkboard-user"></i> <span>Miss Nguyệt (Quản lý)</span>`;
+
+    renderTeacherNav();
+    switchTeacherTab(state.teacherTab || 'tc-radar');
+    showToast('Đã quay về chế độ Giáo viên!', 'success');
   }
 
   function renderTeacherNav() {
@@ -2397,10 +2600,13 @@
   function logoutAll() {
     clearSSO();
     state.mode = null;
+    state.teacherPreview = false;
     state.student = null;
     state.studentProfile = null;
     state.teacher = null;
     state.teacherData = null;
+    $('teacher-preview-bar').classList.add('hidden');
+    $('btn-teacher-preview-student').classList.add('hidden');
     const stHost = $('st-garden-host');
     const tcHost = $('tc-garden-host');
     if (stHost) stHost.classList.remove('garden-dedicated-view');
@@ -2497,8 +2703,28 @@
     // Topbar actions
     $('btn-logout').addEventListener('click', logoutAll);
     $('btn-refresh-data').addEventListener('click', () => {
-      if (state.mode === 'student') loadStudentProfileData();
-      else if (state.mode === 'teacher') loadTeacherDashboardData();
+      if (state.teacherPreview && state.teacher) {
+        const cls = $('preview-class-select').value;
+        const stKey = $('preview-student-select').value;
+        loadTeacherDashboardData().then(() => enterStudentPreviewMode(cls, stKey));
+      } else if (state.mode === 'student') {
+        loadStudentProfileData();
+      } else if (state.mode === 'teacher') {
+        loadTeacherDashboardData();
+      }
+    });
+
+    // Teacher Student-View Preview controls
+    $('btn-teacher-preview-student').addEventListener('click', () => {
+      const preferredCls = (state.tcClass && state.tcClass !== 'ALL') ? state.tcClass : '';
+      enterStudentPreviewMode(preferredCls, '__SAMPLE__');
+    });
+    $('btn-exit-student-preview').addEventListener('click', exitStudentPreviewMode);
+    $('preview-class-select').addEventListener('change', (e) => {
+      enterStudentPreviewMode(e.target.value, '__SAMPLE__');
+    });
+    $('preview-student-select').addEventListener('change', (e) => {
+      enterStudentPreviewMode($('preview-class-select').value, e.target.value);
     });
 
     // Jump buttons
