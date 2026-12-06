@@ -351,9 +351,20 @@
         res.classes.forEach((c) => {
           const code = String(c.code || '').toUpperCase().trim();
           if (!code || EXCLUDED_CLASSES.has(code)) return;
-          state.rosters[c.code] = (c.students || []).filter(
-            (name) => !EXCLUDED_STUDENT_KEYS.has(code + '|' + slugKey(name))
-          );
+          const seenSlugs = new Set();
+          const mergedRoster = [];
+          const pushRosterName = (rawName) => {
+            const name = String(rawName || '').replace(/\s+/g, ' ').trim();
+            if (!name) return;
+            const slug = slugKey(name);
+            if (!slug || seenSlugs.has(slug)) return;
+            if (EXCLUDED_STUDENT_KEYS.has(code + '|' + slug)) return;
+            seenSlugs.add(slug);
+            mergedRoster.push(name);
+          };
+          ((window.DEFAULT_ROSTERS && window.DEFAULT_ROSTERS[code]) || []).forEach(pushRosterName);
+          (c.students || []).forEach(pushRosterName);
+          state.rosters[c.code] = mergedRoster;
           state.classMeta[c.code] = Object.assign({}, state.classMeta[c.code] || {}, {
             code: c.code,
             level: c.level || inferClassLevel(c.code),
@@ -1835,6 +1846,32 @@
           });
         }
       }
+    });
+
+    // Đảm bảo tất cả học viên chính thức mới bổ sung trong DEFAULT_ROSTERS đều hiện trên Radar
+    const defaultRosters = window.DEFAULT_ROSTERS || {};
+    Object.keys(defaultRosters).forEach((cls) => {
+      if (EXCLUDED_CLASSES.has(cls)) return;
+      (defaultRosters[cls] || []).forEach((name) => {
+        const key = cls + '|' + slugKey(name);
+        if (EXCLUDED_STUDENT_KEYS.has(key) || mergedMap[key]) return;
+        mergedMap[key] = {
+          studentKey: key,
+          studentName: name,
+          classCode: cls,
+          level: inferClassLevel(cls),
+          email: '',
+          lastLogin: '',
+          sessions: 0,
+          activeDays: 0,
+          totalMinutes: 0,
+          latestSeen: '—',
+          websites: [],
+          logs: [],
+          submissions: [],
+          feedbacks: []
+        };
+      });
     });
 
     const cleanList = Object.keys(mergedMap).map((k) => {
