@@ -526,6 +526,76 @@
   }
 
   // ==========================================================================
+  // FLOWER GARDEN ("CHĂM HOA CHĂM HỌC") BRIDGE
+  // ==========================================================================
+  window.showToast = showToast;
+
+  window.ELEARNING_GARDEN_IDENTITY = function () {
+    if (state.mode === 'teacher' && state.teacher) {
+      return { isTeacher: true, studentName: 'Cô Nguyệt', classCode: 'GV' };
+    }
+    if (state.mode === 'student' && state.student) {
+      return {
+        isTeacher: false,
+        studentName: state.student.studentName || '',
+        classCode: state.student.classCode || ''
+      };
+    }
+    return null;
+  };
+
+  window.VSTEP_CURRENT_SCREEN = function () {
+    if (state.mode === 'student' && state.studentTab === 'st-garden') return 'garden';
+    if (state.mode === 'teacher' && state.teacherTab === 'tc-garden') return 'garden';
+    return 'other';
+  };
+
+  window.VSTEP_OPEN_GARDEN = function () {
+    if (state.mode === 'student') switchStudentTab('st-garden');
+    else if (state.mode === 'teacher') switchTeacherTab('tc-garden');
+  };
+
+  function mountFlowerGarden(hostId) {
+    const stHost = $('st-garden-host');
+    const tcHost = $('tc-garden-host');
+    if (stHost) stHost.classList.remove('garden-dedicated-view');
+    if (tcHost) tcHost.classList.remove('garden-dedicated-view');
+
+    const activeHost = $(hostId);
+    if (!activeHost) return;
+    activeHost.classList.add('garden-dedicated-view');
+
+    if (window.FlowerGarden) {
+      try {
+        if (typeof window.FlowerGarden.ensureGardenContainerDom === 'function') {
+          window.FlowerGarden.ensureGardenContainerDom();
+        }
+        if (typeof window.FlowerGarden.checkAccountChange === 'function') {
+          window.FlowerGarden.checkAccountChange();
+        } else if (typeof window.FlowerGarden.loadState === 'function') {
+          window.FlowerGarden.loadState();
+        }
+        if (typeof window.FlowerGarden.checkDailyLoginReward === 'function') {
+          window.FlowerGarden.checkDailyLoginReward();
+        }
+        if (typeof window.FlowerGarden.render === 'function') {
+          window.FlowerGarden.render();
+        }
+      } catch (e) {
+        console.warn('FlowerGarden mount warning:', e);
+      }
+    }
+  }
+
+  function syncFlowerGardenAccount() {
+    if (window.FlowerGarden && typeof window.FlowerGarden.checkAccountChange === 'function') {
+      try {
+        window.FlowerGarden.checkAccountChange();
+      } catch (e) {}
+    }
+  }
+
+  // ==========================================================================
   // STUDENT APPLICATION VIEW
   // ==========================================================================
   function enterStudentApp() {
@@ -560,11 +630,17 @@
           <button type="button" class="hero-btn" id="hero-go-skills">
             <i class="fa-solid fa-rocket"></i> Chọn Kỹ Năng Để Học Ngay
           </button>
+          <button type="button" class="hero-btn hero-btn-garden" id="hero-go-garden">
+            <span>🌱</span> Chăm Hoa Chăm Học
+          </button>
         </div>
       `;
       const goBtn = $('hero-go-skills');
       if (goBtn) goBtn.addEventListener('click', () => switchStudentTab('st-skills'));
+      const goGardenBtn = $('hero-go-garden');
+      if (goGardenBtn) goGardenBtn.addEventListener('click', () => switchStudentTab('st-garden'));
     }
+    syncFlowerGardenAccount();
     renderStudentSkillPills();
     renderStudentCatalog(); // Hiện ngay các kỹ năng trong lúc tải thống kê
     loadStudentProfileData();
@@ -585,6 +661,9 @@
       <button type="button" class="nav-tab ${state.studentTab === 'st-portfolio' ? 'active' : ''}" data-sttab="st-portfolio">
         <i class="fa-solid fa-folder-open"></i> Bài đã nộp & Nhật ký học
       </button>
+      <button type="button" class="nav-tab nav-tab-garden ${state.studentTab === 'st-garden' ? 'active' : ''}" data-sttab="st-garden">
+        <span>🌱</span> Chăm Hoa Chăm Học
+      </button>
     `;
     nav.querySelectorAll('[data-sttab]').forEach((btn) => {
       btn.addEventListener('click', () => switchStudentTab(btn.getAttribute('data-sttab')));
@@ -597,11 +676,15 @@
     const map = {
       'st-overview': 'st-view-overview',
       'st-skills': 'st-view-skills',
-      'st-portfolio': 'st-view-portfolio'
+      'st-portfolio': 'st-view-portfolio',
+      'st-garden': 'st-view-garden'
     };
     const target = $(map[tabId]);
     if (target) target.classList.remove('hidden');
     renderStudentNav();
+    if (tabId === 'st-garden') {
+      mountFlowerGarden('st-garden-host');
+    }
   }
 
   async function loadStudentProfileData() {
@@ -665,9 +748,14 @@
         <button type="button" class="hero-btn" id="hero-go-skills">
           <i class="fa-solid fa-rocket"></i> Chọn Kỹ Năng Để Học Ngay
         </button>
+        <button type="button" class="hero-btn hero-btn-garden" id="hero-go-garden">
+          <span>🌱</span> Chăm Hoa Chăm Học
+        </button>
       </div>
     `;
     $('hero-go-skills').addEventListener('click', () => switchStudentTab('st-skills'));
+    const heroGardenBtn = $('hero-go-garden');
+    if (heroGardenBtn) heroGardenBtn.addEventListener('click', () => switchStudentTab('st-garden'));
 
     // 2. KPI Grid
     const hwTotal = sum.assignmentsTotal || 0;
@@ -1086,6 +1174,7 @@
     badge.innerHTML = `<i class="fa-solid fa-chalkboard-user"></i> <span>Miss Nguyệt (Quản lý)</span>`;
 
     renderTeacherNav();
+    syncFlowerGardenAccount();
     populateTeacherClassDropdowns();
     renderTeacherLibrarySkills();
     renderTeacherLibrary();
@@ -1112,6 +1201,9 @@
       <button type="button" class="nav-tab ${state.teacherTab === 'tc-library' ? 'active' : ''}" data-tctab="tc-library">
         <i class="fa-solid fa-grid-2"></i> Đủ ${CATALOG.length} Web (B1 & B2)
       </button>
+      <button type="button" class="nav-tab nav-tab-garden ${state.teacherTab === 'tc-garden' ? 'active' : ''}" data-tctab="tc-garden">
+        <span>🌱</span> Chăm Hoa Chăm Học
+      </button>
     `;
     nav.querySelectorAll('[data-tctab]').forEach((btn) => {
       btn.addEventListener('click', () => switchTeacherTab(btn.getAttribute('data-tctab')));
@@ -1126,11 +1218,15 @@
       'tc-homework': 'tc-view-homework',
       'tc-submissions': 'tc-view-submissions',
       'tc-accounts': 'tc-view-accounts',
-      'tc-library': 'tc-view-library'
+      'tc-library': 'tc-view-library',
+      'tc-garden': 'tc-view-garden'
     };
     const target = $(map[tabId]);
     if (target) target.classList.remove('hidden');
     renderTeacherNav();
+    if (tabId === 'tc-garden') {
+      mountFlowerGarden('tc-garden-host');
+    }
   }
 
   function populateTeacherClassDropdowns() {
@@ -2305,6 +2401,10 @@
     state.studentProfile = null;
     state.teacher = null;
     state.teacherData = null;
+    const stHost = $('st-garden-host');
+    const tcHost = $('tc-garden-host');
+    if (stHost) stHost.classList.remove('garden-dedicated-view');
+    if (tcHost) tcHost.classList.remove('garden-dedicated-view');
     $('app-shell').classList.add('hidden');
     $('login-screen').classList.remove('hidden');
     showToast('Đã đăng xuất an toàn.', 'info');

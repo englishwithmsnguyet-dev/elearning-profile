@@ -1318,6 +1318,42 @@ html, body {
   margin-top: 8px;
 }
 
+/* ==================== CHĂM HOA CHĂM HỌC INTEGRATION ==================== */
+.elearning-garden-host {
+  max-width: 960px;
+  margin: 0 auto;
+}
+.elearning-garden-host #garden-container {
+  margin: 0 auto !important;
+  box-shadow: var(--shadow-md);
+}
+.nav-tab.nav-tab-garden {
+  color: #047857;
+}
+.nav-tab.nav-tab-garden:hover {
+  color: #065f46;
+}
+.nav-tab.nav-tab-garden.active {
+  color: #059669;
+  border-bottom-color: #10b981;
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.hero-btn-garden {
+  background: rgba(16, 185, 129, 0.22) !important;
+  color: #ffffff !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.45) !important;
+  backdrop-filter: blur(6px);
+}
+.hero-btn-garden:hover {
+  background: rgba(16, 185, 129, 0.38) !important;
+  transform: translateY(-1px);
+}
+
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 1024px) {
   .login-shell { grid-template-columns: 1fr; max-width: 560px; }
