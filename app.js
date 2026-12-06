@@ -104,6 +104,33 @@
     return stripTones(str).replace(/[^a-z0-9]+/g, ' ').trim();
   }
 
+  function isExcludedStudent(classCode, studentName, rawKey) {
+    const keyParts = rawKey ? String(rawKey).split('|') : [];
+    const cls = String(classCode || keyParts[0] || '').toUpperCase().trim();
+    if (cls && EXCLUDED_CLASSES.has(cls)) return true;
+    const namePart = studentName || keyParts.slice(1).join(' ');
+    const normKey = cls + '|' + slugKey(namePart);
+    return EXCLUDED_STUDENT_KEYS.has(normKey);
+  }
+
+  function formatCleanDueDate(raw) {
+    const s = String(raw == null ? '' : raw).trim();
+    if (!s) return '';
+    const mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (mIso) return `${mIso[3]}/${mIso[2]}/${mIso[1]}`;
+    const mVn = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (mVn) return `${mVn[1].padStart(2, '0')}/${mVn[2].padStart(2, '0')}/${mVn[3]}`;
+    if (/GMT|^\w{3}\s+\w{3}\s+\d{1,2}\s+\d{4}/i.test(s)) {
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        return `${dd}/${mm}/${d.getFullYear()}`;
+      }
+    }
+    return s;
+  }
+
   function normalizeSiteToken(str) {
     return stripTones(str).replace(/[^a-z0-9]/g, '');
   }
@@ -752,6 +779,11 @@
       });
 
       if (res && res.ok) {
+        if (Array.isArray(res.assignments)) {
+          res.assignments.forEach((a) => {
+            if (a && a.dueDate) a.dueDate = formatCleanDueDate(a.dueDate);
+          });
+        }
         state.studentProfile = res;
         if (res.student) {
           if (res.student.level) state.student.level = res.student.level;
@@ -1921,12 +1953,47 @@
         })
         .filter(Boolean);
     }
-    // 3. Loại bỏ các học viên đã nghỉ khỏi tiến độ bài tập
+    // 3. Loại bỏ các học viên đã nghỉ khỏi tiến độ bài tập & chuẩn hóa ngày hạn nộp
     if (Array.isArray(res.assignments)) {
       res.assignments.forEach((a) => {
-        if (Array.isArray(a.doneList)) a.doneList = a.doneList.filter(x => !EXCLUDED_STUDENT_KEYS.has(x.studentKey));
-        if (Array.isArray(a.inProgressList)) a.inProgressList = a.inProgressList.filter(x => !EXCLUDED_STUDENT_KEYS.has(x.studentKey));
-        if (Array.isArray(a.pendingList)) a.pendingList = a.pendingList.filter(x => !EXCLUDED_STUDENT_KEYS.has(x.studentKey));
+        if (a.dueDate) a.dueDate = formatCleanDueDate(a.dueDate);
+        const keepItem = (x) => x && !isExcludedStudent(x.classCode || a.classCode, x.studentName, x.studentKey);
+        if (Array.isArray(a.doneList)) a.doneList = a.doneList.filter(keepItem);
+        if (Array.isArray(a.inProgressList)) a.inProgressList = a.inProgressList.filter(keepItem);
+        if (Array.isArray(a.pendingList)) a.pendingList = a.pendingList.filter(keepItem);
+
+        // Bổ sung học viên mới trong DEFAULT_ROSTERS (vd: Nguyễn Hoàng Thông - B212) nếu bài tập giao cho lớp đó
+        const aCls = String(a.classCode || '').toUpperCase().trim();
+        const existingNormKeys = new Set(
+          []
+            .concat(a.doneList || [], a.inProgressList || [], a.pendingList || [])
+            .map((x) => {
+              const c = String(x.classCode || aCls || '').toUpperCase().trim();
+              const n = x.studentName || String(x.studentKey || '').split('|').slice(1).join(' ');
+              return c + '|' + slugKey(n);
+            })
+        );
+        const defaultRosters = window.DEFAULT_ROSTERS || {};
+        Object.keys(defaultRosters).forEach((cls) => {
+          if (EXCLUDED_CLASSES.has(cls)) return;
+          const lvl = inferClassLevel(cls);
+          const matchesTarget = (aCls === 'ALL') || (aCls === 'ALL_B1' && lvl === 'B1') || (aCls === 'ALL_B2' && lvl === 'B2') || (aCls === cls);
+          if (!matchesTarget) return;
+          (defaultRosters[cls] || []).forEach((name) => {
+            const normKey = cls + '|' + slugKey(name);
+            if (EXCLUDED_STUDENT_KEYS.has(normKey) || existingNormKeys.has(normKey)) return;
+            existingNormKeys.add(normKey);
+            if (!Array.isArray(a.pendingList)) a.pendingList = [];
+            a.pendingList.push({
+              studentKey: normKey,
+              studentName: name,
+              classCode: cls,
+              status: 'pending',
+              minutes: 0
+            });
+          });
+        });
+
         a.doneCount = (a.doneList || []).length;
         a.inProgressCount = (a.inProgressList || []).length;
         a.pendingCount = (a.pendingList || []).length;

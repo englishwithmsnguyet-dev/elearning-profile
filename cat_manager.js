@@ -85,9 +85,21 @@
 
   function parseDueDaysLeft(dueStr) {
     if (!dueStr) return null;
-    const m = String(dueStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!m) return null;
-    const due = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59);
+    const s = String(dueStr).trim();
+    let due = null;
+    const mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const mVn = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (mIso) {
+      due = new Date(Number(mIso[1]), Number(mIso[2]) - 1, Number(mIso[3]), 23, 59, 59);
+    } else if (mVn) {
+      due = new Date(Number(mVn[3]), Number(mVn[2]) - 1, Number(mVn[1]), 23, 59, 59);
+    } else {
+      const parsed = new Date(s);
+      if (!isNaN(parsed.getTime())) {
+        due = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), 23, 59, 59);
+      }
+    }
+    if (!due) return null;
     const diffMs = due.getTime() - Date.now();
     return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
   }
