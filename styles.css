@@ -1410,8 +1410,8 @@ html, body {
 .cat-mgr-fab:hover { transform: translateY(-3px) scale(1.03); }
 .cat-mgr-fab.has-new .cat-mgr-avatar-ring {
   animation: catBounce 1.8s infinite ease-in-out;
-  border-color: #f97316;
-  box-shadow: 0 0 0 5px rgba(249, 115, 22, 0.22), 0 10px 24px rgba(15, 23, 42, 0.2);
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 5px rgba(79, 70, 229, 0.2), 0 10px 24px rgba(15, 23, 42, 0.18);
 }
 @keyframes catBounce {
   0%, 100% { transform: translateY(0); }
@@ -1419,16 +1419,17 @@ html, body {
 }
 
 .cat-mgr-avatar-ring {
-  width: 72px;
-  height: 72px;
+  width: 74px;
+  height: 74px;
   border-radius: 50%;
-  background: linear-gradient(145deg, #fff7ed, #ffedd5);
-  border: 3px solid #fb923c;
-  box-shadow: 0 10px 26px rgba(234, 88, 12, 0.28);
+  background: #ffffff;
+  border: 3px solid #6366f1;
+  box-shadow: 0 10px 26px rgba(67, 56, 202, 0.24);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 4px;
 }
 .cat-mgr-avatar-ring img {
   width: 100%;
@@ -1437,13 +1438,13 @@ html, body {
   display: block;
 }
 .cat-mgr-tag {
-  background: linear-gradient(135deg, #ea580c, #c2410c);
+  background: linear-gradient(135deg, #4f46e5, #3730a3);
   color: #fff;
   font-size: 0.68rem;
   font-weight: 800;
-  padding: 2px 9px;
+  padding: 2px 10px;
   border-radius: 999px;
-  box-shadow: 0 3px 10px rgba(194, 65, 12, 0.3);
+  box-shadow: 0 3px 10px rgba(67, 56, 202, 0.3);
   letter-spacing: 0.02em;
 }
 .cat-mgr-badge {
@@ -1467,11 +1468,11 @@ html, body {
 
 .cat-mgr-mini-bubble {
   position: absolute;
-  right: 82px;
+  right: 84px;
   bottom: 24px;
   background: #fff;
-  color: #9a3412;
-  border: 1.5px solid #fdba74;
+  color: #312e81;
+  border: 1.5px solid #a5b4fc;
   border-radius: 14px 14px 4px 14px;
   padding: 8px 13px;
   font-size: 0.8rem;
@@ -1485,7 +1486,7 @@ html, body {
   width: 360px;
   max-width: calc(100vw - 28px);
   background: #fff;
-  border: 2px solid #fed7aa;
+  border: 2px solid #c7d2fe;
   border-radius: 20px;
   box-shadow: 0 22px 50px rgba(15, 23, 42, 0.2);
   overflow: hidden;
@@ -1497,33 +1498,34 @@ html, body {
 }
 
 .cat-mgr-head {
-  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
   padding: 13px 15px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border-bottom: 1px solid #fed7aa;
+  border-bottom: 1px solid #c7d2fe;
 }
 .cat-mgr-head-id { display: flex; align-items: center; gap: 10px; }
 .cat-mgr-thumb {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   background: #fff;
-  border: 2px solid #fb923c;
-  object-fit: cover;
+  border: 2px solid #6366f1;
+  object-fit: contain;
+  padding: 2px;
 }
-.cat-mgr-head-id strong { display: block; font-size: 0.86rem; color: #9a3412; font-weight: 800; }
-.cat-mgr-head-id span { display: block; font-size: 0.72rem; color: #c2410c; font-weight: 600; }
+.cat-mgr-head-id strong { display: block; font-size: 0.86rem; color: #312e81; font-weight: 800; }
+.cat-mgr-head-id span { display: block; font-size: 0.72rem; color: #4338ca; font-weight: 600; }
 .cat-mgr-close {
   border: none;
-  background: rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.8);
   width: 28px;
   height: 28px;
   border-radius: 50%;
   cursor: pointer;
-  color: #9a3412;
+  color: #312e81;
 }
 .cat-mgr-close:hover { background: #fff; }
 
@@ -1618,9 +1620,9 @@ html, body {
   gap: 8px;
 }
 .cat-mgr-pet-btn {
-  border: 1px solid #fdba74;
-  background: #fff7ed;
-  color: #c2410c;
+  border: 1px solid #c7d2fe;
+  background: #eef2ff;
+  color: #3730a3;
   font-family: inherit;
   font-size: 0.78rem;
   font-weight: 800;
@@ -1628,7 +1630,7 @@ html, body {
   border-radius: 9px;
   cursor: pointer;
 }
-.cat-mgr-pet-btn:hover { background: #ffedd5; }
+.cat-mgr-pet-btn:hover { background: #e0e7ff; }
 .cat-mgr-ok-btn {
   border: none;
   background: #0f172a;

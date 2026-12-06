@@ -11,12 +11,15 @@
   const SEEN_HW_PREFIX = 'vstep_cat_seen_hw_v1_';
   const SEEN_FB_PREFIX = 'vstep_cat_seen_fb_v1_';
 
+  const CAT_DESK_IMG = 'assets/pet/cat_manager_desk.png';
+  const CAT_HAPPY_IMG = 'assets/pet/cat_manager_happy.png';
+
   const PET_QUOTES = [
-    'Purrr~ Xoa đầu Na Na xong là học VSTEP siêu vô luôn đó! 🐾💖',
-    'Meo meo~ Mỗi ngày chỉ cần cố thêm 15 phút là đạt mục tiêu rồi nha! ✨',
-    'Cô Miss Nguyệt luôn theo dõi và cổ vũ bạn từng ngày đó! Cố lên nè! 🌸🐾',
-    'Meo~ Hoàn thành bài tập sớm rồi vào Chăm Hoa Chăm Học với Na Na nha! 🌱💕',
-    'Bạn làm tốt lắm! Na Na tặng bạn 10 điểm chăm chỉ luôn! 🌟🐾'
+    'Meo~ Chăm chỉ ghi chép mỗi ngày một chút là điểm VSTEP lên vù vù luôn! 📝✨',
+    'Mèo Quản Lý luôn đồng hành và nhắc bài đúng giờ cho bạn nhé! Cố lên nào! 💙🐾',
+    'Cô Miss Nguyệt đang theo dõi tiến độ mỗi ngày đó — làm xong bài sớm cho nhẹ đầu nha! 🌟',
+    'Hoàn thành bài tập rồi ghé Vườn Hoa chăm cây lấy thêm năng lượng nhé! 🌱✨',
+    'Bạn học rất nghiêm túc! Mèo Quản Lý chấm 10/10 tinh thần chăm chỉ! 🏆🐾'
   ];
 
   const catState = {
@@ -95,12 +98,12 @@
     root.id = 'cat-manager-root';
     root.className = 'cat-mgr-root hidden';
     root.innerHTML = `
-      <div id="cat-mgr-panel" class="cat-mgr-panel hidden" role="dialog" aria-label="Mèo Quản Lý Na Na">
+      <div id="cat-mgr-panel" class="cat-mgr-panel hidden" role="dialog" aria-label="Mèo Quản Lý">
         <div class="cat-mgr-head">
           <div class="cat-mgr-head-id">
-            <img src="assets/pet/nana_thumb.png" alt="Mèo Na Na" class="cat-mgr-thumb" />
+            <img src="${CAT_DESK_IMG}" alt="Mèo Quản Lý" class="cat-mgr-thumb" />
             <div>
-              <strong>MÈO QUẢN LÝ NA NA 🐾</strong>
+              <strong>MÈO QUẢN LÝ HỌC TẬP 🐾</strong>
               <span id="cat-mgr-subtitle">Trợ lý nhắc bài tập – English with Miss Nguyet</span>
             </div>
           </div>
@@ -116,7 +119,7 @@
 
         <div class="cat-mgr-foot">
           <button type="button" class="cat-mgr-pet-btn" id="cat-mgr-pet-btn">
-            🐾 Xoa đầu Na Na
+            🐾 Động viên mình chút
           </button>
           <button type="button" class="cat-mgr-ok-btn" id="cat-mgr-ack-btn">
             Đã hiểu ✓
@@ -124,10 +127,10 @@
         </div>
       </div>
 
-      <button type="button" id="cat-mgr-fab" class="cat-mgr-fab" title="Mở Mèo Quản Lý Na Na">
+      <button type="button" id="cat-mgr-fab" class="cat-mgr-fab" title="Mở Mèo Quản Lý">
         <span id="cat-mgr-mini-bubble" class="cat-mgr-mini-bubble hidden"></span>
         <div class="cat-mgr-avatar-ring">
-          <img id="cat-mgr-avatar-img" src="assets/pet/nana_stage_idle.gif" alt="Mèo Quản Lý Na Na" />
+          <img id="cat-mgr-avatar-img" src="${CAT_DESK_IMG}" alt="Mèo Quản Lý" />
         </div>
         <span class="cat-mgr-tag">Mèo Quản Lý</span>
         <span id="cat-mgr-badge" class="cat-mgr-badge hidden">0</span>
@@ -166,7 +169,7 @@
   function petCat() {
     const img = document.getElementById('cat-mgr-avatar-img');
     const speech = document.getElementById('cat-mgr-speech');
-    if (img) img.src = 'assets/pet/nana_master_happy.png';
+    if (img) img.src = CAT_HAPPY_IMG;
     for (let i = 0; i < 3; i++) setTimeout(spawnHeart, i * 120);
     playGentleMeowChime();
     if (speech) {
@@ -244,18 +247,18 @@
       badge.textContent = String(alertCount);
       badge.classList.remove('hidden');
       fab.classList.toggle('has-new', unseenPending.length > 0 || unseenFb.length > 0);
-      img.src = 'assets/pet/nana_stage_idle.gif';
+      img.src = CAT_DESK_IMG;
     } else {
       badge.classList.add('hidden');
       fab.classList.remove('has-new');
-      img.src = assigns.length > 0 ? 'assets/pet/nana_master_happy.png' : 'assets/pet/nana_master_2d.png';
+      img.src = assigns.length > 0 ? CAT_HAPPY_IMG : CAT_DESK_IMG;
     }
 
     // Mini floating preview pill when panel is closed
     if (!catState.open && pending.length > 0) {
       mini.textContent = unseenPending.length > 0
-        ? `Meo~ Cô vừa giao ${unseenPending.length} bài tập mới!`
-        : `Meo~ Còn ${pending.length} bài tập cô giao nè!`;
+        ? `Có ${unseenPending.length} bài tập mới cô vừa giao!`
+        : `Còn ${pending.length} bài tập cô giao chưa làm!`;
       mini.classList.remove('hidden');
     } else {
       mini.classList.add('hidden');
@@ -267,22 +270,22 @@
       const hasNew = unseenPending.length > 0;
       speech.innerHTML = `
         <div class="cat-speech-alert">
-          <strong>${hasNew ? '📢 Meo meo~ Có bài tập MỚI cô Miss Nguyệt vừa giao!' : `🐾 ${esc(shortName)} ơi, đừng quên bài tập cô giao nhé!`}</strong>
-          <p>Lớp <strong>${esc(st.classCode)}</strong> hiện còn <strong>${pending.length} bài tập</strong> chưa hoàn thành${doneCount > 0 ? ` (bạn đã xong ${doneCount} bài rồi, cố thêm xíu nữa nhé!)` : '. Bấm vào từng bài bên dưới để làm ngay nha~'}</p>
+          <strong>${hasNew ? '📢 Thông báo: Cô Miss Nguyệt vừa giao bài tập MỚI!' : `📝 ${esc(shortName)} ơi, đừng quên bài tập cô giao nhé!`}</strong>
+          <p>Lớp <strong>${esc(st.classCode)}</strong> hiện còn <strong>${pending.length} bài tập</strong> chưa hoàn thành${doneCount > 0 ? ` (bạn đã xong ${doneCount} bài rồi, cố thêm xíu nữa nhé!)` : '. Bấm vào từng bài bên dưới để làm ngay nha!'}</p>
         </div>
       `;
     } else if (assigns.length > 0) {
       speech.innerHTML = `
         <div class="cat-speech-happy">
-          <strong>🎉 Purrr~ Xuất sắc quá ${esc(shortName)} ơi!</strong>
-          <p>Bạn đã hoàn thành <strong>${doneCount}/${assigns.length} bài tập</strong> cô Miss Nguyệt giao rồi! Na Na tặng bạn thật nhiều hoa và tim nè~ 💖🐾</p>
+          <strong>🎉 Xuất sắc quá ${esc(shortName)} ơi!</strong>
+          <p>Bạn đã hoàn thành đủ <strong>${doneCount}/${assigns.length} bài tập</strong> cô Miss Nguyệt giao rồi! Mèo Quản Lý ghi nhận thành tích xuất sắc của bạn! 💙🐾</p>
         </div>
       `;
     } else {
       speech.innerHTML = `
         <div class="cat-speech-calm">
-          <strong>Meo meo~ Chào ${esc(shortName)}! 🐾</strong>
-          <p>Hiện chưa có bài tập bắt buộc mới nào từ cô Miss Nguyệt. Bạn tranh thủ vào mục <strong>Chọn Kỹ Năng</strong> luyện thêm 15 phút mỗi ngày cùng Na Na nhé!</p>
+          <strong>Xin chào ${esc(shortName)}! 🐾</strong>
+          <p>Hiện chưa có bài tập bắt buộc mới nào từ cô Miss Nguyệt. Bạn tranh thủ vào mục <strong>Chọn Kỹ Năng</strong> luyện thêm 15 phút mỗi ngày nhé!</p>
         </div>
       `;
     }
@@ -362,7 +365,7 @@
     const subEl = document.getElementById('cat-mgr-subtitle');
 
     subEl.textContent = 'Trợ lý theo dõi bài tập cho Miss Nguyệt';
-    img.src = 'assets/pet/nana_stage_idle.gif';
+    img.src = CAT_DESK_IMG;
     fab.classList.remove('has-new');
 
     if (sum.activeAssignments > 0) {
@@ -375,8 +378,8 @@
 
     speech.innerHTML = `
       <div class="cat-speech-calm">
-        <strong>Meo meo~ Chào cô Miss Nguyệt! 💖🐾</strong>
-        <p>Khi cô giao bài tập mới ở tab <strong>Giao bài tập</strong>, bé Na Na sẽ <strong>tự động bật nhắc nhở</strong> ngay trên màn hình của tất cả học viên thuộc lớp đó ạ!</p>
+        <strong>Chào cô Miss Nguyệt! 🐾</strong>
+        <p>Khi cô giao bài tập mới ở tab <strong>Giao bài tập</strong>, Mèo Quản Lý sẽ <strong>tự động bật nhắc nhở</strong> ngay trên màn hình của tất cả học viên thuộc lớp đó ạ!</p>
       </div>
     `;
 
