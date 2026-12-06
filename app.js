@@ -61,6 +61,7 @@
   const EXCLUDED_CLASSES = new Set(['CB206', 'CHUARO', 'KHAC', 'GV', 'PTMN', 'ADMIN', 'TEST']);
   const EXCLUDED_STUDENT_KEYS = new Set([
     'CB210|tran thi thanh thao',
+    'CB210|le huynh thanh duy',
     'ONB103|nguyen thi thanh tuyen',
     'ONB103|pham ngoc thach',
     'ONB103|pham thi ut lua',
