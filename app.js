@@ -100,6 +100,21 @@
     return mod.level === studentLevel;
   }
 
+  function parseAllowedSitesSet(rawAllowed) {
+    const s = String(rawAllowed == null ? 'ALL' : rawAllowed).trim();
+    if (!s || s.toUpperCase() === 'ALL') return null; // null = mở tất cả web thuộc khóa
+    if (s.toUpperCase() === 'NONE') return new Set();
+    return new Set(s.split(',').map(x => x.trim()).filter(Boolean));
+  }
+
+  function isModuleUnlockedForStudent(mod, student) {
+    if (!mod || !student) return false;
+    if (!canStudentAccess(mod, student.level)) return false;
+    const set = parseAllowedSitesSet(student.allowedSites);
+    if (set === null) return true;
+    return set.has(mod.id);
+  }
+
   function showToast(msg, type = 'info') {
     const wrap = $('toast-container');
     if (!wrap) return;
@@ -186,6 +201,7 @@
         classPassword: student.classPassword || '',
         level: student.level,
         email: student.email,
+        allowedSites: student.allowedSites || 'ALL',
         isTeacher: false,
         updatedAt: Date.now()
       };
@@ -261,11 +277,18 @@
     const mod = CATALOG.find(m => m.id === modId);
     if (!mod) return;
 
-    // CHẶN TUYỆT ĐỐI HỌC VIÊN TRUY CẬP TRÁI TRÌNH ĐỘ B1 <-> B2
+    // CHẶN TUYỆT ĐỐI HỌC VIÊN TRUY CẬP TRÁI TRÌNH ĐỘ HOẶC CHƯA ĐƯỢC MỞ CHO LỚP
     if (state.mode === 'student' && state.student) {
       if (!canStudentAccess(mod, state.student.level)) {
         showToast(
           `Nội dung này chỉ dành cho Khóa ${mod.level}. Tài khoản của bạn thuộc Khóa ${state.student.level}!`,
+          'error'
+        );
+        return;
+      }
+      if (!isModuleUnlockedForStudent(mod, state.student)) {
+        showToast(
+          `Trang "${mod.title}" chưa được Miss Nguyệt mở khóa cho Lớp ${state.student.classCode}!`,
           'error'
         );
         return;
@@ -598,8 +621,9 @@
 
       if (res && res.ok) {
         state.studentProfile = res;
-        if (res.student && res.student.level) {
-          state.student.level = res.student.level;
+        if (res.student) {
+          if (res.student.level) state.student.level = res.student.level;
+          state.student.allowedSites = res.student.allowedSites || 'ALL';
           writeStudentSSO(state.student);
         }
         renderStudentDashboard();
@@ -627,13 +651,15 @@
     // 1. Hero Card
     const hero = $('st-hero-card');
     hero.className = 'hero-card ' + (lvl === 'B2' ? 'level-b2' : 'level-b1');
+    const unlockedCount = CATALOG.filter(m => isModuleUnlockedForStudent(m, st)).length;
+    const totalLevelCount = CATALOG.filter(m => canStudentAccess(m, lvl)).length;
     hero.innerHTML = `
       <div>
         <span class="hero-pill">
           <i class="fa-solid fa-shield-check"></i> LỘ TRÌNH KHÓA ${esc(lvl)} • LỚP ${esc(st.classCode)}
         </span>
         <h1>Xin chào, ${esc(st.studentName)}! 👋</h1>
-        <p>Email hồ sơ: <strong>${esc(st.email)}</strong> • Bạn đang có <strong>${CATALOG.filter(m => canStudentAccess(m, lvl)).length}</strong> trang học liệu chuẩn dành cho Khóa ${esc(lvl)}.</p>
+        <p>Email hồ sơ: <strong>${esc(st.email)}</strong> • Lớp ${esc(st.classCode)} đang được mở <strong>${unlockedCount}/${totalLevelCount}</strong> trang học liệu của Khóa ${esc(lvl)}.</p>
       </div>
       <div class="hero-actions">
         <button type="button" class="hero-btn" id="hero-go-skills">
@@ -689,7 +715,7 @@
             ? '<span class="status-badge in_progress"><i class="fa-solid fa-hourglass-half"></i> Đang làm</span>'
             : '<span class="status-badge pending"><i class="fa-regular fa-circle"></i> Chưa làm</span>');
         const mod = CATALOG.find(m => m.id === a.siteId || normalizeSiteToken(m.siteName) === normalizeSiteToken(a.siteName));
-        const canOpen = mod && canStudentAccess(mod, lvl);
+        const canOpen = mod && isModuleUnlockedForStudent(mod, st);
 
         return `
           <div class="hw-card ${pr.status}">
@@ -773,17 +799,19 @@
     websites.forEach((w) => {
       const tok = normalizeSiteToken(w.siteName);
       const mod = CATALOG.find(m => normalizeSiteToken(m.siteName) === tok || normalizeSiteToken(m.id) === tok);
-      if (mod && canStudentAccess(mod, st.level) && !matchedMods.some(x => x.mod.id === mod.id)) {
+      if (mod && isModuleUnlockedForStudent(mod, st) && !matchedMods.some(x => x.mod.id === mod.id)) {
         matchedMods.push({ mod, stat: w });
       }
     });
 
     if (!matchedMods.length) {
-      // Gợi ý 3 bài khởi đầu phù hợp trình độ
-      const starter = CATALOG.filter(m => canStudentAccess(m, st.level)).slice(0, 3);
-      wrap.innerHTML = starter.map(m => renderModuleCardHtml(m, null, false)).join('');
+      // Gợi ý 3 bài khởi đầu đang được mở cho lớp
+      const starter = CATALOG.filter(m => isModuleUnlockedForStudent(m, st)).slice(0, 3);
+      wrap.innerHTML = starter.length
+        ? starter.map(m => renderModuleCardHtml(m, null, false, false, false)).join('')
+        : `<div class="empty-box" style="grid-column:1/-1;">Chưa có trang học liệu nào được mở khóa cho lớp ${esc(st.classCode)}.</div>`;
     } else {
-      wrap.innerHTML = matchedMods.slice(0, 3).map(x => renderModuleCardHtml(x.mod, x.stat, false)).join('');
+      wrap.innerHTML = matchedMods.slice(0, 3).map(x => renderModuleCardHtml(x.mod, x.stat, false, false, false)).join('');
     }
 
     wrap.querySelectorAll('[data-launch-mod]').forEach((btn) => {
@@ -840,13 +868,34 @@
     return set;
   }
 
-  function renderModuleCardHtml(mod, stat, isAssigned, isTeacherView) {
+  function renderModuleCardHtml(mod, stat, isAssigned, isTeacherView, isLockedByClass) {
     const sk = getSkillMeta(mod.skill);
     const lvlText = mod.level === 'BOTH' ? 'B1 - B2' : `Khóa ${mod.level}`;
     const footerLevelTag = mod.level === 'BOTH' ? 'B1 - B2' : mod.level;
     const teacherFootText = mod.level === 'BOTH' && !/B1[\s-]*B2/i.test(mod.siteName || '')
       ? `${mod.siteName} • B1 - B2`
       : mod.siteName;
+
+    if (isLockedByClass) {
+      const clsName = (state.student && state.student.classCode) || '';
+      return `
+        <div class="module-card locked-class" title="Miss Nguyệt sẽ mở khóa khi lớp ${esc(clsName)} học tới phần này">
+          <div class="mod-head">
+            <div class="mod-icon" style="background:${sk.color};"><i class="fa-solid fa-lock"></i></div>
+            <div class="mod-badges">
+              <span class="lvl-tag ${mod.level}">${lvlText}</span>
+            </div>
+          </div>
+          <h3 class="mod-title">${esc(mod.title)}</h3>
+          <p class="mod-sub">${esc(mod.subtitle)}</p>
+          <div class="mod-foot">
+            <span class="mod-stat">Sẽ mở theo lộ trình lớp ${esc(clsName)}</span>
+            <span class="locked-pill-btn"><i class="fa-solid fa-lock"></i> Chưa mở khóa</span>
+          </div>
+        </div>
+      `;
+    }
+
     const statHtml = stat
       ? `<span class="mod-stat studied"><i class="fa-solid fa-circle-check"></i> Đã học ${stat.minutes}p (${stat.sessions} buổi) • ${footerLevelTag}</span>`
       : `<span class="mod-stat">${isTeacherView ? esc(teacherFootText) : `${footerLevelTag} • Chưa vào học`}</span>`;
@@ -882,24 +931,26 @@
     if (!st) return;
     const lvl = st.level;
     const blockedLvl = lvl === 'B1' ? 'B2' : 'B1';
+    const levelTotal = CATALOG.filter(m => canStudentAccess(m, lvl)).length;
+    const unlockedTotal = CATALOG.filter(m => isModuleUnlockedForStudent(m, st)).length;
 
     const banner = $('st-level-guard-banner');
     banner.className = 'level-banner ' + (lvl === 'B2' ? 'b2' : 'b1');
     banner.innerHTML = `
       <div>
         <i class="fa-solid fa-shield-halved"></i>
-        <strong>Lộ trình riêng cho Lớp ${esc(st.classCode)} (Khóa ${esc(lvl)}):</strong>
-        Hiển thị đầy đủ học liệu phù hợp trình độ <strong>${esc(lvl)}</strong> (bao gồm các kỹ năng <strong>B1 - B2</strong>). Toàn bộ nội dung riêng của <strong>Khóa ${blockedLvl}</strong> đã được khóa tự động.
+        <strong>Lộ trình Lớp ${esc(st.classCode)} (Khóa ${esc(lvl)}):</strong>
+        Miss Nguyệt đã mở <strong>${unlockedTotal}/${levelTotal}</strong> trang học liệu cho lớp bạn. Các mục chưa học tới sẽ có biểu tượng 🔒 và tự mở khi cô dạy tới phần đó.
       </div>
-      <span class="count-pill">${CATALOG.filter(m => canStudentAccess(m, lvl)).length} trang học liệu đang mở</span>
+      <span class="count-pill">🔓 Đang mở ${unlockedTotal}/${levelTotal} trang</span>
     `;
 
     const statMap = getStudentSiteStatMap();
     const assignedSet = getStudentAssignedSiteTokens();
     const q = stripTones(state.studentSearch);
 
-    // CHỈ lọc những module học viên ĐƯỢC PHÉP TRUY CẬP
-    const allowedMods = CATALOG.filter((m) => {
+    // Lọc học liệu thuộc khóa của học viên, xếp các bài ĐÃ MỞ lên trước, các bài CHƯA MỞ (khóa theo lớp) xuống sau
+    const levelMods = CATALOG.filter((m) => {
       if (!canStudentAccess(m, lvl)) return false;
       if (!moduleMatchesSkill(m, state.studentSkillFilter)) return false;
       if (q) {
@@ -908,15 +959,21 @@
       }
       return true;
     });
+    levelMods.sort((a, b) => {
+      const ua = isModuleUnlockedForStudent(a, st) ? 0 : 1;
+      const ub = isModuleUnlockedForStudent(b, st) ? 0 : 1;
+      return ua - ub;
+    });
 
     const grid = $('st-catalog-grid');
-    if (!allowedMods.length) {
+    if (!levelMods.length) {
       grid.innerHTML = `<div class="panel-card empty-box" style="grid-column:1/-1;"><i class="fa-solid fa-magnifying-glass"></i>Không tìm thấy nội dung phù hợp với từ khóa của bạn.</div>`;
     } else {
-      grid.innerHTML = allowedMods.map((m) => {
+      grid.innerHTML = levelMods.map((m) => {
+        const unlocked = isModuleUnlockedForStudent(m, st);
         const stat = statMap[normalizeSiteToken(m.siteName)] || statMap[normalizeSiteToken(m.id)] || null;
-        const isAss = !!(assignedSet[normalizeSiteToken(m.id)] || assignedSet[normalizeSiteToken(m.siteName)]);
-        return renderModuleCardHtml(m, stat, isAss, false);
+        const isAss = unlocked && !!(assignedSet[normalizeSiteToken(m.id)] || assignedSet[normalizeSiteToken(m.siteName)]);
+        return renderModuleCardHtml(m, stat, isAss, false, !unlocked);
       }).join('');
 
       grid.querySelectorAll('[data-launch-mod]').forEach((btn) => {
@@ -1862,9 +1919,18 @@
       const pwInputId = 'clspw-' + c.classCode.replace(/[^a-zA-Z0-9]/g, '');
       const lvlSelectId = 'clslvl-' + c.classCode.replace(/[^a-zA-Z0-9]/g, '');
       const isActive = c.status === 'ACTIVE';
+      const levelMods = CATALOG.filter(m => canStudentAccess(m, c.level));
+      const allowedSet = parseAllowedSitesSet(c.allowedSites);
+      const openCount = allowedSet === null
+        ? levelMods.length
+        : levelMods.filter(m => allowedSet.has(m.id)).length;
+      const permBadgeCls = openCount === levelMods.length ? 'done' : (openCount === 0 ? 'pending' : 'in_progress');
       return `
         <tr>
-          <td><strong>${esc(c.classCode)}</strong></td>
+          <td>
+            <strong>${esc(c.classCode)}</strong>
+            ${c.note ? `<div style="font-size:0.72rem; color:var(--text-muted);">${esc(c.note)}</div>` : ''}
+          </td>
           <td>
             <select id="${lvlSelectId}" class="form-control sm" style="min-width:78px;">
               <option value="B1" ${c.level === 'B1' ? 'selected' : ''}>B1</option>
@@ -1884,7 +1950,16 @@
               </button>
             </div>
           </td>
-          <td style="font-size:0.8rem; color:var(--text-muted);">${esc(c.note || '—')}</td>
+          <td style="white-space:nowrap;">
+            <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+              <span class="status-badge ${permBadgeCls}">
+                ${openCount === levelMods.length ? '🔓' : '🔐'} ${openCount}/${levelMods.length} web
+              </span>
+              <button type="button" class="btn btn-soft btn-xs" data-edit-sites="${esc(c.classCode)}">
+                <i class="fa-solid fa-sliders"></i> Chọn web mở
+              </button>
+            </div>
+          </td>
           <td style="white-space:nowrap;">
             <div style="display:flex; gap:6px;">
               <button type="button" class="btn btn-soft btn-xs" data-copy-clspw="${esc(c.classCode)}" title="Copy hướng dẫn + mật khẩu gửi nhóm Zalo lớp">
@@ -1898,6 +1973,10 @@
         </tr>
       `;
     }).join('');
+
+    tbody.querySelectorAll('[data-edit-sites]').forEach((btn) => {
+      btn.addEventListener('click', () => openClassSitesModal(btn.getAttribute('data-edit-sites')));
+    });
 
     tbody.querySelectorAll('[data-save-clspw]').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -1938,6 +2017,124 @@
           .then(() => showToast(`Đã copy thông tin đăng nhập lớp ${item.classCode} để dán Zalo!`, 'success'))
           .catch(() => openModal('Thông tin đăng nhập lớp ' + item.classCode, '', `<textarea class="form-control" rows="9">${esc(msg)}</textarea>`));
       });
+    });
+  }
+
+  function openClassSitesModal(classCode) {
+    const list = (state.teacherData && state.teacherData.classPasswords) || [];
+    const cls = list.find(c => c.classCode === classCode);
+    if (!cls) return;
+
+    const lvl = cls.level || inferClassLevel(classCode);
+    const levelMods = CATALOG.filter(m => canStudentAccess(m, lvl));
+    const currentSet = parseAllowedSitesSet(cls.allowedSites);
+    const isChecked = (modId) => currentSet === null ? true : currentSet.has(modId);
+
+    const groupsHtml = SKILL_GROUPS.filter(g => g.id !== 'all').map((g) => {
+      const mods = levelMods.filter(m => m.skill === g.id);
+      if (!mods.length) return '';
+      return `
+        <div class="site-perm-group">
+          <div class="site-perm-group-title"><i class="${g.icon}" style="color:${g.color};"></i> ${esc(g.label)} (${mods.length})</div>
+          <div class="site-perm-grid">
+            ${mods.map((m) => {
+              const checked = isChecked(m.id);
+              return `
+                <label class="site-perm-item ${checked ? 'checked' : ''}">
+                  <input type="checkbox" class="cls-site-chk" value="${esc(m.id)}" ${checked ? 'checked' : ''} />
+                  <div>
+                    <strong>${esc(m.title)}</strong>
+                    <span>${m.level === 'BOTH' ? 'B1 - B2' : 'Khóa ' + m.level}</span>
+                  </div>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    openModal(
+      `🔐 Chọn Web được mở – Lớp ${classCode} (Khóa ${lvl})`,
+      'Chỉ những trang cô tick xanh mới mở cho học viên lớp này; các trang bỏ tick sẽ hiện ổ khóa 🔒 và không bấm được.',
+      `
+        <div class="site-perm-toolbar">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-emerald btn-xs" id="perm-check-all"><i class="fa-solid fa-check-double"></i> Mở tất cả (${levelMods.length})</button>
+            <button type="button" class="btn btn-outline-danger btn-xs" id="perm-uncheck-all"><i class="fa-solid fa-lock"></i> Khóa tất cả</button>
+            <button type="button" class="btn btn-soft btn-xs" id="perm-preset-starter"><i class="fa-solid fa-seedling"></i> Chỉ mở Nhập môn + Part 1 + Nền tảng</button>
+          </div>
+          <span id="perm-selected-counter" class="count-pill"></span>
+        </div>
+        <div id="perm-groups-wrap">${groupsHtml}</div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:12px; border-top:1px solid var(--border);">
+          <button type="button" class="btn btn-ghost" id="perm-cancel-btn">Đóng</button>
+          <button type="button" class="btn btn-primary" id="perm-save-btn">
+            <i class="fa-solid fa-floppy-disk"></i> Lưu Quyền Mở Web Cho Lớp ${esc(classCode)}
+          </button>
+        </div>
+      `
+    );
+
+    const updateCounter = () => {
+      const chks = Array.from(document.querySelectorAll('.cls-site-chk'));
+      const checkedCount = chks.filter(c => c.checked).length;
+      chks.forEach(c => c.closest('.site-perm-item').classList.toggle('checked', c.checked));
+      const el = $('perm-selected-counter');
+      if (el) el.textContent = `Đang chọn mở: ${checkedCount}/${chks.length} web`;
+    };
+    updateCounter();
+
+    document.querySelectorAll('.cls-site-chk').forEach(c => c.addEventListener('change', updateCounter));
+
+    $('perm-check-all').addEventListener('click', () => {
+      document.querySelectorAll('.cls-site-chk').forEach(c => { c.checked = true; });
+      updateCounter();
+    });
+    $('perm-uncheck-all').addEventListener('click', () => {
+      document.querySelectorAll('.cls-site-chk').forEach(c => { c.checked = false; });
+      updateCounter();
+    });
+    $('perm-preset-starter').addEventListener('click', () => {
+      const starterIds = new Set([
+        'gettingtoknoweachother', 'vstepspeakingpart1b1', 'vstepspeakingpart1b2',
+        'vstepbasicwriting', 'sentencewritingpractice', 'pronunciation', 'luyennghechongdiec'
+      ]);
+      document.querySelectorAll('.cls-site-chk').forEach(c => { c.checked = starterIds.has(c.value); });
+      updateCounter();
+    });
+    $('perm-cancel-btn').addEventListener('click', closeModal);
+
+    $('perm-save-btn').addEventListener('click', async () => {
+      const chks = Array.from(document.querySelectorAll('.cls-site-chk'));
+      const checkedIds = chks.filter(c => c.checked).map(c => c.value);
+      const allowedVal = checkedIds.length === chks.length
+        ? 'ALL'
+        : (checkedIds.length === 0 ? 'NONE' : checkedIds.join(','));
+
+      const btn = $('perm-save-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu...';
+      try {
+        const res = await apiGet({
+          action: 'save_class_sites',
+          key: state.teacher.key,
+          classCode,
+          allowedSites: allowedVal
+        });
+        if (res && res.ok) {
+          showToast(`Đã lưu quyền mở ${checkedIds.length}/${chks.length} web cho lớp ${classCode}!`, 'success');
+          closeModal();
+          await loadTeacherDashboardData();
+        } else {
+          showToast((res && res.error) || 'Chưa lưu được (cô nhớ cập nhật Apps Script bản mới nhất nhé!).', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Lưu Quyền Mở Web Cho Lớp ${esc(classCode)}`;
+      }
     });
   }
 
@@ -2134,7 +2331,8 @@
           classCode: sso.classCode,
           classPassword: sso.classPassword,
           level: sso.level || inferClassLevel(sso.classCode),
-          email: sso.email
+          email: sso.email,
+          allowedSites: sso.allowedSites || 'ALL'
         };
         enterStudentApp();
         return true;
