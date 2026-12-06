@@ -1559,6 +1559,7 @@
   }
 
   const EXCLUDED_CLASSES = new Set(['CB206', 'CHUARO', 'KHAC', 'GV', 'PTMN', 'ADMIN', 'TEST']);
+  const EXCLUDED_STUDENT_KEYS = new Set(['CB210|tran thi thanh thao']);
 
   function isKnownAllowedClass(cls) {
     if (!cls || EXCLUDED_CLASSES.has(cls)) return false;
@@ -1606,7 +1607,9 @@
         break;
       }
     }
-    return { studentName: name, classCode: cls, studentKey: cls + '|' + slugKey(name) };
+    const studentKey = cls + '|' + slugKey(name);
+    if (EXCLUDED_STUDENT_KEYS.has(studentKey)) return null;
+    return { studentName: name, classCode: cls, studentKey };
   }
 
   function formatMinutesShort(mins) {
@@ -1820,6 +1823,18 @@
           });
         })
         .filter(Boolean);
+    }
+    // 3. Loại bỏ các học viên đã nghỉ khỏi tiến độ bài tập
+    if (Array.isArray(res.assignments)) {
+      res.assignments.forEach((a) => {
+        if (Array.isArray(a.doneList)) a.doneList = a.doneList.filter(x => !EXCLUDED_STUDENT_KEYS.has(x.studentKey));
+        if (Array.isArray(a.inProgressList)) a.inProgressList = a.inProgressList.filter(x => !EXCLUDED_STUDENT_KEYS.has(x.studentKey));
+        if (Array.isArray(a.pendingList)) a.pendingList = a.pendingList.filter(x => !EXCLUDED_STUDENT_KEYS.has(x.studentKey));
+        a.doneCount = (a.doneList || []).length;
+        a.inProgressCount = (a.inProgressList || []).length;
+        a.pendingCount = (a.pendingList || []).length;
+        a.totalTargets = a.doneCount + a.inProgressCount + a.pendingCount;
+      });
     }
   }
 
