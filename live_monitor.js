@@ -574,8 +574,9 @@
     if (typeof liveState.getCatalog === 'function') {
       try {
         (liveState.getCatalog() || []).forEach(function (item) {
-          if (item && item.siteId) {
-            siteNames[item.siteId] = item.name || item.title || item.siteId;
+          var cid = item && (item.siteId || item.id);
+          if (cid) {
+            siteNames[cid] = item.title || item.name || cid;
           }
         });
       } catch (_) {}
