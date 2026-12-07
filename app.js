@@ -399,6 +399,7 @@
         level: student.level,
         email: student.email,
         allowedSites: student.allowedSites || 'ALL',
+        isDemo: !!(student.isDemo || String(student.classCode || '').toUpperCase() === 'DEMO'),
         isTeacher: false,
         updatedAt: Date.now()
       };
@@ -660,6 +661,30 @@
       return;
     }
 
+    // Tài khoản Học viên Giả định (DEMO) dành riêng cho Miss Nguyệt kiểm thử (không ghi Google Sheet học viên thật)
+    if (classCode === 'DEMO') {
+      if (classPassword.toUpperCase() !== 'DEMO@2026') {
+        showLoginError('student-login-error', 'Mật khẩu tài khoản học viên giả định (DEMO) là: DEMO@2026');
+        return;
+      }
+      hideFirstLoginConfirm();
+      state.mode = 'student';
+      state.student = {
+        studentKey: 'DEMO|' + slugKey(studentName),
+        studentName: studentName || 'Học Viên Mẫu (Test)',
+        classCode: 'DEMO',
+        classPassword: 'DEMO@2026',
+        level: level || 'B1',
+        email: email || 'demo@missnguyet.test',
+        allowedSites: 'ALL',
+        isDemo: true
+      };
+      writeStudentSSO(state.student);
+      showToast(`🧪 Đã vào chế độ Học viên giả định (${state.student.studentName} – Khóa ${state.student.level})! Dữ liệu không ghi vào Google Sheet học viên thật.`, 'success');
+      enterStudentApp();
+      return;
+    }
+
     const btn = $('btn-student-submit');
     const confirmBtn = $('btn-confirm-register-email');
     btn.disabled = true;
@@ -912,6 +937,45 @@
   async function loadStudentProfileData() {
     const st = state.student;
     if (!st) return;
+
+    // Tài khoản Học viên Giả định (DEMO): tải hồ sơ mẫu cục bộ, không ghi/đọc nhầm Google Sheet học viên thật
+    if (st.isDemo || String(st.classCode || '').toUpperCase() === 'DEMO') {
+      const demoProfile = {
+        ok: true,
+        student: st,
+        summary: {
+          totalMinutes: 0,
+          totalMinutes7d: 0,
+          sessions: 0,
+          activeDays: 0,
+          submissionsCount: 0,
+          assignmentsTotal: 0,
+          assignmentsDone: 0
+        },
+        skillStats: {
+          SPEAKING: { minutes: 0, sessions: 0, submissions: 0 },
+          WRITING: { minutes: 0, sessions: 0, submissions: 0 },
+          READING: { minutes: 0, sessions: 0, submissions: 0 },
+          LISTENING: { minutes: 0, sessions: 0, submissions: 0 },
+          MOCK: { minutes: 0, sessions: 0, submissions: 0 },
+          FOUNDATION: { minutes: 0, sessions: 0, submissions: 0 }
+        },
+        websites: [],
+        assignments: [],
+        feedbacks: [{
+          time: 'Chế độ thử nghiệm',
+          note: '🧪 Đây là tài khoản Học viên Giả định (DEMO) dành riêng cho Miss Nguyệt. Cô có thể mở bất kỳ trang web nào để thử gõ bài, ghi âm và xem trực tiếp trên Mode LIVE mà KHÔNG làm ảnh hưởng đến báo cáo Google Sheet của học viên thật!'
+        }],
+        logs: [],
+        submissions: []
+      };
+      state.studentProfile = demoProfile;
+      renderStudentDashboard();
+      const refreshBtn = $('btn-refresh-data');
+      if (refreshBtn) refreshBtn.innerHTML = '<i class="fa-solid fa-arrows-rotate"></i> <span class="hide-sm">Làm mới</span>';
+      return;
+    }
+
     const refreshBtn = $('btn-refresh-data');
     refreshBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span class="hide-sm">Đang tải...</span>';
 
@@ -3112,7 +3176,8 @@
           classPassword: sso.classPassword,
           level: sso.level || inferClassLevel(sso.classCode),
           email: sso.email,
-          allowedSites: sso.allowedSites || 'ALL'
+          allowedSites: sso.allowedSites || 'ALL',
+          isDemo: !!(sso.isDemo || ssoCls === 'DEMO')
         };
         enterStudentApp();
         return true;
