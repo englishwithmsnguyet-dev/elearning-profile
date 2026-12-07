@@ -65,6 +65,8 @@
     'CB211|ho anh quan',
     'CB219|tran thi ngoc tho',
     'CB220|bui ngoc nhu y',
+    'ONB103|huynh thi kim',
+    'ONB103|nguyen t',
     'ONB103|nguyen thi thanh tuyen',
     'ONB103|pham ngoc thach',
     'ONB103|pham thi ut lua',
@@ -2320,7 +2322,21 @@
       return st;
     });
 
-    cleanList.sort((a, b) => {
+    // Loại bỏ dòng gõ dở tên (0 phút, 0 bài nộp, chưa gắn email) mà là đoạn đầu của tên học viên thật trong cùng lớp
+    // Ví dụ: "Huỳnh Thị Kim" (gõ dở "Huỳnh Thị Kim Ngân") hoặc "Nguyen T" (gõ dở "Nguyễn Thị...")
+    const finalCleanList = cleanList.filter((st) => {
+      if (st.totalMinutes > 0 || (st.submissions && st.submissions.length > 0) || st.email) return true;
+      const roster = state.rosters[st.classCode] || [];
+      const stSlug = slugKey(st.studentName);
+      if (roster.some((rName) => slugKey(rName) === stSlug)) return true;
+      const isPrefixOfOfficial = roster.some((rName) => {
+        const rSlug = slugKey(rName);
+        return rSlug.length > stSlug.length && (rSlug.startsWith(stSlug + ' ') || (stSlug.split(' ').pop().length === 1 && rSlug.startsWith(stSlug)));
+      });
+      return !isPrefixOfOfficial;
+    });
+
+    finalCleanList.sort((a, b) => {
       const actA = (state.classMeta[a.classCode] && state.classMeta[a.classCode].active !== false) ? 0 : 1;
       const actB = (state.classMeta[b.classCode] && state.classMeta[b.classCode].active !== false) ? 0 : 1;
       if (actA !== actB) return actA - actB;
@@ -2329,7 +2345,7 @@
       return a.studentName.localeCompare(b.studentName, 'vi');
     });
 
-    res.students = cleanList;
+    res.students = finalCleanList;
 
     // 2. Làm sạch tên & lớp trong danh sách Bài nộp chi tiết (bỏ CB206 và dòng rác, sửa nhãn & khử trùng lịch sử cũ)
     if (Array.isArray(res.submissions)) {
