@@ -2075,35 +2075,87 @@
       });
     });
 
+    let windowCutoffMs = 0;
+    if (state.tcDays === 1) {
+      const n = new Date();
+      windowCutoffMs = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+    } else if (state.tcDays > 0) {
+      windowCutoffMs = Date.now() - state.tcDays * 24 * 3600 * 1000;
+    }
+
     const cleanList = Object.keys(mergedMap).map((k) => {
       const st = mergedMap[k];
       st.level = inferClassLevel(st.classCode);
-      let bestMs = parseFlexibleTsMs(st.latestSeen);
-      let bestStr = (st.latestSeen && st.latestSeen !== '—') ? formatDisplayVnDateTime(st.latestSeen) : '—';
       if (st.lastLogin) st.lastLogin = formatDisplayVnDateTime(st.lastLogin);
 
-      if (Array.isArray(st.logs)) {
-        st.logs = st.logs.map((l) => {
-          const startFmt = l.startTime ? formatDisplayVnDateTime(l.startTime) : l.startTime;
-          const lastFmt = l.lastSeen ? formatDisplayVnDateTime(l.lastSeen) : l.lastSeen;
-          const ms = parseFlexibleTsMs(l.lastSeen || l.startTime);
-          if (ms > bestMs) {
-            bestMs = ms;
-            bestStr = lastFmt || startFmt;
-          }
-          return Object.assign({}, l, { startTime: startFmt, lastSeen: lastFmt });
+      const rawLogs = Array.isArray(st.logs) ? st.logs : [];
+      const formattedLogs = rawLogs.map((l) => {
+        const startFmt = l.startTime ? formatDisplayVnDateTime(l.startTime) : l.startTime;
+        const lastFmt = l.lastSeen ? formatDisplayVnDateTime(l.lastSeen) : l.lastSeen;
+        const ms = parseFlexibleTsMs(l.lastSeen || l.startTime);
+        return Object.assign({}, l, { startTime: startFmt, lastSeen: lastFmt, _ms: ms });
+      });
+      formattedLogs.sort((a, b) => (b._ms || 0) - (a._ms || 0));
+
+      // Lọc bỏ các log cũ bị lọt vào kỳ do Google Sheet đảo ngày Mỹ/Việt (vd: 12/11 bị hiểu thành 11/12)
+      const inWindowLogs = windowCutoffMs > 0
+        ? formattedLogs.filter((l) => !l._ms || l._ms >= windowCutoffMs)
+        : formattedLogs;
+      const droppedStaleLogs = inWindowLogs.length !== formattedLogs.length;
+      st.logs = inWindowLogs;
+
+      if (droppedStaleLogs && rawLogs.length < 60) {
+        const daySet = new Set();
+        const siteMap = {};
+        let totalMins = 0;
+        inWindowLogs.forEach((l) => {
+          const mins = Math.max(0, Number(l.durationMin) || 0);
+          totalMins += mins;
+          const dayStr = String(l.lastSeen || l.startTime || '').slice(0, 10);
+          if (dayStr) daySet.add(dayStr);
+          const sName = l.siteName || 'Trang web VSTEP';
+          if (!siteMap[sName]) siteMap[sName] = { siteName: sName, sessions: 0, minutes: 0 };
+          siteMap[sName].sessions += 1;
+          siteMap[sName].minutes = Math.round((siteMap[sName].minutes + mins) * 10) / 10;
         });
+        st.sessions = inWindowLogs.length;
+        st.activeDays = daySet.size;
+        st.totalMinutes = Math.round(totalMins * 10) / 10;
+        st.websites = Object.values(siteMap).sort((a, b) => b.minutes - a.minutes || b.sessions - a.sessions);
       }
+
       if (Array.isArray(st.submissions)) {
-        st.submissions = st.submissions.map((sub) => {
-          const timeFmt = sub.time ? formatDisplayVnDateTime(sub.time) : sub.time;
-          const ms = parseFlexibleTsMs(sub.time);
-          if (ms > bestMs) {
-            bestMs = ms;
-            bestStr = timeFmt;
+        st.submissions = st.submissions
+          .map((sub) => {
+            const timeFmt = sub.time ? formatDisplayVnDateTime(sub.time) : sub.time;
+            const ms = parseFlexibleTsMs(sub.time);
+            return Object.assign({}, sub, { time: timeFmt, _ms: ms });
+          })
+          .sort((a, b) => (b._ms || 0) - (a._ms || 0));
+      }
+
+      // Tính lại "Lần học cuối" chính xác nhất từ log & bài nộp thật trong kỳ
+      let bestMs = 0;
+      let bestStr = '—';
+      inWindowLogs.forEach((l) => {
+        if (l._ms > bestMs) {
+          bestMs = l._ms;
+          bestStr = l.lastSeen || l.startTime || bestStr;
+        }
+      });
+      (st.submissions || []).forEach((sub) => {
+        if (!/lich su cu tren may/i.test(stripTones(sub.topic))) {
+          if (sub._ms > bestMs && (!windowCutoffMs || sub._ms >= windowCutoffMs)) {
+            bestMs = sub._ms;
+            bestStr = sub.time || bestStr;
           }
-          return Object.assign({}, sub, { time: timeFmt });
-        });
+        }
+      });
+      if (!bestMs && !droppedStaleLogs && st.latestSeen && st.latestSeen !== '—') {
+        const fallbackMs = parseFlexibleTsMs(st.latestSeen);
+        if (!windowCutoffMs || !fallbackMs || fallbackMs >= windowCutoffMs) {
+          bestStr = formatDisplayVnDateTime(st.latestSeen);
+        }
       }
       st.latestSeen = bestStr || '—';
 
@@ -2309,7 +2361,7 @@
       ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Thời gian</th><th>Trang web</th><th>Thời lượng</th><th>Nội dung & Kết quả</th></tr></thead><tbody>
           ${st.logs.slice(0, 20).map(l => `
             <tr>
-              <td style="white-space:nowrap;">${esc(l.startTime)}</td>
+              <td style="white-space:nowrap;">${esc(l.lastSeen || l.startTime)}</td>
               <td><strong>${esc(getFriendlySiteInfo(l.siteName).label)}</strong></td>
               <td style="white-space:nowrap;">${esc(l.durationMin > 0 ? formatMinutesShort(l.durationMin) : '1 lượt')}</td>
               <td>${esc(l.content)}${l.result ? `<br><strong style="color:var(--emerald);">${esc(l.result)}</strong>` : ''}</td>
