@@ -806,6 +806,30 @@
       );
     }
 
+    // Hoạt động & bước học hiện tại (hiển thị kể cả khi học viên đang đọc đề / học từ vựng / chưa gõ bài)
+    var idleSec = st.lastActivityAt ? Math.max(0, Math.floor((Date.now() - st.lastActivityAt) / 1000)) : 0;
+    var typingNow = isStudentCurrentlyTyping(st);
+    var recNow = st.speakingStatus === 'recording';
+    var acts = Array.isArray(st.recentActions) ? st.recentActions : (st.lastAction ? [{ time: '', text: st.lastAction }] : []);
+    if (st.currentStep || st.mediaPlaying || idleSec >= 45 || acts.length > 0) {
+      var actRows = acts.slice(0, compactMode ? 2 : 6).map(function (ac) {
+        return '<div class="live-act-row">' +
+          (ac.time ? '<span class="live-act-time">' + esc(ac.time) + '</span>' : '') +
+          '<span>' + esc(ac.text) + '</span>' +
+        '</div>';
+      }).join('');
+      parts.push(
+        '<div class="live-activity-box is-timeline">' +
+          (st.currentStep ? '<div class="live-step-line"><i class="fa-solid fa-location-dot"></i> <strong>Đang ở bước:</strong> ' + esc(st.currentStep) + '</div>' : '') +
+          (st.mediaPlaying ? '<div class="live-media-line"><i class="fa-solid fa-volume-high"></i> <strong>Đang nghe phát âm / audio trên trang</strong></div>' : '') +
+          (!typingNow && !recNow && !st.mediaPlaying && st.tabVisible !== false && idleSec >= 45
+            ? '<div class="live-idle-line"><i class="fa-solid fa-moon"></i> Đứng yên <strong>' + formatDuration(idleSec) + '</strong> chưa chạm chuột / gõ phím</div>'
+            : '') +
+          (actRows ? '<div class="live-act-list">' + actRows + '</div>' : '') +
+        '</div>'
+      );
+    }
+
     return parts.join('');
   }
 
