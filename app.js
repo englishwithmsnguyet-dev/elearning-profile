@@ -2023,7 +2023,8 @@
     }
 
     // Loại bỏ chuỗi ngày giờ bị ghi nhầm vào cột tên (vd: "Mon Nov 30 2026 00:00:00 GMT+0700")
-    const isDateGarbage = /GMT[+-]|\d{2}:\d{2}:\d{2}|\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\b20\d{2}\b/i.test(name);
+    // Lưu ý: KHÔNG khớp từ đơn "Thu" (tên đệm tiếng Việt như Trịnh Thị Thu Hiền, Thị Thu Trinh)
+    const isDateGarbage = /GMT[+-]|\d{2}:\d{2}:\d{2}|\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\b20\d{2}\b/i.test(name);
     // Loại bỏ tài khoản thử nghiệm / viết tắt 1 từ (vd: "TIỂN", "MN", "VY")
     const wordCount = name.split(/\s+/).filter(Boolean).length;
     const isTestOrShort = wordCount < 2 || /^(MN|PTMN|GV|ADMIN|TEST|DEMO|MISS\s*NGUYET)$/i.test(stripTones(name));
