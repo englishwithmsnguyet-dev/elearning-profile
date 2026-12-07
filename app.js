@@ -201,15 +201,32 @@
 
     mapped.sort((a, b) => (b._ms || 0) - (a._ms || 0));
 
-    // Khử trùng các bản sao "Lịch sử cũ trên máy" bị đồng bộ lặp từ nhiều trang khác nhau
+    // Khử trùng các bản sao "Lịch sử cũ trên máy" và các lần bấm nộp lặp cùng 1 câu trong vòng 10 phút
     const seenLegacy = new Set();
+    const seenRecent = new Map();
     return mapped.filter((sub) => {
-      if (!/lich su cu tren may/i.test(stripTones(sub.topic || ''))) return true;
-      const topicBase = stripTones(String(sub.topic || '').replace(/\(lịch sử cũ trên máy\)/ig, ''));
-      const textHead = stripTones(String(sub.workText || '').slice(0, 90));
-      const dedupeKey = `${sub.studentKey || ''}|${topicBase}|${textHead}`;
-      if (seenLegacy.has(dedupeKey)) return false;
-      seenLegacy.add(dedupeKey);
+      const isLegacy = /lich su cu tren may/i.test(stripTones(sub.topic || ''));
+      if (isLegacy) {
+        const topicBase = stripTones(String(sub.topic || '').replace(/\(lịch sử cũ trên máy\)/ig, ''));
+        const textHead = stripTones(String(sub.workText || '').slice(0, 90));
+        const dedupeKey = `${sub.studentKey || ''}|${topicBase}|${textHead}`;
+        if (seenLegacy.has(dedupeKey)) return false;
+        seenLegacy.add(dedupeKey);
+        return true;
+      }
+      // Không gộp các bài có audio ghi âm khác nhau
+      if (Array.isArray(sub.audioLinks) && sub.audioLinks.length > 0) return true;
+      const recentKey = [
+        sub.studentKey || '',
+        normalizeSiteToken(sub.siteName),
+        stripTones(sub.topic || ''),
+        stripTones(String(sub.workText || '').slice(0, 120))
+      ].join('|');
+      const prevMs = seenRecent.get(recentKey);
+      if (prevMs && sub._ms && Math.abs(prevMs - sub._ms) <= 10 * 60 * 1000) {
+        return false;
+      }
+      if (sub._ms) seenRecent.set(recentKey, sub._ms);
       return true;
     });
   }
