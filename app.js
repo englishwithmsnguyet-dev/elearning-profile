@@ -1447,6 +1447,21 @@
     renderTeacherLibrary();
     switchTeacherTab('tc-radar');
     loadTeacherDashboardData();
+
+    if (window.VstepLiveMonitor) {
+      window.VstepLiveMonitor.start({
+        containerId: 'tc-live-host',
+        getClasses: () => Object.keys(state.rosters || {}),
+        onCountChange: (count) => {
+          state.liveOnlineCount = count;
+          const badgeEl = $('tc-live-nav-badge');
+          if (badgeEl) {
+            badgeEl.textContent = count > 0 ? String(count) : '';
+            badgeEl.classList.toggle('hidden', count <= 0);
+          }
+        }
+      });
+    }
   }
 
   // ==========================================================================
@@ -1585,6 +1600,7 @@
 
   function enterStudentPreviewMode(classCode, studentKey) {
     if (!state.teacher) return;
+    if (window.VstepLiveMonitor) window.VstepLiveMonitor.stop();
     populatePreviewClassSelect(classCode);
     const activeCls = $('preview-class-select').value;
     populatePreviewStudentSelect(activeCls, studentKey);
@@ -1658,9 +1674,14 @@
   function renderTeacherNav() {
     const nav = $('main-nav-bar');
     const activeHwCount = (state.teacherData && state.teacherData.assignments && state.teacherData.assignments.length) || 0;
+    const liveCount = (window.VstepLiveMonitor && window.VstepLiveMonitor.getOnlineCount()) || state.liveOnlineCount || 0;
     nav.innerHTML = `
       <button type="button" class="nav-tab ${state.teacherTab === 'tc-radar' ? 'active' : ''}" data-tctab="tc-radar">
         <i class="fa-solid fa-chart-line"></i> Theo dõi sát sao
+      </button>
+      <button type="button" class="nav-tab nav-tab-live ${state.teacherTab === 'tc-live' ? 'active' : ''}" data-tctab="tc-live">
+        <span class="nav-live-dot"></span> Xem LIVE
+        <span id="tc-live-nav-badge" class="nav-badge nav-badge-live ${liveCount > 0 ? '' : 'hidden'}">${liveCount > 0 ? liveCount : ''}</span>
       </button>
       <button type="button" class="nav-tab ${state.teacherTab === 'tc-homework' ? 'active' : ''}" data-tctab="tc-homework">
         <i class="fa-solid fa-clipboard-list"></i> Giao bài tập ${activeHwCount ? `<span class="nav-badge" style="background:var(--indigo-600);">${activeHwCount}</span>` : ''}
@@ -1688,6 +1709,7 @@
     document.querySelectorAll('#teacher-workspace .tab-view').forEach(v => v.classList.add('hidden'));
     const map = {
       'tc-radar': 'tc-view-radar',
+      'tc-live': 'tc-view-live',
       'tc-homework': 'tc-view-homework',
       'tc-submissions': 'tc-view-submissions',
       'tc-accounts': 'tc-view-accounts',
@@ -1697,6 +1719,9 @@
     const target = $(map[tabId]);
     if (target) target.classList.remove('hidden');
     renderTeacherNav();
+    if (window.VstepLiveMonitor) {
+      window.VstepLiveMonitor.setWatching(tabId === 'tc-live');
+    }
     if (tabId === 'tc-garden') {
       mountFlowerGarden('tc-garden-host');
     }
@@ -3038,6 +3063,7 @@
   }
 
   function logoutAll() {
+    if (window.VstepLiveMonitor) window.VstepLiveMonitor.stop();
     clearSSO();
     state.mode = null;
     state.teacherPreview = false;

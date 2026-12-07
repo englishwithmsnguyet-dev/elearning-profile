@@ -1,0 +1,1005 @@
+/**
+ * ============================================================================
+ * VSTEP LIVE CLASSROOM MONITOR (SUPABASE REALTIME: PRESENCE + BROADCAST)
+ * Giáo viên: Miss Nguyệt (English with Miss Nguyet)
+ * ============================================================================
+ * Cho phép Giáo viên theo dõi học viên đang làm bài TRỰC TIẾP (LIVE):
+ *  - Ai đang online, đang mở trang web nào, lớp nào, thiết bị gì
+ *  - Xem từng chữ học viên đang gõ (Writing / Chép chính tả / Viết câu) theo thời gian thực
+ *  - Xem tiến độ chọn câu hỏi (Reading / Listening) & trạng thái thu âm (Speaking)
+ *  - Cảnh báo tức thì khi học viên chuyển tab / rời khỏi trang làm bài
+ * ============================================================================
+ */
+(function () {
+  'use strict';
+
+  var SUPABASE_URL = 'https://xznlqsjwumhtidiwwddc.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_2ZXHrGz7ubg2iV_hv7R2LQ_fenYyBCZ';
+  var LIVE_CHANNEL_NAME = 'vstep-miss-nguyet-live-v1';
+  var SUPABASE_CDN_URLS = [
+    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
+    'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js'
+  ];
+
+  var client = null;
+  var channel = null;
+  var teacherPresenceKey = 'teacher_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+
+  var liveState = {
+    started: false,
+    sdkLoading: false,
+    status: 'idle', // idle | connecting | connected | error
+    errorMsg: '',
+    watching: false,
+    containerId: 'tc-live-host',
+    getClasses: null,
+    onCountChange: null,
+    students: {}, // sessionId -> merged presence + broadcast snapshot
+    selectedId: '',
+    viewMode: 'focus', // focus | wall
+    classFilter: 'ALL',
+    skillFilter: 'ALL',
+    alertOnly: false,
+    searchQuery: '',
+    autoScroll: true,
+    uiMounted: false,
+    tickTimer: null,
+    renderScheduled: false
+  };
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function stripTones(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toLowerCase();
+  }
+
+  function formatDuration(sec) {
+    var s = Math.max(0, Math.floor(Number(sec) || 0));
+    var h = Math.floor(s / 3600);
+    var m = Math.floor((s % 3600) / 60);
+    var r = s % 60;
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    return h > 0 ? (h + ':' + pad(m) + ':' + pad(r)) : (pad(m) + ':' + pad(r));
+  }
+
+  function formatAgo(ts) {
+    if (!ts) return 'vừa xong';
+    var diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diff < 3) return 'vừa xong';
+    if (diff < 60) return diff + ' giây trước';
+    var m = Math.floor(diff / 60);
+    if (m < 60) return m + ' phút trước';
+    return Math.floor(m / 60) + ' giờ trước';
+  }
+
+  function getSkillMeta(skill) {
+    var s = String(skill || '').toUpperCase();
+    if (s.indexOf('WRITING') !== -1) return { label: 'Writing', icon: '✍️', cls: 'sk-writing' };
+    if (s.indexOf('READING') !== -1) return { label: 'Reading', icon: '📖', cls: 'sk-reading' };
+    if (s.indexOf('LISTENING') !== -1) return { label: 'Listening', icon: '🎧', cls: 'sk-listening' };
+    if (s.indexOf('SPEAKING') !== -1) return { label: 'Speaking', icon: '🗣️', cls: 'sk-speaking' };
+    if (s.indexOf('MOCK') !== -1) return { label: 'Mock Test', icon: '🎯', cls: 'sk-mock' };
+    return { label: s || 'VSTEP', icon: '📘', cls: 'sk-other' };
+  }
+
+  function loadSupabaseSdk(cb) {
+    if (window.supabase && typeof window.supabase.createClient === 'function') {
+      cb(true);
+      return;
+    }
+    if (liveState.sdkLoading) {
+      var waitCount = 0;
+      var poll = setInterval(function () {
+        waitCount++;
+        if (window.supabase && typeof window.supabase.createClient === 'function') {
+          clearInterval(poll);
+          cb(true);
+        } else if (!liveState.sdkLoading || waitCount > 80) {
+          clearInterval(poll);
+          cb(!!(window.supabase && typeof window.supabase.createClient === 'function'));
+        }
+      }, 150);
+      return;
+    }
+    liveState.sdkLoading = true;
+    var idx = 0;
+    function tryNext() {
+      if (window.supabase && typeof window.supabase.createClient === 'function') {
+        liveState.sdkLoading = false;
+        cb(true);
+        return;
+      }
+      if (idx >= SUPABASE_CDN_URLS.length) {
+        liveState.sdkLoading = false;
+        cb(false);
+        return;
+      }
+      var s = document.createElement('script');
+      s.src = SUPABASE_CDN_URLS[idx++];
+      s.async = true;
+      s.onload = function () {
+        liveState.sdkLoading = false;
+        cb(!!(window.supabase && typeof window.supabase.createClient === 'function'));
+      };
+      s.onerror = function () {
+        try { s.remove(); } catch (_) {}
+        tryNext();
+      };
+      (document.head || document.documentElement).appendChild(s);
+    }
+    tryNext();
+  }
+
+  function getStudentList() {
+    var arr = Object.keys(liveState.students).map(function (k) {
+      return liveState.students[k];
+    });
+    // Sắp xếp: ưu tiên đang gõ -> đang rời tab -> vừa cập nhật gần nhất
+    arr.sort(function (a, b) {
+      var aAway = a.tabVisible === false ? 1 : 0;
+      var bAway = b.tabVisible === false ? 1 : 0;
+      if (aAway !== bAway) return bAway - aAway;
+      var aTyp = isStudentCurrentlyTyping(a) ? 1 : 0;
+      var bTyp = isStudentCurrentlyTyping(b) ? 1 : 0;
+      if (aTyp !== bTyp) return bTyp - aTyp;
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
+    return arr;
+  }
+
+  function isStudentCurrentlyTyping(st) {
+    if (!st) return false;
+    if (st.lastTypingAt && (Date.now() - st.lastTypingAt) < 4200) return true;
+    if (st.isTyping && st.updatedAt && (Date.now() - st.updatedAt) < 4500) return true;
+    return false;
+  }
+
+  function getLiveDurationSec(st) {
+    if (!st) return 0;
+    var base = Number(st.durationSec) || 0;
+    if (st.tabVisible !== false && st._receivedAt) {
+      var extra = Math.max(0, Math.floor((Date.now() - st._receivedAt) / 1000));
+      return base + Math.min(extra, 60);
+    }
+    return base;
+  }
+
+  function getFilteredStudents() {
+    var list = getStudentList();
+    var q = stripTones(liveState.searchQuery || '').trim();
+    return list.filter(function (st) {
+      if (liveState.classFilter !== 'ALL' && String(st.classCode || '').toUpperCase() !== liveState.classFilter.toUpperCase()) {
+        return false;
+      }
+      if (liveState.skillFilter !== 'ALL') {
+        var sk = String(st.skill || '').toUpperCase();
+        if (sk.indexOf(liveState.skillFilter) === -1) return false;
+      }
+      if (liveState.alertOnly) {
+        if (st.tabVisible !== false && !(st.tabSwitchCount > 0)) return false;
+      }
+      if (q) {
+        var hay = stripTones([st.studentName, st.classCode, st.siteName, st.content].join(' '));
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  function notifyOnlineCount() {
+    var count = Object.keys(liveState.students).length;
+    if (typeof liveState.onCountChange === 'function') {
+      try { liveState.onCountChange(count); } catch (_) {}
+    }
+  }
+
+  function syncPresenceFromChannel() {
+    if (!channel) return;
+    var stateMap = channel.presenceState() || {};
+    var aliveIds = {};
+    var now = Date.now();
+
+    Object.keys(stateMap).forEach(function (key) {
+      var metas = stateMap[key] || [];
+      for (var i = 0; i < metas.length; i++) {
+        var m = metas[i];
+        if (!m || m.role !== 'student' || !m.sessionId) continue;
+        var sid = m.sessionId;
+        aliveIds[sid] = true;
+        var prev = liveState.students[sid] || {};
+        // Giữ lại fields / answers đầy đủ đã nhận qua Broadcast nếu Presence chỉ gửi metadata gọn
+        liveState.students[sid] = Object.assign({}, prev, m, {
+          fields: prev.fields || [],
+          answers: prev.answers || [],
+          _receivedAt: now
+        });
+      }
+    });
+
+    // Xóa các học viên đã thoát trang / mất kết nối
+    Object.keys(liveState.students).forEach(function (sid) {
+      if (!aliveIds[sid]) {
+        delete liveState.students[sid];
+        if (liveState.selectedId === sid) {
+          liveState.selectedId = '';
+        }
+      }
+    });
+
+    notifyOnlineCount();
+    scheduleRender();
+  }
+
+  function handleBroadcastWorkUpdate(msg) {
+    var p = (msg && msg.payload) || null;
+    if (!p || !p.sessionId) return;
+    var prev = liveState.students[p.sessionId] || {};
+    liveState.students[p.sessionId] = Object.assign({}, prev, p, {
+      role: 'student',
+      _receivedAt: Date.now()
+    });
+    notifyOnlineCount();
+    scheduleRender();
+  }
+
+  function trackTeacherRole() {
+    if (!channel || liveState.status !== 'connected') return;
+    try {
+      channel.track({
+        role: liveState.watching ? 'teacher_watching' : 'teacher_idle',
+        updatedAt: Date.now()
+      });
+    } catch (_) {}
+  }
+
+  function requestSnapshotFromStudents(targetSessionId) {
+    if (!channel || liveState.status !== 'connected') return;
+    try {
+      channel.send({
+        type: 'broadcast',
+        event: 'live_request_snapshot',
+        payload: {
+          targetSessionId: targetSessionId || '*',
+          requestedAt: Date.now()
+        }
+      });
+    } catch (_) {}
+  }
+
+  function connectChannel() {
+    if (channel) return;
+    liveState.status = 'connecting';
+    liveState.errorMsg = '';
+    scheduleRender();
+
+    loadSupabaseSdk(function (ok) {
+      if (!liveState.started) return;
+      if (!ok) {
+        liveState.status = 'error';
+        liveState.errorMsg = 'Không tải được thư viện Supabase Realtime (kiểm tra kết nối mạng).';
+        scheduleRender();
+        return;
+      }
+
+      try {
+        client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+          realtime: { params: { eventsPerSecond: 15 } }
+        });
+
+        channel = client.channel(LIVE_CHANNEL_NAME, {
+          config: {
+            presence: { key: teacherPresenceKey },
+            broadcast: { self: false }
+          }
+        });
+
+        channel
+          .on('presence', { event: 'sync' }, function () {
+            syncPresenceFromChannel();
+          })
+          .on('presence', { event: 'join' }, function (ev) {
+            syncPresenceFromChannel();
+            if (liveState.watching && ev && ev.newPresences) {
+              for (var i = 0; i < ev.newPresences.length; i++) {
+                var np = ev.newPresences[i];
+                if (np && np.role === 'student' && np.sessionId) {
+                  requestSnapshotFromStudents(np.sessionId);
+                }
+              }
+            }
+          })
+          .on('presence', { event: 'leave' }, function () {
+            syncPresenceFromChannel();
+          })
+          .on('broadcast', { event: 'live_work_update' }, function (msg) {
+            handleBroadcastWorkUpdate(msg);
+          })
+          .subscribe(function (status) {
+            if (!liveState.started) return;
+            if (status === 'SUBSCRIBED') {
+              liveState.status = 'connected';
+              liveState.errorMsg = '';
+              trackTeacherRole();
+              if (liveState.watching) {
+                setTimeout(function () { requestSnapshotFromStudents('*'); }, 250);
+              }
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              liveState.status = 'error';
+              liveState.errorMsg = 'Mất kết nối kênh Realtime (' + status + '). Bấm "Kết nối lại" để thử lại.';
+            } else if (status === 'CLOSED') {
+              liveState.status = 'idle';
+            }
+            scheduleRender();
+          });
+      } catch (err) {
+        liveState.status = 'error';
+        liveState.errorMsg = 'Lỗi khởi tạo Realtime: ' + (err && err.message ? err.message : String(err));
+        scheduleRender();
+      }
+    });
+  }
+
+  function disconnectChannel() {
+    try {
+      if (channel) {
+        channel.untrack();
+        if (client) client.removeChannel(channel);
+      }
+    } catch (_) {}
+    channel = null;
+    client = null;
+    liveState.status = 'idle';
+    liveState.students = {};
+    liveState.selectedId = '';
+    notifyOnlineCount();
+  }
+
+  // ==========================================================================
+  // GIAO DIỆN GIÁM SÁT LIVE
+  // ==========================================================================
+
+  function ensureShellMounted() {
+    var host = document.getElementById(liveState.containerId);
+    if (!host) return null;
+    if (liveState.uiMounted && document.getElementById('live-monitor-root')) {
+      return host;
+    }
+
+    host.innerHTML = '' +
+      '<div id="live-monitor-root" class="live-root">' +
+        '<div class="live-banner">' +
+          '<div class="live-banner-left">' +
+            '<div class="live-title-row">' +
+              '<span class="live-pulse-badge"><span class="live-dot"></span> LIVE</span>' +
+              '<h1>Phòng Giám Sát Học Viên Trực Tiếp</h1>' +
+            '</div>' +
+            '<p>Xem trực tiếp từng chữ học viên đang gõ (Writing / Chép chính tả), tiến độ làm câu hỏi (Reading / Listening), trạng thái ghi âm (Speaking) và cảnh báo chuyển tab trên toàn bộ 29 trang web.</p>' +
+          '</div>' +
+          '<div class="live-banner-actions">' +
+            '<span id="live-conn-pill" class="live-conn-pill connecting">Đang kết nối...</span>' +
+            '<button type="button" class="btn btn-soft btn-sm" id="live-btn-refresh" title="Yêu cầu tất cả học viên đang online gửi lại bài đang làm ngay lập tức">' +
+              '<i class="fa-solid fa-bolt"></i> Đồng bộ ngay' +
+            '</button>' +
+            '<button type="button" class="btn btn-soft btn-sm hidden" id="live-btn-reconnect">' +
+              '<i class="fa-solid fa-rotate-right"></i> Kết nối lại' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div id="live-kpi-row" class="live-kpi-row"></div>' +
+
+        '<div class="live-toolbar">' +
+          '<div class="live-filters">' +
+            '<select id="live-class-filter" class="form-control sm" aria-label="Lọc theo lớp">' +
+              '<option value="ALL">Tất cả các lớp</option>' +
+            '</select>' +
+            '<select id="live-skill-filter" class="form-control sm" aria-label="Lọc theo kỹ năng">' +
+              '<option value="ALL">Tất cả kỹ năng</option>' +
+              '<option value="WRITING">✍️ Writing</option>' +
+              '<option value="READING">📖 Reading</option>' +
+              '<option value="LISTENING">🎧 Listening</option>' +
+              '<option value="SPEAKING">🗣️ Speaking</option>' +
+              '<option value="MOCK">🎯 Mock Test</option>' +
+            '</select>' +
+            '<input type="text" id="live-search-input" class="form-control sm" placeholder="Tìm nhanh học viên hoặc bài học..." />' +
+            '<label class="live-check-pill" title="Chỉ hiện các bạn đang rời tab hoặc từng chuyển tab">' +
+              '<input type="checkbox" id="live-alert-only" />' +
+              '<span>⚠️ Có cảnh báo rời tab</span>' +
+            '</label>' +
+          '</div>' +
+          '<div class="live-mode-switch" role="group" aria-label="Chế độ hiển thị">' +
+            '<button type="button" class="live-mode-btn active" data-livemode="focus" id="live-mode-focus">' +
+              '<i class="fa-solid fa-columns"></i> Tập trung' +
+            '</button>' +
+            '<button type="button" class="live-mode-btn" data-livemode="wall" id="live-mode-wall">' +
+              '<i class="fa-solid fa-table-cells"></i> Lưới lớp học' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div id="live-stage" class="live-stage"></div>' +
+      '</div>';
+
+    // Gắn sự kiện thanh lọc (chỉ gắn 1 lần, không bị reset khi rerender dữ liệu live!)
+    var clsEl = document.getElementById('live-class-filter');
+    var skEl = document.getElementById('live-skill-filter');
+    var searchEl = document.getElementById('live-search-input');
+    var alertEl = document.getElementById('live-alert-only');
+    var btnRef = document.getElementById('live-btn-refresh');
+    var btnRec = document.getElementById('live-btn-reconnect');
+    var btnFocus = document.getElementById('live-mode-focus');
+    var btnWall = document.getElementById('live-mode-wall');
+
+    if (clsEl) clsEl.addEventListener('change', function (e) { liveState.classFilter = e.target.value; renderLiveBody(); });
+    if (skEl) skEl.addEventListener('change', function (e) { liveState.skillFilter = e.target.value; renderLiveBody(); });
+    if (searchEl) searchEl.addEventListener('input', function (e) { liveState.searchQuery = e.target.value; renderLiveBody(); });
+    if (alertEl) alertEl.addEventListener('change', function (e) { liveState.alertOnly = !!e.target.checked; renderLiveBody(); });
+    if (btnRef) {
+      btnRef.addEventListener('click', function () {
+        requestSnapshotFromStudents('*');
+        btnRef.classList.add('is-pulsing');
+        setTimeout(function () { btnRef.classList.remove('is-pulsing'); }, 600);
+      });
+    }
+    if (btnRec) {
+      btnRec.addEventListener('click', function () {
+        disconnectChannel();
+        connectChannel();
+      });
+    }
+    if (btnFocus) {
+      btnFocus.addEventListener('click', function () {
+        liveState.viewMode = 'focus';
+        btnFocus.classList.add('active');
+        if (btnWall) btnWall.classList.remove('active');
+        renderLiveBody();
+      });
+    }
+    if (btnWall) {
+      btnWall.addEventListener('click', function () {
+        liveState.viewMode = 'wall';
+        btnWall.classList.add('active');
+        if (btnFocus) btnFocus.classList.remove('active');
+        renderLiveBody();
+      });
+    }
+
+    liveState.uiMounted = true;
+    populateLiveClassOptions();
+    return host;
+  }
+
+  function populateLiveClassOptions() {
+    var sel = document.getElementById('live-class-filter');
+    if (!sel) return;
+    var classSet = {};
+    if (typeof liveState.getClasses === 'function') {
+      try {
+        (liveState.getClasses() || []).forEach(function (c) {
+          if (c) classSet[String(c).toUpperCase()] = true;
+        });
+      } catch (_) {}
+    }
+    Object.keys(liveState.students).forEach(function (sid) {
+      var cc = liveState.students[sid] && liveState.students[sid].classCode;
+      if (cc && cc !== 'Chưa rõ') classSet[String(cc).toUpperCase()] = true;
+    });
+
+    var sorted = Object.keys(classSet).sort();
+    var currentVal = liveState.classFilter || 'ALL';
+    var html = '<option value="ALL">Tất cả các lớp</option>' + sorted.map(function (c) {
+      return '<option value="' + esc(c) + '">Lớp ' + esc(c) + '</option>';
+    }).join('');
+    if (sel.getAttribute('data-opts-sig') !== sorted.join(',')) {
+      sel.innerHTML = html;
+      sel.setAttribute('data-opts-sig', sorted.join(','));
+      sel.value = sorted.indexOf(currentVal) !== -1 ? currentVal : 'ALL';
+    }
+  }
+
+  function scheduleRender() {
+    if (!liveState.watching) return;
+    if (liveState.renderScheduled) return;
+    liveState.renderScheduled = true;
+    setTimeout(function () {
+      liveState.renderScheduled = false;
+      renderLiveBody();
+    }, 60);
+  }
+
+  function renderFieldsHtml(st, compactMode) {
+    var fields = Array.isArray(st.fields) ? st.fields : [];
+    var typing = isStudentCurrentlyTyping(st);
+
+    if (fields.length > 0) {
+      var listToShow = compactMode ? fields.slice(0, 2) : fields;
+      return listToShow.map(function (f, idx) {
+        var text = String(f.text || '');
+        var displayText = compactMode && text.length > 520 ? ('…' + text.slice(-520)) : text;
+        var showCaret = typing && (f.focused || fields.length === 1);
+        return '' +
+          '<div class="live-field-card ' + (showCaret ? 'is-typing-field' : '') + '">' +
+            '<div class="live-field-head">' +
+              '<span class="live-field-label">' +
+                '<i class="fa-solid fa-pen-nib"></i> ' + esc(f.label || 'Bài viết') +
+                (showCaret ? ' <span class="live-typing-chip">đang gõ…</span>' : '') +
+              '</span>' +
+              '<div class="live-field-meta">' +
+                '<span class="live-word-badge">' + (f.words || 0) + ' từ</span>' +
+                (!compactMode && text.trim()
+                  ? '<button type="button" class="btn btn-xs btn-soft live-copy-field-btn" data-sid="' + esc(st.sessionId) + '" data-fidx="' + idx + '" title="Copy toàn bộ đoạn bài viết này"><i class="fa-regular fa-copy"></i> Copy</button>'
+                  : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="live-paper-box ' + (compactMode ? 'compact' : '') + '" data-live-scroll="' + esc(st.sessionId + '_' + idx) + '">' +
+              (displayText
+                ? '<span class="live-paper-text">' + esc(displayText) + '</span>'
+                : '<span class="live-paper-placeholder">Học viên vừa đặt con trỏ vào ô viết, đang chuẩn bị gõ…</span>') +
+              (showCaret ? '<span class="live-caret" aria-hidden="true"></span>' : '') +
+            '</div>' +
+          '</div>';
+      }).join('');
+    }
+
+    // Nếu chưa nhận Broadcast full fields nhưng Presence có preview ngắn
+    if (st.preview) {
+      return '' +
+        '<div class="live-field-card">' +
+          '<div class="live-field-head">' +
+            '<span class="live-field-label"><i class="fa-solid fa-pen-nib"></i> Nội dung đang viết (đang đồng bộ bản đầy đủ…)</span>' +
+            '<span class="live-word-badge">' + (st.totalWords || 0) + ' từ</span>' +
+          '</div>' +
+          '<div class="live-paper-box ' + (compactMode ? 'compact' : '') + '">' +
+            '<span class="live-paper-text">' + esc(st.preview) + '</span>' +
+            (typing ? '<span class="live-caret" aria-hidden="true"></span>' : '') +
+          '</div>' +
+        '</div>';
+    }
+
+    return '';
+  }
+
+  function renderQuizAndSpeakingHtml(st, compactMode) {
+    var parts = [];
+
+    if (st.speakingStatus === 'recording' || st.recordedAudioCount > 0) {
+      var isRec = st.speakingStatus === 'recording';
+      parts.push(
+        '<div class="live-activity-box ' + (isRec ? 'is-recording' : 'is-speaking') + '">' +
+          '<div class="live-activity-title">' +
+            (isRec
+              ? '<span class="live-rec-dot"></span> <strong>ĐANG GHI ÂM SPEAKING TRỰC TIẾP…</strong>'
+              : '<i class="fa-solid fa-microphone-lines"></i> <strong>Speaking:</strong> Đã thu ' + st.recordedAudioCount + ' bản ghi âm trong phiên này') +
+          '</div>' +
+          (st.content ? '<div class="live-activity-sub">Chủ đề: ' + esc(st.content) + '</div>' : '') +
+        '</div>'
+      );
+    }
+
+    if (st.totalQuestions > 0 || st.answeredCount > 0 || (st.answers && st.answers.length)) {
+      var pct = st.totalQuestions > 0 ? Math.min(100, Math.round((st.answeredCount / st.totalQuestions) * 100)) : 0;
+      var ansChips = (st.answers || []).slice(0, compactMode ? 12 : 45).map(function (a) {
+        return '<span class="live-ans-chip">' + esc(a) + '</span>';
+      }).join('');
+      parts.push(
+        '<div class="live-activity-box is-quiz">' +
+          '<div class="live-activity-title">' +
+            '<i class="fa-solid fa-list-check"></i> ' +
+            '<strong>Tiến độ trắc nghiệm: ' + (st.answeredCount || 0) + (st.totalQuestions ? (' / ' + st.totalQuestions + ' câu (' + pct + '%)') : ' câu đã chọn') + '</strong>' +
+          '</div>' +
+          (st.totalQuestions > 0
+            ? '<div class="live-progress-track"><div class="live-progress-fill" style="width:' + pct + '%;"></div></div>'
+            : '') +
+          (ansChips ? '<div class="live-ans-grid">' + ansChips + '</div>' : '') +
+        '</div>'
+      );
+    }
+
+    if (st.result) {
+      parts.push(
+        '<div class="live-activity-box is-result">' +
+          '<i class="fa-solid fa-award"></i> <strong>Kết quả / Điểm hiện tại:</strong> ' + esc(st.result) +
+        '</div>'
+      );
+    }
+
+    return parts.join('');
+  }
+
+  function renderFocusInspector(st) {
+    if (!st) {
+      return '' +
+        '<div class="live-inspector-empty">' +
+          '<i class="fa-solid fa-hand-pointer"></i>' +
+          '<h3>Chọn 1 học viên bên trái để xem trực tiếp</h3>' +
+          '<p>Mọi thay đổi khi học viên gõ chữ, chọn đáp án, ghi âm hoặc chuyển tab sẽ hiển thị ngay tại đây.</p>' +
+        '</div>';
+    }
+
+    var sk = getSkillMeta(st.skill);
+    var typing = isStudentCurrentlyTyping(st);
+    var isAway = st.tabVisible === false;
+    var fieldsHtml = renderFieldsHtml(st, false);
+    var actHtml = renderQuizAndSpeakingHtml(st, false);
+
+    var noWorkYet = !fieldsHtml && !actHtml;
+
+    return '' +
+      '<div class="live-inspector-card ' + (isAway ? 'is-away' : '') + '">' +
+        '<div class="live-inspector-head">' +
+          '<div class="live-ins-identity">' +
+            '<div class="live-ins-name-row">' +
+              '<h2>' + esc(st.studentName) + '</h2>' +
+              '<span class="live-class-pill">' + esc(st.classCode || 'Chưa rõ') + '</span>' +
+              '<span class="live-skill-pill ' + sk.cls + '">' + sk.icon + ' ' + esc(sk.label) + '</span>' +
+            '</div>' +
+            '<div class="live-ins-meta">' +
+              '<span><i class="fa-solid fa-globe"></i> <strong>' + esc(st.siteName || st.siteId) + '</strong></span>' +
+              '<span><i class="fa-solid fa-book-open"></i> ' + esc(st.content || 'Đang mở trang học') + '</span>' +
+              '<span><i class="fa-solid fa-laptop"></i> ' + esc(st.device || 'Thiết bị') + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="live-ins-badges">' +
+            (isAway
+              ? '<span class="live-status-pill away"><i class="fa-solid fa-triangle-exclamation"></i> ĐANG RỜI TAB!</span>'
+              : (typing
+                ? '<span class="live-status-pill typing"><span class="live-dot-sm"></span> Đang gõ bài…</span>'
+                : '<span class="live-status-pill online"><span class="live-dot-sm"></span> Đang trên trang bài</span>')) +
+            '<span class="live-status-pill timer"><i class="fa-regular fa-clock"></i> ' + formatDuration(getLiveDurationSec(st)) + '</span>' +
+            '<span class="live-status-pill ' + (st.tabSwitchCount > 0 ? 'warn' : 'muted') + '" title="Số lần học viên chuyển sang tab/cửa sổ khác trong phiên này">' +
+              '<i class="fa-solid fa-arrow-right-from-bracket"></i> Rời tab: ' + (st.tabSwitchCount || 0) + ' lần' +
+            '</span>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="live-inspector-subbar">' +
+          '<span class="live-sync-note"><i class="fa-solid fa-satellite-dish"></i> Cập nhật gần nhất: <strong>' + formatAgo(st.updatedAt) + '</strong></span>' +
+          '<div class="live-subbar-actions">' +
+            '<label class="live-autoscroll-toggle">' +
+              '<input type="checkbox" id="live-autoscroll-check" ' + (liveState.autoScroll ? 'checked' : '') + ' />' +
+              '<span>Tự cuộn theo dòng đang gõ</span>' +
+            '</label>' +
+            '<button type="button" class="btn btn-xs btn-soft" id="live-ping-one-btn" data-sid="' + esc(st.sessionId) + '">' +
+              '<i class="fa-solid fa-arrows-rotate"></i> Làm mới bài bạn này' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="live-inspector-body">' +
+          fieldsHtml +
+          actHtml +
+          (noWorkYet
+            ? '<div class="live-waiting-work">' +
+                '<div class="live-waiting-icon">👀</div>' +
+                '<h4>Học viên đang xem đề / đọc hướng dẫn</h4>' +
+                '<p>Ngay khi <strong>' + esc(st.studentName) + '</strong> bắt đầu gõ vào khung Writing, điền từ, chọn đáp án hoặc bấm ghi âm, nội dung sẽ hiện trực tiếp tại đây trong chưa đầy 1 giây.</p>' +
+              '</div>'
+            : '') +
+        '</div>' +
+      '</div>';
+  }
+
+  function renderWallCard(st) {
+    var sk = getSkillMeta(st.skill);
+    var typing = isStudentCurrentlyTyping(st);
+    var isAway = st.tabVisible === false;
+    var fieldsHtml = renderFieldsHtml(st, true);
+    var actHtml = renderQuizAndSpeakingHtml(st, true);
+
+    return '' +
+      '<div class="live-wall-card ' + (isAway ? 'is-away' : (typing ? 'is-typing' : '')) + '" data-open-sid="' + esc(st.sessionId) + '">' +
+        '<div class="live-wall-head">' +
+          '<div>' +
+            '<div class="live-wall-name">' +
+              '<span class="live-dot-inline ' + (isAway ? 'away' : (typing ? 'typing' : 'online')) + '"></span>' +
+              '<strong>' + esc(st.studentName) + '</strong>' +
+              '<span class="live-class-pill sm">' + esc(st.classCode || 'Chưa rõ') + '</span>' +
+            '</div>' +
+            '<div class="live-wall-sub">' + sk.icon + ' ' + esc(st.siteName || st.siteId) + ' • ' + esc(st.content || '') + '</div>' +
+          '</div>' +
+          '<div class="live-wall-right">' +
+            '<span class="live-wall-time">' + formatDuration(getLiveDurationSec(st)) + '</span>' +
+            (isAway
+              ? '<span class="live-mini-badge away">RỜI TAB!</span>'
+              : (typing ? '<span class="live-mini-badge typing">Đang gõ…</span>' : '')) +
+          '</div>' +
+        '</div>' +
+        '<div class="live-wall-body">' +
+          (fieldsHtml || actHtml || '<div class="live-wall-idle">👀 Đang xem đề / đọc bài học…</div>') +
+        '</div>' +
+        '<div class="live-wall-foot">' +
+          '<span>' +
+            (st.totalWords > 0 ? ('✍️ ' + st.totalWords + ' từ') : '') +
+            (st.totalQuestions > 0 ? (' • 📋 ' + st.answeredCount + '/' + st.totalQuestions + ' câu') : '') +
+            (st.tabSwitchCount > 0 ? (' • <strong class="text-rose">⚠️ Rời tab ' + st.tabSwitchCount + ' lần</strong>') : '') +
+          '</span>' +
+          '<span class="live-wall-zoom">Xem phóng to →</span>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function renderLiveBody() {
+    if (!liveState.watching) return;
+    ensureShellMounted();
+    populateLiveClassOptions();
+
+    // 1. Connection status pill
+    var connPill = document.getElementById('live-conn-pill');
+    var btnRec = document.getElementById('live-btn-reconnect');
+    if (connPill) {
+      if (liveState.status === 'connected') {
+        connPill.className = 'live-conn-pill connected';
+        connPill.innerHTML = '<span class="live-dot-sm"></span> Đã kết nối Realtime (Supabase)';
+        if (btnRec) btnRec.classList.add('hidden');
+      } else if (liveState.status === 'error') {
+        connPill.className = 'live-conn-pill error';
+        connPill.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + esc(liveState.errorMsg || 'Lỗi kết nối');
+        if (btnRec) btnRec.classList.remove('hidden');
+      } else {
+        connPill.className = 'live-conn-pill connecting';
+        connPill.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang kết nối kênh LIVE...';
+        if (btnRec) btnRec.classList.add('hidden');
+      }
+    }
+
+    var allList = getStudentList();
+    var filtered = getFilteredStudents();
+
+    // 2. KPI Summary
+    var typingCount = allList.filter(isStudentCurrentlyTyping).length;
+    var awayCount = allList.filter(function (s) { return s.tabVisible === false; }).length;
+    var switchAlertCount = allList.filter(function (s) { return (s.tabSwitchCount || 0) > 0; }).length;
+    var totalLiveWords = allList.reduce(function (sum, s) { return sum + (Number(s.totalWords) || 0); }, 0);
+
+    var kpiEl = document.getElementById('live-kpi-row');
+    if (kpiEl) {
+      kpiEl.innerHTML = '' +
+        '<div class="live-kpi-card green">' +
+          '<div class="live-kpi-val">' + allList.length + '</div>' +
+          '<div class="live-kpi-lbl">🟢 Học viên đang online</div>' +
+        '</div>' +
+        '<div class="live-kpi-card indigo">' +
+          '<div class="live-kpi-val">' + typingCount + '</div>' +
+          '<div class="live-kpi-lbl">✍️ Đang gõ bài ngay lúc này</div>' +
+        '</div>' +
+        '<div class="live-kpi-card ' + (awayCount > 0 ? 'rose-alert' : 'slate') + '">' +
+          '<div class="live-kpi-val">' + awayCount + (switchAlertCount > awayCount ? (' <small>(' + switchAlertCount + ' có chuyển tab)</small>') : '') + '</div>' +
+          '<div class="live-kpi-lbl">⚠️ Đang rời khỏi tab làm bài</div>' +
+        '</div>' +
+        '<div class="live-kpi-card violet">' +
+          '<div class="live-kpi-val">' + totalLiveWords.toLocaleString('vi-VN') + '</div>' +
+          '<div class="live-kpi-lbl">📝 Tổng số từ đang viết trực tiếp</div>' +
+        '</div>';
+    }
+
+    // 3. Stage content
+    var stage = document.getElementById('live-stage');
+    if (!stage) return;
+
+    if (allList.length === 0) {
+      stage.innerHTML = '' +
+        '<div class="live-empty-state">' +
+          '<div class="live-empty-radar">' +
+            '<span class="radar-ring"></span>' +
+            '<span class="radar-core">📡</span>' +
+          '</div>' +
+          '<h3>Hiện chưa có học viên nào đang mở trang học</h3>' +
+          '<p>Màn hình này đang mở sẵn kênh <strong>Supabase Realtime</strong>. Ngay khi bất kỳ học viên nào đăng nhập và mở một trong 29 trang web của cô, tên học viên và <strong>từng chữ các bạn đang gõ</strong> sẽ tự động xuất hiện ngay lập tức mà cô không cần bấm tải lại trang!</p>' +
+          '<div class="live-test-tip">' +
+            '<strong>💡 Mẹo cô tự thử nghiệm ngay bây giờ:</strong> Mở 1 cửa sổ ẩn danh (Incognito), đăng nhập bằng tài khoản 1 học viên ở E-Learning Profile rồi mở bất kỳ trang Writing nào và thử gõ vài câu — cô sẽ thấy chữ nhảy trực tiếp trên màn hình này luôn!' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    if (filtered.length === 0) {
+      stage.innerHTML = '' +
+        '<div class="live-empty-state compact">' +
+          '<h3>Không có học viên online nào khớp bộ lọc hiện tại</h3>' +
+          '<p>Đang có <strong>' + allList.length + ' học viên online</strong> ở lớp/kỹ năng khác. Hãy chọn "Tất cả các lớp" hoặc xóa từ khóa tìm kiếm để xem.</p>' +
+        '</div>';
+      return;
+    }
+
+    // Lưu vị trí scroll của các ô live-paper-box nếu tắt autoScroll
+    var prevScrollMap = {};
+    if (!liveState.autoScroll) {
+      stage.querySelectorAll('[data-live-scroll]').forEach(function (box) {
+        prevScrollMap[box.getAttribute('data-live-scroll')] = box.scrollTop;
+      });
+    }
+
+    if (liveState.viewMode === 'wall') {
+      stage.innerHTML = '<div class="live-wall-grid">' + filtered.map(renderWallCard).join('') + '</div>';
+      stage.querySelectorAll('[data-open-sid]').forEach(function (card) {
+        card.addEventListener('click', function () {
+          liveState.selectedId = card.getAttribute('data-open-sid');
+          liveState.viewMode = 'focus';
+          var bf = document.getElementById('live-mode-focus');
+          var bw = document.getElementById('live-mode-wall');
+          if (bf) bf.classList.add('active');
+          if (bw) bw.classList.remove('active');
+          requestSnapshotFromStudents(liveState.selectedId);
+          renderLiveBody();
+        });
+      });
+    } else {
+      // Focus Split View
+      if (!liveState.selectedId || !filtered.some(function (s) { return s.sessionId === liveState.selectedId; })) {
+        liveState.selectedId = filtered[0].sessionId;
+      }
+      var selectedStudent = filtered.find(function (s) { return s.sessionId === liveState.selectedId; }) || filtered[0];
+
+      var listHtml = filtered.map(function (st) {
+        var active = st.sessionId === selectedStudent.sessionId;
+        var typing = isStudentCurrentlyTyping(st);
+        var isAway = st.tabVisible === false;
+        var sk = getSkillMeta(st.skill);
+        return '' +
+          '<button type="button" class="live-student-item ' + (active ? 'active' : '') + ' ' + (isAway ? 'is-away' : '') + '" data-select-sid="' + esc(st.sessionId) + '">' +
+            '<div class="live-st-top">' +
+              '<span class="live-st-name">' +
+                '<span class="live-dot-inline ' + (isAway ? 'away' : (typing ? 'typing' : 'online')) + '"></span>' +
+                esc(st.studentName) +
+              '</span>' +
+              '<span class="live-class-pill sm">' + esc(st.classCode || 'Chưa rõ') + '</span>' +
+            '</div>' +
+            '<div class="live-st-site">' + sk.icon + ' ' + esc(st.siteName || st.siteId) + '</div>' +
+            '<div class="live-st-bottom">' +
+              '<span class="live-st-metrics">' +
+                (isAway
+                  ? '<strong class="text-rose">⚠️ Đang rời tab</strong>'
+                  : (typing
+                    ? '<strong class="text-emerald">✍️ Đang gõ…</strong>'
+                    : (st.speakingStatus === 'recording'
+                      ? '<strong class="text-rose">🎙️ Đang ghi âm</strong>'
+                      : (st.totalWords > 0
+                        ? ('📝 ' + st.totalWords + ' từ')
+                        : (st.totalQuestions > 0 ? ('📋 ' + st.answeredCount + '/' + st.totalQuestions + ' câu') : '👀 Đang học'))))) +
+              '</span>' +
+              '<span class="live-st-timer">' + formatDuration(getLiveDurationSec(st)) + '</span>' +
+            '</div>' +
+          '</button>';
+      }).join('');
+
+      stage.innerHTML = '' +
+        '<div class="live-split">' +
+          '<aside class="live-sidebar">' +
+            '<div class="live-sidebar-head">' +
+              '<span>Danh sách đang online</span>' +
+              '<span class="live-count-chip">' + filtered.length + '</span>' +
+            '</div>' +
+            '<div class="live-sidebar-list">' + listHtml + '</div>' +
+          '</aside>' +
+          '<section class="live-inspector">' +
+            renderFocusInspector(selectedStudent) +
+          '</section>' +
+        '</div>';
+
+      stage.querySelectorAll('[data-select-sid]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          liveState.selectedId = btn.getAttribute('data-select-sid');
+          requestSnapshotFromStudents(liveState.selectedId);
+          renderLiveBody();
+        });
+      });
+
+      var autoCheck = document.getElementById('live-autoscroll-check');
+      if (autoCheck) {
+        autoCheck.addEventListener('change', function (e) {
+          liveState.autoScroll = !!e.target.checked;
+        });
+      }
+
+      var pingBtn = document.getElementById('live-ping-one-btn');
+      if (pingBtn) {
+        pingBtn.addEventListener('click', function () {
+          requestSnapshotFromStudents(pingBtn.getAttribute('data-sid'));
+        });
+      }
+
+      stage.querySelectorAll('.live-copy-field-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var sid = btn.getAttribute('data-sid');
+          var fidx = parseInt(btn.getAttribute('data-fidx'), 10);
+          var st = liveState.students[sid];
+          var txt = st && st.fields && st.fields[fidx] ? st.fields[fidx].text : '';
+          if (!txt) return;
+          try {
+            navigator.clipboard.writeText(txt).then(function () {
+              btn.innerHTML = '<i class="fa-solid fa-check"></i> Đã copy';
+              setTimeout(function () { btn.innerHTML = '<i class="fa-regular fa-copy"></i> Copy'; }, 1500);
+            });
+          } catch (_) {}
+        });
+      });
+    }
+
+    // Khôi phục hoặc tự cuộn xuống cuối khung đang gõ
+    stage.querySelectorAll('[data-live-scroll]').forEach(function (box) {
+      if (liveState.autoScroll) {
+        box.scrollTop = box.scrollHeight;
+      } else {
+        var k = box.getAttribute('data-live-scroll');
+        if (prevScrollMap[k] != null) box.scrollTop = prevScrollMap[k];
+      }
+    });
+  }
+
+  function startUiTicker() {
+    if (liveState.tickTimer) return;
+    liveState.tickTimer = setInterval(function () {
+      if (liveState.watching && Object.keys(liveState.students).length > 0) {
+        renderLiveBody();
+      }
+    }, 1500);
+  }
+
+  function stopUiTicker() {
+    if (liveState.tickTimer) {
+      clearInterval(liveState.tickTimer);
+      liveState.tickTimer = null;
+    }
+  }
+
+  window.VstepLiveMonitor = {
+    start: function (opts) {
+      opts = opts || {};
+      if (opts.containerId) liveState.containerId = opts.containerId;
+      if (typeof opts.getClasses === 'function') liveState.getClasses = opts.getClasses;
+      if (typeof opts.onCountChange === 'function') liveState.onCountChange = opts.onCountChange;
+      if (liveState.started) {
+        notifyOnlineCount();
+        return;
+      }
+      liveState.started = true;
+      startUiTicker();
+      connectChannel();
+    },
+
+    setWatching: function (isWatching) {
+      var next = !!isWatching;
+      var changed = (liveState.watching !== next);
+      liveState.watching = next;
+      if (next) {
+        if (!liveState.started) {
+          this.start();
+        }
+        ensureShellMounted();
+        renderLiveBody();
+        if (liveState.status === 'connected') {
+          trackTeacherRole();
+          if (changed) {
+            requestSnapshotFromStudents('*');
+          }
+        }
+      } else if (changed && liveState.status === 'connected') {
+        trackTeacherRole();
+      }
+    },
+
+    getOnlineCount: function () {
+      return Object.keys(liveState.students).length;
+    },
+
+    stop: function () {
+      liveState.started = false;
+      liveState.watching = false;
+      liveState.uiMounted = false;
+      stopUiTicker();
+      disconnectChannel();
+    }
+  };
+})();
