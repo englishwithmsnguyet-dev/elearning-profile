@@ -173,6 +173,47 @@
     return `${dd}/${mm}/${yyyy} ${hh}:${mi}:${ss}`;
   }
 
+  function normalizeAndDedupeSubmissions(list, fallbackLevel) {
+    if (!Array.isArray(list)) return [];
+    const mapped = list.map((sub) => {
+      if (!sub) return null;
+      const timeFmt = sub.time ? formatDisplayVnDateTime(sub.time) : sub.time;
+      const ms = parseFlexibleTsMs(sub.time);
+      const next = Object.assign({}, sub, { time: timeFmt, _ms: ms });
+
+      // Sửa các bài "Lịch sử cũ trên máy" từng bị đồng bộ nhầm sang tên web Speaking / Listening / Mock Test
+      const isLegacyBackfill = /lich su cu tren may/i.test(stripTones(next.topic || ''));
+      if (isLegacyBackfill) {
+        const curTok = normalizeSiteToken(next.siteName);
+        const isAlreadyWritingPractice = curTok.includes('vietluanpractice') || curTok.includes('vietthupractice');
+        if (!isAlreadyWritingPractice) {
+          const txt = String(next.workText || '').trim();
+          const isLetter = /^\s*dear\b/i.test(txt) || /\b(sincerely|yours faithfully|best regards|warm regards)\b/i.test(txt);
+          const lvl = (next.classCode ? inferClassLevel(next.classCode) : (fallbackLevel || 'B1')) === 'B2' ? 'B2' : 'B1';
+          next.siteName = isLetter ? `VIET THU PRACTICE ${lvl}` : `VIET LUAN PRACTICE ${lvl}`;
+          next.siteId = isLetter ? `vstepwritingtask1practice-${lvl.toLowerCase()}` : `vstepwritingpractice-${lvl.toLowerCase()}`;
+          next.skill = 'Writing';
+          next.skillType = 'Writing';
+        }
+      }
+      return next;
+    }).filter(Boolean);
+
+    mapped.sort((a, b) => (b._ms || 0) - (a._ms || 0));
+
+    // Khử trùng các bản sao "Lịch sử cũ trên máy" bị đồng bộ lặp từ nhiều trang khác nhau
+    const seenLegacy = new Set();
+    return mapped.filter((sub) => {
+      if (!/lich su cu tren may/i.test(stripTones(sub.topic || ''))) return true;
+      const topicBase = stripTones(String(sub.topic || '').replace(/\(lịch sử cũ trên máy\)/ig, ''));
+      const textHead = stripTones(String(sub.workText || '').slice(0, 90));
+      const dedupeKey = `${sub.studentKey || ''}|${topicBase}|${textHead}`;
+      if (seenLegacy.has(dedupeKey)) return false;
+      seenLegacy.add(dedupeKey);
+      return true;
+    });
+  }
+
   function extractTestNumber(str) {
     const s = stripTones(str);
     const m = s.match(/(?:mock\s*tests?|writing\s*tests?|speaking\s*tests?|listening\s*tests?|reading\s*tests?|\btests?|\bde(?:\s*so)?)\s*0*(\d{1,3})\b/);
@@ -997,9 +1038,7 @@
           });
         }
         if (Array.isArray(res.submissions)) {
-          res.submissions.forEach((sub) => {
-            if (sub && sub.time) sub.time = formatDisplayVnDateTime(sub.time);
-          });
+          res.submissions = normalizeAndDedupeSubmissions(res.submissions, st.level);
         }
         if (Array.isArray(res.feedbacks)) {
           res.feedbacks.forEach((fb) => {
@@ -2215,13 +2254,7 @@
       }
 
       if (Array.isArray(st.submissions)) {
-        st.submissions = st.submissions
-          .map((sub) => {
-            const timeFmt = sub.time ? formatDisplayVnDateTime(sub.time) : sub.time;
-            const ms = parseFlexibleTsMs(sub.time);
-            return Object.assign({}, sub, { time: timeFmt, _ms: ms });
-          })
-          .sort((a, b) => (b._ms || 0) - (a._ms || 0));
+        st.submissions = normalizeAndDedupeSubmissions(st.submissions, st.level);
       }
 
       // Tính lại "Lần học cuối" chính xác nhất từ log & bài nộp thật trong kỳ
@@ -2280,20 +2313,20 @@
 
     res.students = cleanList;
 
-    // 2. Làm sạch tên & lớp trong danh sách Bài nộp chi tiết (bỏ CB206 và dòng rác)
+    // 2. Làm sạch tên & lớp trong danh sách Bài nộp chi tiết (bỏ CB206 và dòng rác, sửa nhãn & khử trùng lịch sử cũ)
     if (Array.isArray(res.submissions)) {
-      res.submissions = res.submissions
+      const cleanedSubs = res.submissions
         .map((sub) => {
           const clean = extractCleanIdentity(sub.studentName, sub.classCode);
           if (!clean) return null;
           return Object.assign({}, sub, {
             studentName: clean.studentName,
             classCode: clean.classCode,
-            studentKey: clean.studentKey,
-            time: sub.time ? formatDisplayVnDateTime(sub.time) : sub.time
+            studentKey: clean.studentKey
           });
         })
         .filter(Boolean);
+      res.submissions = normalizeAndDedupeSubmissions(cleanedSubs, 'B1');
     }
     // 3. Tính lại tiến độ bài tập chính xác từ dữ liệu học viên đã làm sạch & gộp trùng
     //    (khắc phục lỗi đổi ngày DD/MM <-> MM/DD của Google Sheet & ghép chuẩn mã Đề Mock Test)
