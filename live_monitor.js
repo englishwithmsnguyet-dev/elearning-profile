@@ -36,6 +36,8 @@
     getCatalog: null,
     onCountChange: null,
     students: {}, // sessionId -> merged presence + broadcast snapshot
+    audioBuffers: {},
+    audios: {},   // sessionId -> [{ audioId, label, topic, url, recordedAt }]
     selectedId: '',
     viewMode: 'focus', // focus | wall
     classFilter: 'ALL',
@@ -258,6 +260,57 @@
     scheduleRender();
   }
 
+  function handleBroadcastAudioChunk(msg) {
+    var p = (msg && msg.payload) || null;
+    if (!p || !p.audioId || !p.sessionId || typeof p.chunkIndex !== 'number' || !p.totalChunks) return;
+    var buf = liveState.audioBuffers[p.audioId];
+    if (!buf) {
+      buf = {
+        chunks: new Array(p.totalChunks),
+        total: p.totalChunks,
+        received: 0,
+        mime: p.mime || 'audio/webm',
+        label: p.label || 'Bản ghi âm',
+        topic: p.topic || '',
+        sessionId: p.sessionId,
+        recordedAt: p.recordedAt || Date.now()
+      };
+      liveState.audioBuffers[p.audioId] = buf;
+    }
+    if (buf.chunks[p.chunkIndex] == null) {
+      buf.chunks[p.chunkIndex] = p.data || '';
+      buf.received++;
+    }
+    if (buf.received >= buf.total) {
+      try {
+        var b64 = buf.chunks.join('');
+        var bin = atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        var url = URL.createObjectURL(new Blob([bytes], { type: buf.mime }));
+        var list = liveState.audios[buf.sessionId] || [];
+        list = list.filter(function (x) { return x.audioId !== p.audioId; });
+        list.unshift({ audioId: p.audioId, label: buf.label, topic: buf.topic, url: url, recordedAt: buf.recordedAt });
+        liveState.audios[buf.sessionId] = list.slice(0, 4);
+        delete liveState.audioBuffers[p.audioId];
+        scheduleRender();
+      } catch (_) {
+        delete liveState.audioBuffers[p.audioId];
+      }
+    }
+  }
+
+  function playPortalLiveAudio(studentName, label, url) {
+    var bar = document.getElementById('live-portal-audio-bar');
+    var titleEl = document.getElementById('live-portal-audio-title');
+    var player = document.getElementById('live-portal-audio-player');
+    if (!bar || !player) return;
+    if (titleEl) titleEl.textContent = '🎙️ ' + studentName + ' — ' + label;
+    player.src = url;
+    bar.classList.remove('hidden');
+    try { player.play(); } catch (_) {}
+  }
+
   function trackTeacherRole() {
     if (!channel || liveState.status !== 'connected') return;
     try {
@@ -330,6 +383,9 @@
           })
           .on('broadcast', { event: 'live_work_update' }, function (msg) {
             handleBroadcastWorkUpdate(msg);
+          })
+          .on('broadcast', { event: 'live_audio_chunk' }, function (msg) {
+            handleBroadcastAudioChunk(msg);
           })
           .subscribe(function (status) {
             if (!liveState.started) return;
@@ -438,6 +494,13 @@
         '</div>' +
 
         '<div id="live-site-pills" class="live-site-pills hidden"></div>' +
+        '<div id="live-portal-audio-bar" class="live-portal-audio-bar hidden">' +
+          '<div class="live-portal-audio-head">' +
+            '<strong id="live-portal-audio-title">🎙️ Đang phát bản ghi âm trực tiếp</strong>' +
+            '<button type="button" class="btn btn-xs btn-soft" id="live-portal-audio-close">Đóng ✕</button>' +
+          '</div>' +
+          '<audio id="live-portal-audio-player" controls style="width:100%;height:38px;"></audio>' +
+        '</div>' +
         '<div id="live-stage" class="live-stage"></div>' +
       '</div>';
 
@@ -484,6 +547,15 @@
         btnWall.classList.add('active');
         if (btnFocus) btnFocus.classList.remove('active');
         renderLiveBody();
+      });
+    }
+    var closeAudioBtn = document.getElementById('live-portal-audio-close');
+    if (closeAudioBtn) {
+      closeAudioBtn.addEventListener('click', function () {
+        var bar = document.getElementById('live-portal-audio-bar');
+        var pl = document.getElementById('live-portal-audio-player');
+        if (pl) { try { pl.pause(); } catch (_) {} }
+        if (bar) bar.classList.add('hidden');
       });
     }
 
@@ -672,18 +744,38 @@
   function renderQuizAndSpeakingHtml(st, compactMode) {
     var parts = [];
 
-    if (st.speakingStatus === 'recording' || st.recordedAudioCount > 0) {
+    var clips = liveState.audios[st.sessionId] || [];
+    if (st.speakingStatus === 'recording' || st.recordedAudioCount > 0 || clips.length > 0) {
       var isRec = st.speakingStatus === 'recording';
-      parts.push(
-        '<div class="live-activity-box ' + (isRec ? 'is-recording' : 'is-speaking') + '">' +
-          '<div class="live-activity-title">' +
-            (isRec
-              ? '<span class="live-rec-dot"></span> <strong>ĐANG GHI ÂM SPEAKING TRỰC TIẾP…</strong>'
-              : '<i class="fa-solid fa-microphone-lines"></i> <strong>Speaking:</strong> Đã thu ' + st.recordedAudioCount + ' bản ghi âm trong phiên này') +
-          '</div>' +
-          (st.content ? '<div class="live-activity-sub">Chủ đề: ' + esc(st.content) + '</div>' : '') +
-        '</div>'
-      );
+      var recSec = (isRec && st.recordingStartedAt) ? Math.max(0, Math.floor((Date.now() - st.recordingStartedAt) / 1000)) : 0;
+      if (isRec) {
+        parts.push(
+          '<div class="live-activity-box is-recording">' +
+            '<div class="live-activity-title" style="justify-content:space-between;flex-wrap:wrap;">' +
+              '<span style="display:inline-flex;align-items:center;gap:8px;">' +
+                '<span class="live-eq-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>' +
+                '<strong>ĐANG GHI ÂM SPEAKING TRỰC TIẾP…</strong>' +
+              '</span>' +
+              '<span class="live-rec-timer">' + formatDuration(recSec) + '</span>' +
+            '</div>' +
+            (st.content ? '<div class="live-activity-sub">Chủ đề: ' + esc(st.content) + '</div>' : '') +
+          '</div>'
+        );
+      }
+      if (clips.length > 0) {
+        parts.push(clips.slice(0, compactMode ? 1 : 4).map(function (c, cidx) {
+          return '<div class="live-activity-box is-speaking" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">' +
+            '<span><i class="fa-solid fa-microphone-lines"></i> <strong>' + esc(c.label) + '</strong> · Vừa thu xong</span>' +
+            '<button type="button" class="btn btn-xs btn-primary live-play-audio-btn" data-play-sid="' + esc(st.sessionId) + '" data-play-idx="' + cidx + '"><i class="fa-solid fa-play"></i> Nghe ngay</button>' +
+          '</div>';
+        }).join(''));
+      } else if (!isRec && st.recordedAudioCount > 0) {
+        parts.push(
+          '<div class="live-activity-box is-speaking">' +
+            '<div class="live-activity-title"><i class="fa-solid fa-microphone-lines"></i> <strong>Speaking:</strong> Đã thu ' + st.recordedAudioCount + ' bản ghi âm trong phiên này</div>' +
+          '</div>'
+        );
+      }
     }
 
     if (st.totalQuestions > 0 || st.answeredCount > 0 || (st.answers && st.answers.length)) {
@@ -1025,6 +1117,19 @@
         });
       });
     }
+
+    // Gắn nút nghe audio trực tiếp (không bị ngắt khi bài gõ cập nhật)
+    stage.querySelectorAll('.live-play-audio-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var sid = btn.getAttribute('data-play-sid');
+        var cidx = parseInt(btn.getAttribute('data-play-idx'), 10);
+        var st = liveState.students[sid];
+        var clip = liveState.audios[sid] && liveState.audios[sid][cidx];
+        if (!clip || !clip.url) return;
+        playPortalLiveAudio(st ? st.studentName : 'Học viên', clip.label, clip.url);
+      });
+    });
 
     // Khôi phục hoặc tự cuộn xuống cuối khung đang gõ
     stage.querySelectorAll('[data-live-scroll]').forEach(function (box) {
