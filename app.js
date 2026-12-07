@@ -62,6 +62,8 @@
   const EXCLUDED_STUDENT_KEYS = new Set([
     'CB210|tran thi thanh thao',
     'CB210|le huynh thanh duy',
+    'CB211|ho anh quan',
+    'CB220|bui ngoc nhu y',
     'ONB103|nguyen thi thanh tuyen',
     'ONB103|pham ngoc thach',
     'ONB103|pham thi ut lua',

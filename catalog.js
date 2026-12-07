@@ -35,7 +35,7 @@ window.DEFAULT_ROSTERS = {
     'Lý Quốc Dũng', 'Phan Minh Khôi', 'Huỳnh Văn My', 'Mai Thúy Ngân',
     'Võ Huỳnh Thảo Nguyên', 'Đặng Dũ Nguyên', 'Nguyễn Gia Nguyễn', 'Trương Thị Thảo Như',
     'Huỳnh Nhật Phát', 'Nguyễn Huỳnh Thanh Sơn', 'Thái Nhựt Thịnh', 'Trần Nguyễn Huỳnh Trâm',
-    'Nguyễn Thị Tường Vi', 'Lê Tường Vy', 'Bùi Ngọc Như Ý'
+    'Nguyễn Thị Tường Vi', 'Lê Tường Vy'
   ],
   B212: [
     'Nguyễn Duy Hồng Anh', 'Nguyễn Ngọc Minh Anh', 'Nguyễn Lê Mỹ Hân', 'Nguyễn Hồng Minh Huy',
@@ -51,7 +51,7 @@ window.DEFAULT_ROSTERS = {
     'Đặng Thị Kim Thoa', 'Trần Thị Tiên Tiên', 'Lê Kim Tuyền'
   ],
   CB211: [
-    'Hồ Anh Quân', 'Lê Thành Nghiệp', 'Lê Khánh Lâm', 'Huỳnh Thị Ngọc Thắm',
+    'Lê Thành Nghiệp', 'Lê Khánh Lâm', 'Huỳnh Thị Ngọc Thắm',
     'Mai Trần Xuân Mai', 'Lê Thị Uyển Nhi', 'Nguyễn Thụy Thanh Trúc'
   ],
   CB213: [
