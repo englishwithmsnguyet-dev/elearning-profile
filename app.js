@@ -157,6 +157,22 @@
     return isNaN(dt.getTime()) ? 0 : dt.getTime();
   }
 
+  function formatDisplayVnDateTime(raw) {
+    const s = String(raw == null ? '' : raw).trim();
+    if (!s || s === '—') return s;
+    const ms = parseFlexibleTsMs(s);
+    if (!ms) return s;
+    const d = new Date(ms);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    if (!/\d{1,2}:\d{2}/.test(s)) return `${dd}/${mm}/${yyyy}`;
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    const ss = String(d.getSeconds()).padStart(2, '0');
+    return `${dd}/${mm}/${yyyy} ${hh}:${mi}:${ss}`;
+  }
+
   function extractTestNumber(str) {
     const s = stripTones(str);
     const m = s.match(/(?:mock\s*tests?|writing\s*tests?|speaking\s*tests?|listening\s*tests?|reading\s*tests?|\btests?|\bde(?:\s*so)?)\s*0*(\d{1,3})\b/);
@@ -909,6 +925,23 @@
       });
 
       if (res && res.ok) {
+        if (Array.isArray(res.logs)) {
+          res.logs.forEach((l) => {
+            if (!l) return;
+            if (l.startTime) l.startTime = formatDisplayVnDateTime(l.startTime);
+            if (l.lastSeen) l.lastSeen = formatDisplayVnDateTime(l.lastSeen);
+          });
+        }
+        if (Array.isArray(res.submissions)) {
+          res.submissions.forEach((sub) => {
+            if (sub && sub.time) sub.time = formatDisplayVnDateTime(sub.time);
+          });
+        }
+        if (Array.isArray(res.feedbacks)) {
+          res.feedbacks.forEach((fb) => {
+            if (fb && fb.time) fb.time = formatDisplayVnDateTime(fb.time);
+          });
+        }
         if (Array.isArray(res.assignments)) {
           res.assignments.forEach((a) => {
             if (!a) return;
@@ -1977,7 +2010,7 @@
           studentKey: key,
           studentName: clean.studentName,
           classCode: clean.classCode,
-          level: s.level || inferClassLevel(clean.classCode),
+          level: inferClassLevel(clean.classCode),
           sessions: Number(s.sessions) || 0,
           activeDays: Number(s.activeDays) || 0,
           totalMinutes: Math.round((Number(s.totalMinutes) || 0) * 10) / 10,
@@ -1988,12 +2021,17 @@
         });
       } else {
         const dst = mergedMap[key];
+        dst.level = inferClassLevel(clean.classCode);
         dst.sessions += (Number(s.sessions) || 0);
         dst.activeDays = Math.max(dst.activeDays, Number(s.activeDays) || 0);
         dst.totalMinutes = Math.round((dst.totalMinutes + (Number(s.totalMinutes) || 0)) * 10) / 10;
         if (!dst.email && s.email) dst.email = s.email;
         if (!dst.lastLogin && s.lastLogin) dst.lastLogin = s.lastLogin;
-        if ((!dst.latestSeen || dst.latestSeen === '—') && s.latestSeen && s.latestSeen !== '—') dst.latestSeen = s.latestSeen;
+        if (s.latestSeen && s.latestSeen !== '—') {
+          if (!dst.latestSeen || dst.latestSeen === '—' || parseFlexibleTsMs(s.latestSeen) > parseFlexibleTsMs(dst.latestSeen)) {
+            dst.latestSeen = s.latestSeen;
+          }
+        }
         if (Array.isArray(s.logs)) dst.logs = dst.logs.concat(s.logs).slice(0, 60);
         if (Array.isArray(s.submissions)) dst.submissions = dst.submissions.concat(s.submissions).slice(0, 30);
         if (Array.isArray(s.feedbacks) && !dst.feedbacks.length) dst.feedbacks = s.feedbacks;
@@ -2039,6 +2077,36 @@
 
     const cleanList = Object.keys(mergedMap).map((k) => {
       const st = mergedMap[k];
+      st.level = inferClassLevel(st.classCode);
+      let bestMs = parseFlexibleTsMs(st.latestSeen);
+      let bestStr = (st.latestSeen && st.latestSeen !== '—') ? formatDisplayVnDateTime(st.latestSeen) : '—';
+      if (st.lastLogin) st.lastLogin = formatDisplayVnDateTime(st.lastLogin);
+
+      if (Array.isArray(st.logs)) {
+        st.logs = st.logs.map((l) => {
+          const startFmt = l.startTime ? formatDisplayVnDateTime(l.startTime) : l.startTime;
+          const lastFmt = l.lastSeen ? formatDisplayVnDateTime(l.lastSeen) : l.lastSeen;
+          const ms = parseFlexibleTsMs(l.lastSeen || l.startTime);
+          if (ms > bestMs) {
+            bestMs = ms;
+            bestStr = lastFmt || startFmt;
+          }
+          return Object.assign({}, l, { startTime: startFmt, lastSeen: lastFmt });
+        });
+      }
+      if (Array.isArray(st.submissions)) {
+        st.submissions = st.submissions.map((sub) => {
+          const timeFmt = sub.time ? formatDisplayVnDateTime(sub.time) : sub.time;
+          const ms = parseFlexibleTsMs(sub.time);
+          if (ms > bestMs) {
+            bestMs = ms;
+            bestStr = timeFmt;
+          }
+          return Object.assign({}, sub, { time: timeFmt });
+        });
+      }
+      st.latestSeen = bestStr || '—';
+
       st.totalTimeText = formatMinutesShort(st.totalMinutes);
       st.submissionCount = (st.submissions || []).length;
       if (st.sessions > 0) {
@@ -2079,7 +2147,8 @@
           return Object.assign({}, sub, {
             studentName: clean.studentName,
             classCode: clean.classCode,
-            studentKey: clean.studentKey
+            studentKey: clean.studentKey,
+            time: sub.time ? formatDisplayVnDateTime(sub.time) : sub.time
           });
         })
         .filter(Boolean);
