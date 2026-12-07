@@ -2028,10 +2028,32 @@
     // Loại bỏ tài khoản thử nghiệm / viết tắt 1 từ (vd: "TIỂN", "MN", "VY")
     const wordCount = name.split(/\s+/).filter(Boolean).length;
     const isTestOrShort = wordCount < 2 || /^(MN|PTMN|GV|ADMIN|TEST|DEMO|MISS\s*NGUYET)$/i.test(stripTones(name));
-    // Kiểm tra hợp lệ: tên không chứa ký hiệu bài thi/báo cáo rác, mã lớp thuộc danh sách lớp thật
+    // Kiểm tra hợp lệ: tên không chứa ký hiệu bài thi/báo cáo rác
     const isDirtyName = !name || name.length > 48 || isDateGarbage || isTestOrShort || /[\[\]|✓•]|CHỦ ĐỀ|ĐIỂM\s*TASK|BÀI\s*LUYỆN|LETTER\s*OF|ESSAY|http/i.test(name);
-    if (isDirtyName || !isKnownAllowedClass(cls)) {
+    if (isDirtyName) {
       return null;
+    }
+
+    // Nếu học viên bỏ trống ô lớp (CHƯARÕ) hoặc ghi nhầm tên vào ô lớp (vd: TRANNGOMYVY) -> đối chiếu duy nhất trong danh sách 7 lớp để khôi phục bài nộp
+    if (!isKnownAllowedClass(cls)) {
+      const nSlugLookup = slugKey(name);
+      const rosterMatches = [];
+      Object.keys(state.rosters || {}).forEach((rCls) => {
+        if (EXCLUDED_CLASSES.has(rCls)) return;
+        const list = state.rosters[rCls] || [];
+        for (let i = 0; i < list.length; i++) {
+          if (slugKey(list[i]) === nSlugLookup) {
+            rosterMatches.push({ cls: rCls, name: list[i] });
+            break;
+          }
+        }
+      });
+      if (rosterMatches.length === 1) {
+        cls = rosterMatches[0].cls;
+        name = rosterMatches[0].name;
+      } else {
+        return null;
+      }
     }
 
     // Khớp chuẩn chính tả nếu có trong danh sách lớp sẵn có (kể cả lỗi gõ thiếu 1 ký tự như "Võ Thị ảo Ngọc" -> "Võ Thị Bảo Ngọc")
