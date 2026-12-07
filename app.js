@@ -1985,6 +1985,25 @@
     return /^(CB|B1|B2|ONB)\d{2,4}$/i.test(cls);
   }
 
+  function editDistanceShort(a, b) {
+    if (a === b) return 0;
+    const al = a.length;
+    const bl = b.length;
+    if (Math.abs(al - bl) > 2) return 3;
+    let prev = new Array(bl + 1);
+    let curr = new Array(bl + 1);
+    for (let j = 0; j <= bl; j++) prev[j] = j;
+    for (let i = 1; i <= al; i++) {
+      curr[0] = i;
+      for (let j = 1; j <= bl; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      }
+      const tmp = prev; prev = curr; curr = tmp;
+    }
+    return prev[bl];
+  }
+
   function extractCleanIdentity(rawName, rawClass) {
     let name = String(rawName || '').replace(/\s+/g, ' ').trim();
     let cls = String(rawClass || '').replace(/^(LỚP|LOP|CLASS)\s*/i, '').replace(/\s+/g, '').toUpperCase().trim();
@@ -2014,13 +2033,31 @@
       return null;
     }
 
-    // Khớp chuẩn chính tả nếu có trong danh sách lớp sẵn có
+    // Khớp chuẩn chính tả nếu có trong danh sách lớp sẵn có (kể cả lỗi gõ thiếu 1 ký tự như "Võ Thị ảo Ngọc" -> "Võ Thị Bảo Ngọc")
     const roster = state.rosters[cls] || [];
     const nSlug = slugKey(name);
+    let exactMatched = false;
     for (let i = 0; i < roster.length; i++) {
       if (slugKey(roster[i]) === nSlug) {
         name = roster[i];
+        exactMatched = true;
         break;
+      }
+    }
+    if (!exactMatched && nSlug.length >= 10 && roster.length) {
+      const nWords = nSlug.split(' ');
+      const fuzzyHits = [];
+      for (let i = 0; i < roster.length; i++) {
+        const rSlug = slugKey(roster[i]);
+        const d = editDistanceShort(nSlug, rSlug);
+        const rWords = rSlug.split(' ');
+        const sameEnds = nWords[0] === rWords[0] && nWords[nWords.length - 1] === rWords[rWords.length - 1];
+        if (d <= 1 || (d === 2 && sameEnds)) {
+          fuzzyHits.push(roster[i]);
+        }
+      }
+      if (fuzzyHits.length === 1) {
+        name = fuzzyHits[0];
       }
     }
     const studentKey = cls + '|' + slugKey(name);
