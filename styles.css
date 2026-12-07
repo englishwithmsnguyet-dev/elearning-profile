@@ -1946,6 +1946,58 @@ html, body {
   box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28);
 }
 
+.live-site-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 2px 2px 4px;
+}
+.live-site-pills-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.live-site-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-sub);
+  font-family: inherit;
+  font-size: 0.79rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.live-site-pill:hover {
+  border-color: #a5b4fc;
+  color: var(--indigo);
+}
+.live-site-pill.active {
+  background: var(--indigo-600);
+  border-color: var(--indigo-600);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.25);
+}
+.live-site-pill .lsp-cnt {
+  background: rgba(15, 23, 42, 0.08);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.live-site-pill.active .lsp-cnt {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
 /* Split View */
 .live-split {
   display: grid;

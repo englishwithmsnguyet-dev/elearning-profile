@@ -33,11 +33,13 @@
     watching: false,
     containerId: 'tc-live-host',
     getClasses: null,
+    getCatalog: null,
     onCountChange: null,
     students: {}, // sessionId -> merged presence + broadcast snapshot
     selectedId: '',
     viewMode: 'focus', // focus | wall
     classFilter: 'ALL',
+    siteFilter: 'ALL',
     skillFilter: 'ALL',
     alertOnly: false,
     searchQuery: '',
@@ -180,6 +182,9 @@
     var q = stripTones(liveState.searchQuery || '').trim();
     return list.filter(function (st) {
       if (liveState.classFilter !== 'ALL' && String(st.classCode || '').toUpperCase() !== liveState.classFilter.toUpperCase()) {
+        return false;
+      }
+      if (liveState.siteFilter !== 'ALL' && String(st.siteId || '').toLowerCase() !== liveState.siteFilter.toLowerCase()) {
         return false;
       }
       if (liveState.skillFilter !== 'ALL') {
@@ -405,6 +410,9 @@
             '<select id="live-class-filter" class="form-control sm" aria-label="Lọc theo lớp">' +
               '<option value="ALL">Tất cả các lớp</option>' +
             '</select>' +
+            '<select id="live-site-filter" class="form-control sm" aria-label="Lọc theo từng trang web">' +
+              '<option value="ALL">Tất cả các trang web</option>' +
+            '</select>' +
             '<select id="live-skill-filter" class="form-control sm" aria-label="Lọc theo kỹ năng">' +
               '<option value="ALL">Tất cả kỹ năng</option>' +
               '<option value="WRITING">✍️ Writing</option>' +
@@ -429,11 +437,13 @@
           '</div>' +
         '</div>' +
 
+        '<div id="live-site-pills" class="live-site-pills hidden"></div>' +
         '<div id="live-stage" class="live-stage"></div>' +
       '</div>';
 
     // Gắn sự kiện thanh lọc (chỉ gắn 1 lần, không bị reset khi rerender dữ liệu live!)
     var clsEl = document.getElementById('live-class-filter');
+    var siteEl = document.getElementById('live-site-filter');
     var skEl = document.getElementById('live-skill-filter');
     var searchEl = document.getElementById('live-search-input');
     var alertEl = document.getElementById('live-alert-only');
@@ -443,6 +453,7 @@
     var btnWall = document.getElementById('live-mode-wall');
 
     if (clsEl) clsEl.addEventListener('change', function (e) { liveState.classFilter = e.target.value; renderLiveBody(); });
+    if (siteEl) siteEl.addEventListener('change', function (e) { liveState.siteFilter = e.target.value; renderLiveBody(); });
     if (skEl) skEl.addEventListener('change', function (e) { liveState.skillFilter = e.target.value; renderLiveBody(); });
     if (searchEl) searchEl.addEventListener('input', function (e) { liveState.searchQuery = e.target.value; renderLiveBody(); });
     if (alertEl) alertEl.addEventListener('change', function (e) { liveState.alertOnly = !!e.target.checked; renderLiveBody(); });
@@ -478,7 +489,94 @@
 
     liveState.uiMounted = true;
     populateLiveClassOptions();
+    populateLiveSiteOptions();
     return host;
+  }
+
+  function populateLiveSiteOptions() {
+    var sel = document.getElementById('live-site-filter');
+    var pillsEl = document.getElementById('live-site-pills');
+    var siteCounts = {};
+    var siteNames = {};
+
+    if (typeof liveState.getCatalog === 'function') {
+      try {
+        (liveState.getCatalog() || []).forEach(function (item) {
+          if (item && item.siteId) {
+            siteNames[item.siteId] = item.name || item.title || item.siteId;
+          }
+        });
+      } catch (_) {}
+    }
+
+    var allStudents = getStudentList();
+    allStudents.forEach(function (st) {
+      var sid = st.siteId || 'unknown';
+      siteCounts[sid] = (siteCounts[sid] || 0) + 1;
+      if (!siteNames[sid] || st.siteName) {
+        siteNames[sid] = siteNames[sid] || st.siteName || sid;
+      }
+    });
+
+    var activeSites = Object.keys(siteCounts).sort(function (a, b) {
+      return (siteCounts[b] - siteCounts[a]) || String(siteNames[a]).localeCompare(String(siteNames[b]));
+    });
+    var inactiveSites = Object.keys(siteNames).filter(function (id) { return !siteCounts[id]; }).sort(function (a, b) {
+      return String(siteNames[a]).localeCompare(String(siteNames[b]));
+    });
+
+    if (sel) {
+      var sig = activeSites.map(function (id) { return id + ':' + siteCounts[id]; }).join(',') + '|' + inactiveSites.length;
+      if (sel.getAttribute('data-opts-sig') !== sig) {
+        var html = '<option value="ALL">Tất cả các trang web (' + allStudents.length + ' online)</option>';
+        if (activeSites.length) {
+          html += '<optgroup label="🟢 Đang có học viên học ngay lúc này">' +
+            activeSites.map(function (id) {
+              return '<option value="' + esc(id) + '">● ' + esc(siteNames[id]) + ' (' + siteCounts[id] + ' bạn)</option>';
+            }).join('') +
+            '</optgroup>';
+        }
+        if (inactiveSites.length) {
+          html += '<optgroup label="Các trang web khác (0 online)">' +
+            inactiveSites.map(function (id) {
+              return '<option value="' + esc(id) + '">' + esc(siteNames[id]) + '</option>';
+            }).join('') +
+            '</optgroup>';
+        }
+        sel.innerHTML = html;
+        sel.setAttribute('data-opts-sig', sig);
+        var validIds = activeSites.concat(inactiveSites);
+        sel.value = validIds.indexOf(liveState.siteFilter) !== -1 ? liveState.siteFilter : 'ALL';
+      }
+    }
+
+    if (pillsEl) {
+      if (activeSites.length === 0) {
+        pillsEl.classList.add('hidden');
+        pillsEl.innerHTML = '';
+      } else {
+        pillsEl.classList.remove('hidden');
+        var pillsHtml =
+          '<span class="live-site-pills-label"><i class="fa-solid fa-globe"></i> Đang hoạt động:</span>' +
+          '<button type="button" class="live-site-pill ' + (liveState.siteFilter === 'ALL' ? 'active' : '') + '" data-livesite="ALL">' +
+            'Tất cả web <span class="lsp-cnt">' + allStudents.length + '</span>' +
+          '</button>' +
+          activeSites.map(function (id) {
+            return '<button type="button" class="live-site-pill ' + (liveState.siteFilter === id ? 'active' : '') + '" data-livesite="' + esc(id) + '">' +
+              '<span class="live-dot-inline online"></span> ' + esc(siteNames[id]) +
+              ' <span class="lsp-cnt">' + siteCounts[id] + '</span>' +
+            '</button>';
+          }).join('');
+        pillsEl.innerHTML = pillsHtml;
+        pillsEl.querySelectorAll('[data-livesite]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            liveState.siteFilter = btn.getAttribute('data-livesite') || 'ALL';
+            if (sel) sel.value = liveState.siteFilter;
+            renderLiveBody();
+          });
+        });
+      }
+    }
   }
 
   function populateLiveClassOptions() {
@@ -734,6 +832,7 @@
     if (!liveState.watching) return;
     ensureShellMounted();
     populateLiveClassOptions();
+    populateLiveSiteOptions();
 
     // 1. Connection status pill
     var connPill = document.getElementById('live-conn-pill');
@@ -959,6 +1058,7 @@
       opts = opts || {};
       if (opts.containerId) liveState.containerId = opts.containerId;
       if (typeof opts.getClasses === 'function') liveState.getClasses = opts.getClasses;
+      if (typeof opts.getCatalog === 'function') liveState.getCatalog = opts.getCatalog;
       if (typeof opts.onCountChange === 'function') liveState.onCountChange = opts.onCountChange;
       if (liveState.started) {
         notifyOnlineCount();

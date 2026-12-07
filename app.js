@@ -1452,6 +1452,7 @@
       window.VstepLiveMonitor.start({
         containerId: 'tc-live-host',
         getClasses: () => Object.keys(state.rosters || {}),
+        getCatalog: () => CATALOG || [],
         onCountChange: (count) => {
           state.liveOnlineCount = count;
           const badgeEl = $('tc-live-nav-badge');
