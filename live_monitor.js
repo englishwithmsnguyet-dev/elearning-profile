@@ -17,6 +17,7 @@
   var SUPABASE_KEY = 'sb_publishable_2ZXHrGz7ubg2iV_hv7R2LQ_fenYyBCZ';
   var LIVE_CHANNEL_NAME = 'vstep-miss-nguyet-live-v1';
   var SUPABASE_CDN_URLS = [
+    'supabase.min.js?v=2',
     'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
     'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js'
   ];
