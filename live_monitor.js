@@ -49,8 +49,11 @@
     autoScroll: true,
     uiMounted: false,
     tickTimer: null,
+    presenceSyncTimer: null,
+    lastJoinPingAt: 0,
     renderScheduled: false
   };
+  var LEAVE_GRACE_MS = 10000;
 
   function esc(str) {
     return String(str == null ? '' : str)
@@ -212,11 +215,31 @@
     }
   }
 
+  function pruneMissingStudents() {
+    var now = Date.now();
+    var removed = false;
+    Object.keys(liveState.students).forEach(function (sid) {
+      var st = liveState.students[sid];
+      if (!st) return;
+      if (st._missingSince && (now - st._missingSince) >= LEAVE_GRACE_MS) {
+        if (!st._lastBroadcastAt || (now - st._lastBroadcastAt) >= LEAVE_GRACE_MS) {
+          delete liveState.students[sid];
+          if (liveState.selectedId === sid) {
+            liveState.selectedId = '';
+          }
+          removed = true;
+        }
+      }
+    });
+    return removed;
+  }
+
   function syncPresenceFromChannel() {
     if (!channel) return;
     var stateMap = channel.presenceState() || {};
     var aliveIds = {};
     var now = Date.now();
+    var brandNewIds = [];
 
     Object.keys(stateMap).forEach(function (key) {
       var metas = stateMap[key] || [];
@@ -225,37 +248,62 @@
         if (!m || m.role !== 'student' || !m.sessionId) continue;
         var sid = m.sessionId;
         aliveIds[sid] = true;
-        var prev = liveState.students[sid] || {};
-        // Giữ lại fields / answers đầy đủ đã nhận qua Broadcast nếu Presence chỉ gửi metadata gọn
+        var prev = liveState.students[sid];
+        if (!prev) brandNewIds.push(sid);
+        prev = prev || {};
+        // Giữ nguyên dữ liệu bài làm đầy đủ đã nhận qua Broadcast khi Presence chỉ cập nhật metadata
         liveState.students[sid] = Object.assign({}, prev, m, {
           fields: prev.fields || [],
+          inputItems: prev.inputItems || [],
           answers: prev.answers || [],
+          recentActions: prev.recentActions || [],
+          _missingSince: 0,
+          _lastBroadcastAt: prev._lastBroadcastAt || 0,
           _receivedAt: now
         });
       }
     });
 
-    // Xóa các học viên đã thoát trang / mất kết nối
+    // Không xóa ngay lập tức khi có sự kiện leave (chờ 10 giây tránh nhấp nháy lúc học viên cập nhật Presence)
     Object.keys(liveState.students).forEach(function (sid) {
       if (!aliveIds[sid]) {
-        delete liveState.students[sid];
-        if (liveState.selectedId === sid) {
-          liveState.selectedId = '';
+        var st = liveState.students[sid];
+        if (st && !st._missingSince) {
+          st._missingSince = now;
         }
       }
     });
+    pruneMissingStudents();
 
     notifyOnlineCount();
     scheduleRender();
+
+    if (liveState.watching && brandNewIds.length && (now - liveState.lastJoinPingAt) > 2000) {
+      liveState.lastJoinPingAt = now;
+      brandNewIds.forEach(function (sid) {
+        requestSnapshotFromStudents(sid);
+      });
+    }
+  }
+
+  function schedulePresenceSync() {
+    if (liveState.presenceSyncTimer) return;
+    liveState.presenceSyncTimer = setTimeout(function () {
+      liveState.presenceSyncTimer = null;
+      syncPresenceFromChannel();
+    }, 280);
   }
 
   function handleBroadcastWorkUpdate(msg) {
     var p = (msg && msg.payload) || null;
     if (!p || !p.sessionId) return;
     var prev = liveState.students[p.sessionId] || {};
+    var now = Date.now();
     liveState.students[p.sessionId] = Object.assign({}, prev, p, {
       role: 'student',
-      _receivedAt: Date.now()
+      _missingSince: 0,
+      _lastBroadcastAt: now,
+      _receivedAt: now
     });
     notifyOnlineCount();
     scheduleRender();
@@ -366,21 +414,13 @@
 
         channel
           .on('presence', { event: 'sync' }, function () {
-            syncPresenceFromChannel();
+            schedulePresenceSync();
           })
-          .on('presence', { event: 'join' }, function (ev) {
-            syncPresenceFromChannel();
-            if (liveState.watching && ev && ev.newPresences) {
-              for (var i = 0; i < ev.newPresences.length; i++) {
-                var np = ev.newPresences[i];
-                if (np && np.role === 'student' && np.sessionId) {
-                  requestSnapshotFromStudents(np.sessionId);
-                }
-              }
-            }
+          .on('presence', { event: 'join' }, function () {
+            schedulePresenceSync();
           })
           .on('presence', { event: 'leave' }, function () {
-            syncPresenceFromChannel();
+            schedulePresenceSync();
           })
           .on('broadcast', { event: 'live_work_update' }, function (msg) {
             handleBroadcastWorkUpdate(msg);
@@ -420,6 +460,10 @@
         if (client) client.removeChannel(channel);
       }
     } catch (_) {}
+    if (liveState.presenceSyncTimer) {
+      clearTimeout(liveState.presenceSyncTimer);
+      liveState.presenceSyncTimer = null;
+    }
     channel = null;
     client = null;
     liveState.status = 'idle';
@@ -1171,7 +1215,11 @@
   function startUiTicker() {
     if (liveState.tickTimer) return;
     liveState.tickTimer = setInterval(function () {
-      if (liveState.watching && Object.keys(liveState.students).length > 0) {
+      var pruned = pruneMissingStudents();
+      if (pruned) {
+        notifyOnlineCount();
+        renderLiveBody();
+      } else if (liveState.watching && Object.keys(liveState.students).length > 0) {
         renderLiveBody();
       }
     }, 1500);
