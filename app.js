@@ -64,6 +64,7 @@
     'CB210|le huynh thanh duy',
     'CB211|ho anh quan',
     'CB219|tran thi ngoc tho',
+    'CB219|nguyen minh test live',
     'CB220|bui ngoc nhu y',
     'ONB103|huynh thi kim',
     'ONB103|nguyen t',
@@ -2046,7 +2047,7 @@
     const isDateGarbage = /GMT[+-]|\d{2}:\d{2}:\d{2}|\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\b20\d{2}\b/i.test(name);
     // Loại bỏ tài khoản thử nghiệm / viết tắt 1 từ (vd: "TIỂN", "MN", "VY")
     const wordCount = name.split(/\s+/).filter(Boolean).length;
-    const isTestOrShort = wordCount < 2 || /^(MN|PTMN|GV|ADMIN|TEST|DEMO|MISS\s*NGUYET)$/i.test(stripTones(name));
+    const isTestOrShort = wordCount < 2 || /^(MN|PTMN|GV|ADMIN|TEST|DEMO|MISS\s*NGUYET)$/i.test(stripTones(name)) || /\b(test\s*live|test\s*system|hoc\s*vien\s*mau|test\s*account)\b/i.test(stripTones(name));
     // Kiểm tra hợp lệ: tên không chứa ký hiệu bài thi/báo cáo rác
     const isDirtyName = !name || name.length > 48 || isDateGarbage || isTestOrShort || /[\[\]|✓•]|CHỦ ĐỀ|ĐIỂM\s*TASK|BÀI\s*LUYỆN|LETTER\s*OF|ESSAY|http/i.test(name);
     if (isDirtyName) {
