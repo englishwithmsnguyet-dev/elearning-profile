@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="styles.css?v=20261207_v46" />
+  <link rel="stylesheet" href="styles.css?v=20261209_v55" />
   <link rel="stylesheet" href="flower_garden.css?v=20261206_v26" />
 </head>
 <body>
@@ -94,12 +94,17 @@
               <button type="button" class="level-tile level-b1 active" data-level="B1" id="pick-level-b1">
                 <span class="lt-badge">B1</span>
                 <span class="lt-title">Khóa VSTEP B1</span>
-                <span class="lt-sub">Lộ trình chuẩn B1 • Khóa nội dung riêng B2</span>
+                <span class="lt-sub">Lộ trình chuẩn B1 • Khóa B2 & TOEIC</span>
               </button>
               <button type="button" class="level-tile level-b2" data-level="B2" id="pick-level-b2">
                 <span class="lt-badge">B2</span>
                 <span class="lt-title">Khóa VSTEP B2</span>
-                <span class="lt-sub">Lộ trình chuẩn B2 • Khóa nội dung riêng B1</span>
+                <span class="lt-sub">Lộ trình chuẩn B2 • Khóa B1 & TOEIC</span>
+              </button>
+              <button type="button" class="level-tile level-toeic" data-level="TOEIC" id="pick-level-toeic">
+                <span class="lt-badge">TOEIC</span>
+                <span class="lt-title">Khóa TOEIC</span>
+                <span class="lt-sub">Lộ trình TOEIC riêng • Khóa nội dung VSTEP</span>
               </button>
             </div>
           </div>
@@ -112,7 +117,7 @@
                 type="text"
                 id="login-class-input"
                 class="form-control"
-                placeholder="Ví dụ: CB219, CB220 hoặc B212"
+                placeholder="Ví dụ: CB219, B212 hoặc TOEIC01"
                 autocomplete="organization"
                 required
               />
@@ -604,6 +609,7 @@
                 <select id="new-cls-level" class="form-control sm">
                   <option value="B1">Khóa B1</option>
                   <option value="B2">Khóa B2</option>
+                  <option value="TOEIC">Khóa TOEIC</option>
                 </select>
               </div>
               <div class="fg fg-grow">
@@ -668,13 +674,14 @@
         <div id="tc-view-library" class="tab-view hidden">
           <div class="catalog-toolbar">
             <div id="tc-level-pills" class="skill-pills">
-              <button type="button" class="pill active" data-tclevel="ALL">Tất cả (27 web VSTEP)</button>
+              <button type="button" class="pill active" data-tclevel="ALL">Tất cả (31 web)</button>
               <button type="button" class="pill" data-tclevel="B1">📘 Khóa B1</button>
               <button type="button" class="pill" data-tclevel="B2">📙 Khóa B2</button>
+              <button type="button" class="pill" data-tclevel="TOEIC">🎯 Khóa TOEIC</button>
             </div>
             <div class="search-box">
               <i class="fa-solid fa-magnifying-glass"></i>
-              <input type="text" id="tc-catalog-search" placeholder="Tìm nhanh trong 27 trang web VSTEP..." />
+              <input type="text" id="tc-catalog-search" placeholder="Tìm nhanh trong 31 trang web VSTEP & TOEIC..." />
             </div>
           </div>
           <div id="tc-skill-pills" class="skill-pills" style="margin-bottom: 16px;"></div>
@@ -707,11 +714,11 @@
     </div>
   </div>
 
-  <script src="catalog.js?v=20261208_v54"></script>
+  <script src="catalog.js?v=20261209_v55"></script>
   <script src="flower_definitions.js?v=20261206_v26"></script>
   <script src="flower_garden.js?v=20261206_v26"></script>
   <script src="cat_manager.js?v=20261206_v36"></script>
   <script src="live_monitor.js?v=20261208_v48"></script>
-  <script src="app.js?v=20261208_v54"></script>
+  <script src="app.js?v=20261209_v55"></script>
 </body>
 </html>

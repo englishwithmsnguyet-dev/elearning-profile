@@ -348,6 +348,7 @@
   function inferClassLevel(code) {
     const c = String(code || '').toUpperCase().trim();
     if (state.classMeta[c] && state.classMeta[c].level) return state.classMeta[c].level;
+    if (/^(TOEIC|TC|TO)/i.test(c)) return 'TOEIC';
     return /^B2/i.test(c) ? 'B2' : 'B1';
   }
 
@@ -357,7 +358,8 @@
 
   function canStudentAccess(mod, studentLevel) {
     if (!mod) return false;
-    if (mod.level === 'BOTH') return true;
+    if (mod.level === 'ALL') return true;
+    if (mod.level === 'BOTH') return studentLevel === 'B1' || studentLevel === 'B2';
     return mod.level === studentLevel;
   }
 
@@ -649,9 +651,13 @@
   function updateLoginClassPlaceholder() {
     const clsInput = $('login-class-input');
     if (!clsInput) return;
-    clsInput.placeholder = state.selectedLevel === 'B2'
-      ? 'Ví dụ: B212, B213...'
-      : 'Ví dụ: CB219, CB220, ONB103...';
+    if (state.selectedLevel === 'TOEIC') {
+      clsInput.placeholder = 'Ví dụ: TOEIC01, TC01...';
+    } else if (state.selectedLevel === 'B2') {
+      clsInput.placeholder = 'Ví dụ: B212, B213...';
+    } else {
+      clsInput.placeholder = 'Ví dụ: CB219, CB220, ONB103...';
+    }
     updateStudentEmailPill();
   }
 
@@ -1315,6 +1321,7 @@
       const cnt = g.id === 'all'
         ? eligibleAll.length
         : eligibleAll.filter(m => moduleMatchesSkill(m, g.id)).length;
+      if (g.id !== 'all' && cnt === 0) return '';
       return `
         <button type="button" class="pill ${state.studentSkillFilter === g.id ? 'active' : ''}" data-stskill="${g.id}">
           <i class="${g.icon}"></i> ${esc(g.short)} <span style="opacity:0.75; font-size:0.76rem;">(${cnt})</span>
@@ -1352,8 +1359,12 @@
 
   function renderModuleCardHtml(mod, stat, isAssigned, isTeacherView, isLockedByClass) {
     const sk = getSkillMeta(mod.skill);
-    const lvlText = mod.level === 'BOTH' ? 'B1 - B2' : `Khóa ${mod.level}`;
-    const footerLevelTag = mod.level === 'BOTH' ? 'B1 - B2' : mod.level;
+    const lvlText = mod.level === 'ALL'
+      ? 'B1 • B2 • TOEIC'
+      : (mod.level === 'BOTH' ? 'B1 - B2' : `Khóa ${mod.level}`);
+    const footerLevelTag = mod.level === 'ALL'
+      ? 'B1 • B2 • TOEIC'
+      : (mod.level === 'BOTH' ? 'B1 - B2' : mod.level);
     const teacherFootText = `${sk.short} • ${footerLevelTag}`;
 
     if (isLockedByClass) {
@@ -1415,7 +1426,7 @@
     const unlockedTotal = CATALOG.filter(m => isModuleUnlockedForStudent(m, st)).length;
 
     const banner = $('st-level-guard-banner');
-    banner.className = 'level-banner ' + (lvl === 'B2' ? 'b2' : 'b1');
+    banner.className = 'level-banner ' + (lvl === 'TOEIC' ? 'toeic' : (lvl === 'B2' ? 'b2' : 'b1'));
     banner.innerHTML = `
       <div>
         <i class="fa-solid fa-shield-halved"></i>
@@ -1654,6 +1665,7 @@
       if (a.classCode === classCode || a.classCode === 'ALL') return true;
       if (a.classCode === 'ALL_B1' && level === 'B1') return true;
       if (a.classCode === 'ALL_B2' && level === 'B2') return true;
+      if (a.classCode === 'ALL_TOEIC' && level === 'TOEIC') return true;
       return false;
     });
 
@@ -1882,7 +1894,8 @@
       <optgroup label="Giao hàng loạt theo Khóa">
         <option value="ALL_B1">Tất cả các lớp Khóa B1</option>
         <option value="ALL_B2">Tất cả các lớp Khóa B2</option>
-        <option value="ALL">Tất cả các lớp (học liệu B1 - B2)</option>
+        <option value="ALL_TOEIC">Tất cả các lớp Khóa TOEIC</option>
+        <option value="ALL">Tất cả các lớp (VSTEP B1 - B2)</option>
       </optgroup>
       <optgroup label="Lớp đã kết thúc">
         ${codes.filter(c => state.classMeta[c] && state.classMeta[c].active === false).map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (Khóa ${inferClassLevel(c)})</option>`).join('')}
@@ -1896,16 +1909,17 @@
     let targetLevel = 'BOTH';
     if (targetCls === 'ALL_B1') targetLevel = 'B1';
     else if (targetCls === 'ALL_B2') targetLevel = 'B2';
+    else if (targetCls === 'ALL_TOEIC') targetLevel = 'TOEIC';
     else if (targetCls !== 'ALL') targetLevel = inferClassLevel(targetCls);
 
     const eligible = CATALOG.filter((m) => {
-      if (targetLevel === 'BOTH') return m.level === 'BOTH';
-      return m.level === 'BOTH' || m.level === targetLevel;
+      if (targetLevel === 'BOTH') return m.level === 'BOTH' || m.level === 'ALL';
+      return canStudentAccess(m, targetLevel);
     });
 
     $('hw-site-select').innerHTML = eligible.map((m) => {
       const sk = getSkillMeta(m.skill);
-      const lvl = m.level === 'BOTH' ? 'B1-B2' : m.level;
+      const lvl = m.level === 'ALL' ? 'B1-B2-TOEIC' : (m.level === 'BOTH' ? 'B1-B2' : m.level);
       return `<option value="${esc(m.id)}">[${sk.short} • ${lvl}] ${esc(m.title)}</option>`;
     }).join('');
 
@@ -1985,9 +1999,9 @@
   function isKnownAllowedClass(cls) {
     if (!cls || EXCLUDED_CLASSES.has(cls)) return false;
     if (state.classMeta[cls] || state.rosters[cls]) return true;
-    // Cho phép các lớp mới chuẩn dạng CB..., B1..., B2..., ONB... (không nhận dạng rác ghép tên như MN-CB201, VY-ONB103)
+    // Cho phép các lớp mới chuẩn dạng CB..., B1..., B2..., ONB..., TOEIC..., TC..., TO...
     if (cls.includes('-')) return false;
-    return /^(CB|B1|B2|ONB)\d{2,4}$/i.test(cls);
+    return /^(CB|B1|B2|ONB|TOEIC|TC|TO)[A-Z0-9]{0,6}$/i.test(cls);
   }
 
   function editDistanceShort(a, b) {
@@ -2454,7 +2468,7 @@
         const targetStudents = (res.students || []).filter((st) => {
           if (!st || EXCLUDED_CLASSES.has(st.classCode) || EXCLUDED_STUDENT_KEYS.has(st.studentKey)) return false;
           const lvl = st.level || inferClassLevel(st.classCode);
-          return (aCls === 'ALL') || (aCls === 'ALL_B1' && lvl === 'B1') || (aCls === 'ALL_B2' && lvl === 'B2') || (aCls === st.classCode);
+          return (aCls === 'ALL') || (aCls === 'ALL_B1' && lvl === 'B1') || (aCls === 'ALL_B2' && lvl === 'B2') || (aCls === 'ALL_TOEIC' && lvl === 'TOEIC') || (aCls === st.classCode);
         });
 
         targetStudents.forEach((st) => {
@@ -2732,7 +2746,7 @@
         action: 'save_assignment',
         key: state.teacher.key,
         classCode,
-        level: classCode === 'ALL_B2' ? 'B2' : (classCode === 'ALL_B1' ? 'B1' : (classCode === 'ALL' ? 'BOTH' : inferClassLevel(classCode))),
+        level: classCode === 'ALL_TOEIC' ? 'TOEIC' : (classCode === 'ALL_B2' ? 'B2' : (classCode === 'ALL_B1' ? 'B1' : (classCode === 'ALL' ? 'BOTH' : inferClassLevel(classCode)))),
         title,
         siteId: mod.id,
         siteName: mod.siteName,
@@ -2767,14 +2781,14 @@
 
     wrap.innerHTML = assigns.map((a) => {
       const pct = a.totalTargets ? Math.round((a.doneCount / a.totalTargets) * 100) : 0;
-      const clsLabel = a.classCode === 'ALL' ? 'Tất cả lớp' : (a.classCode === 'ALL_B1' ? 'Tất cả B1' : (a.classCode === 'ALL_B2' ? 'Tất cả B2' : `Lớp ${a.classCode}`));
+      const clsLabel = a.classCode === 'ALL' ? 'Tất cả lớp' : (a.classCode === 'ALL_B1' ? 'Tất cả B1' : (a.classCode === 'ALL_B2' ? 'Tất cả B2' : (a.classCode === 'ALL_TOEIC' ? 'Tất cả TOEIC' : `Lớp ${a.classCode}`)));
       return `
         <div class="tc-hw-item">
           <div class="hw-card-top">
             <div>
               <div class="hw-title">${esc(a.title)}</div>
               <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
-                <span class="lvl-tag ${a.level === 'B2' ? 'B2' : (a.level === 'B1' ? 'B1' : 'BOTH')}">${esc(clsLabel)}</span>
+                <span class="lvl-tag ${a.level === 'TOEIC' ? 'TOEIC' : (a.level === 'B2' ? 'B2' : (a.level === 'B1' ? 'B1' : 'BOTH'))}">${esc(clsLabel)}</span>
                 <span class="hw-site-tag">${esc(getDisplaySiteTitle(a.siteId, a.siteName))}</span>
                 ${a.dueDate ? `<span class="hw-ribbon">Hạn: ${esc(a.dueDate)}</span>` : ''}
               </div>
@@ -2897,9 +2911,10 @@
             ${c.note ? `<div style="font-size:0.72rem; color:var(--text-muted);">${esc(c.note)}</div>` : ''}
           </td>
           <td>
-            <select id="${lvlSelectId}" class="form-control sm" style="min-width:78px;">
+            <select id="${lvlSelectId}" class="form-control sm" style="min-width:86px;">
               <option value="B1" ${c.level === 'B1' ? 'selected' : ''}>B1</option>
               <option value="B2" ${c.level === 'B2' ? 'selected' : ''}>B2</option>
+              <option value="TOEIC" ${c.level === 'TOEIC' ? 'selected' : ''}>TOEIC</option>
             </select>
           </td>
           <td>
@@ -2970,10 +2985,11 @@
         const cls = btn.getAttribute('data-copy-clspw');
         const item = list.find(x => x.classCode === cls);
         if (!item) return;
+        const courseLabel = item.level === 'TOEIC' ? 'Khóa TOEIC' : `Khóa VSTEP ${item.level}`;
         const msg =
-          `🎓 THÔNG TIN ĐĂNG NHẬP E-LEARNING PROFILE – LỚP ${item.classCode} (KHÓA ${item.level})\n` +
+          `🎓 THÔNG TIN ĐĂNG NHẬP E-LEARNING PROFILE – LỚP ${item.classCode} (${courseLabel.toUpperCase()})\n` +
           `🌐 Link học tập: ${CFG.PORTAL_URL}\n` +
-          `📘 Chọn khóa: Khóa VSTEP ${item.level}\n` +
+          `📘 Chọn khóa: ${courseLabel}\n` +
           `🏫 Mã lớp: ${item.classCode}\n` +
           `🔑 Mật khẩu lớp: ${item.password}\n` +
           `📧 Nhập đúng Họ tên & Email cá nhân của em (lần đầu nhập để kích hoạt hồ sơ riêng).\n` +
@@ -3204,7 +3220,7 @@
   // ---------- TEACHER ALL WEBSITES LIBRARY ----------
   function matchesTeacherLevelFilter(mod, levelFilter) {
     if (!levelFilter || levelFilter === 'ALL') return true;
-    return mod.level === levelFilter || mod.level === 'BOTH';
+    return canStudentAccess(mod, levelFilter);
   }
 
   function renderTeacherLibrarySkills() {
@@ -3340,12 +3356,15 @@
       $('student-login-form').classList.add('hidden');
     });
 
-    // Level picker B1 / B2
-    ['pick-level-b1', 'pick-level-b2'].forEach((id) => {
-      $(id).addEventListener('click', () => {
-        state.selectedLevel = $(id).getAttribute('data-level');
+    // Level picker B1 / B2 / TOEIC
+    ['pick-level-b1', 'pick-level-b2', 'pick-level-toeic'].forEach((id) => {
+      const btn = $(id);
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        state.selectedLevel = btn.getAttribute('data-level');
         $('pick-level-b1').classList.toggle('active', state.selectedLevel === 'B1');
         $('pick-level-b2').classList.toggle('active', state.selectedLevel === 'B2');
+        if ($('pick-level-toeic')) $('pick-level-toeic').classList.toggle('active', state.selectedLevel === 'TOEIC');
         updateLoginClassPlaceholder();
       });
     });

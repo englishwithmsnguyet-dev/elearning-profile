@@ -322,16 +322,16 @@ window.LEARNING_CATALOG = [
     storageKeys: ['pair:vstep_student_name|vstep_student_class']
   },
 
-  // ===================== FOUNDATION (1) =====================
+  // ===================== FOUNDATION (1 – DÀNH CHO B1, B2 & TOEIC) =====================
   {
     id: 'pronunciation',
     siteName: 'PRONUNCIATION',
     title: 'NGỮ ÂM CHUẨN IPA (PRONUNCIATION)',
     subtitle: 'Học chuẩn 44 âm IPA, trọng âm và luyện phát âm với audio trực quan của Miss Nguyệt.',
     skill: 'foundation',
-    level: 'BOTH',
+    level: 'ALL',
     url: 'https://englishwithmsnguyet-dev.github.io/pronunciation/',
-    tags: ['pronunciation', 'ngu am', 'ipa', 'phat am', 'nen tang'],
+    tags: ['pronunciation', 'ngu am', 'ipa', 'phat am', 'nen tang', 'toeic'],
     storageKeys: ['pair:miss_nguyet_student_name|']
   },
 
@@ -394,6 +394,53 @@ window.LEARNING_CATALOG = [
     level: 'BOTH',
     url: 'https://englishwithmsnguyet-dev.github.io/vstepmocktests/',
     tags: ['mock test', 'thi thu', 'full', '4 ky nang', 'vstep'],
+    storageKeys: ['pair:vstep_student_name|vstep_student_class']
+  },
+
+  // ===================== KHÓA TOEIC (CHỈ HỌC VIÊN TOEIC ĐƯỢC VÀO) =====================
+  {
+    id: 'toeiclistening',
+    siteName: 'TOEIC LISTENING',
+    title: 'TOEIC LISTENING',
+    subtitle: 'Luyện nghe TOEIC theo từng phần chuẩn định dạng đề thi, rèn phản xạ & bẫy nghe thực tế.',
+    skill: 'listening',
+    level: 'TOEIC',
+    url: 'https://englishwithmsnguyet-dev.github.io/toeiclistening/',
+    tags: ['toeic', 'listening', 'nghe', 'toeic listening'],
+    storageKeys: ['pair:vstep_student_name|vstep_student_class']
+  },
+  {
+    id: 'toeicreadingpart5',
+    siteName: 'TOEIC READING PART 5',
+    title: 'TOEIC READING',
+    subtitle: 'Luyện đọc hiểu & ngữ pháp TOEIC Part 5 trọng tâm kèm giải thích chi tiết từng câu hỏi.',
+    skill: 'reading',
+    level: 'TOEIC',
+    url: 'https://englishwithmsnguyet-dev.github.io/toeicreadingpart5/',
+    tags: ['toeic', 'reading', 'doc hieu', 'part 5', 'toeic reading'],
+    storageKeys: ['pair:vstep_student_name|vstep_student_class']
+  },
+  {
+    id: 'toeicwriting',
+    siteName: 'TOEIC WRITING',
+    title: 'TOEIC WRITING',
+    subtitle: 'Phòng thực hành TOEIC Writing chuẩn khung chấm điểm, rèn viết câu & email chuyên nghiệp.',
+    skill: 'writing',
+    level: 'TOEIC',
+    url: 'https://englishwithmsnguyet-dev.github.io/toeicwriting/',
+    tags: ['toeic', 'writing', 'viet', 'toeic writing'],
+    storageKeys: ['pair:vstep_student_name|vstep_student_class']
+  },
+  {
+    id: 'toeicplacementtest',
+    siteName: 'TOEIC PLACEMENT TEST',
+    title: 'TOEIC PLACEMENT TEST',
+    subtitle: 'Bài kiểm tra đầu vào TOEIC đánh giá chính xác trình độ hiện tại và định hướng lộ trình học.',
+    skill: 'mocktest',
+    skills: ['mocktest'],
+    level: 'TOEIC',
+    url: 'https://englishwithmsnguyet-dev.github.io/toeicplacementtest/',
+    tags: ['toeic', 'placement test', 'thi thu', 'dau vao', 'kiem tra'],
     storageKeys: ['pair:vstep_student_name|vstep_student_class']
   }
 ];

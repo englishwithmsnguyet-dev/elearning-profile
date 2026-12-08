@@ -431,8 +431,8 @@ html, body {
 
 .level-picker {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
 }
 .level-tile {
   font-family: inherit;
@@ -458,8 +458,9 @@ html, body {
 }
 .level-b1 .lt-badge { background: #d1fae5; color: #065f46; }
 .level-b2 .lt-badge { background: #ede9fe; color: #5b21b6; }
-.level-tile .lt-title { font-size: 0.92rem; font-weight: 800; color: var(--text-main); }
-.level-tile .lt-sub { font-size: 0.74rem; color: var(--text-muted); }
+.level-toeic .lt-badge { background: #ffedd5; color: #c2410c; }
+.level-tile .lt-title { font-size: 0.9rem; font-weight: 800; color: var(--text-main); }
+.level-tile .lt-sub { font-size: 0.72rem; color: var(--text-muted); line-height: 1.35; }
 
 .level-b1.active {
   background: var(--emerald-soft);
@@ -470,6 +471,11 @@ html, body {
   background: var(--violet-soft);
   border-color: var(--violet);
   box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.14);
+}
+.level-toeic.active {
+  background: #fff7ed;
+  border-color: #ea580c;
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.16);
 }
 
 .email-status-pill {
@@ -893,6 +899,7 @@ html, body {
 }
 .level-banner.b1 { background: var(--emerald-soft); border: 1.5px solid #a7f3d0; color: #065f46; }
 .level-banner.b2 { background: var(--violet-soft); border: 1.5px solid #ddd6fe; color: #5b21b6; }
+.level-banner.toeic { background: #fff7ed; border: 1.5px solid #fed7aa; color: #9a3412; }
 
 .catalog-toolbar {
   display: flex;
@@ -1072,7 +1079,9 @@ html, body {
 }
 .lvl-tag.B1 { background: #d1fae5; color: #065f46; }
 .lvl-tag.B2 { background: #ede9fe; color: #5b21b6; }
+.lvl-tag.TOEIC { background: #ffedd5; color: #c2410c; }
 .lvl-tag.BOTH { background: #e0f2fe; color: #075985; }
+.lvl-tag.ALL { background: #e0f2fe; color: #075985; }
 .hw-ribbon {
   font-size: 0.7rem;
   font-weight: 800;
