@@ -42,7 +42,7 @@ window.DEFAULT_ROSTERS = {
     'Nguyễn Quốc Khải', 'Đoàn Nguyễn Đình Khang', 'Lê Nguyễn Gia Khánh', 'Nguyễn Hữu Khánh', 'Hồ Thị Ngọc Lan',
     'Trần Thị Hồng Lỉnh', 'Võ Thị Triệu Minh', 'Hứa Đình Nghi', 'Võ Thị Bảo Ngọc',
     'Lê Tiến Phát', 'Nguyễn Hoàng Thông', 'Nguyễn Kim Tiền', 'Lê Thị Bảo Trân', 'Võ Thị Diễm Trinh',
-    'Nguyễn Tấn Trung', 'Đặng Nguyễn Khánh Uyên', 'Nguyễn Thị Chúc Yến'
+    'Nguyễn Tiến Trung', 'Đặng Nguyễn Khánh Uyên', 'Nguyễn Thị Chúc Yến'
   ],
   CB210: [
     'Nguyễn Võ Thành Đạt', 'Nguyễn Cao Kỳ Duyên', 'Đào Ngọc Hân',

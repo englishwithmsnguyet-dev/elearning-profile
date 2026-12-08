@@ -83,6 +83,9 @@
     'CB213|le thi tu trinh',
     'CB213|tran ngoc vinh'
   ]);
+  const STUDENT_NAME_ALIASES = {
+    'B212|nguyen tan trung': 'Nguyễn Tiến Trung'
+  };
 
   // ==========================================================================
   // UTILITIES
@@ -589,8 +592,10 @@
           const seenSlugs = new Set();
           const mergedRoster = [];
           const pushRosterName = (rawName) => {
-            const name = String(rawName || '').replace(/\s+/g, ' ').trim();
+            let name = String(rawName || '').replace(/\s+/g, ' ').trim();
             if (!name) return;
+            const aliasHit = STUDENT_NAME_ALIASES[code + '|' + slugKey(name)];
+            if (aliasHit) name = aliasHit;
             const slug = slugKey(name);
             if (!slug || seenSlugs.has(slug)) return;
             if (EXCLUDED_STUDENT_KEYS.has(code + '|' + slug)) return;
@@ -2055,6 +2060,10 @@
         return null;
       }
     }
+
+    // Chuẩn hóa tên sửa chính tả chính thức (vd: Nguyễn Tấn Trung -> Nguyễn Tiến Trung)
+    const aliasName = STUDENT_NAME_ALIASES[cls + '|' + slugKey(name)];
+    if (aliasName) name = aliasName;
 
     // Khớp chuẩn chính tả nếu có trong danh sách lớp sẵn có (kể cả lỗi gõ thiếu 1 ký tự như "Võ Thị ảo Ngọc" -> "Võ Thị Bảo Ngọc")
     const roster = state.rosters[cls] || [];
