@@ -72,6 +72,38 @@
       .toLowerCase();
   }
 
+  function normSiteTok(str) {
+    return stripTones(str).replace(/[^a-z0-9]/g, '');
+  }
+
+  function getFriendlySiteTitle(siteId, rawSiteName) {
+    var catalog = [];
+    if (typeof liveState.getCatalog === 'function') {
+      try { catalog = liveState.getCatalog() || []; } catch (_) {}
+    }
+    if (!catalog.length && Array.isArray(window.LEARNING_CATALOG)) {
+      catalog = window.LEARNING_CATALOG;
+    }
+    var idStr = String(siteId || '').trim();
+    var rawStr = String(rawSiteName || '').trim();
+    var idTok = normSiteTok(idStr);
+    var rawTok = normSiteTok(rawStr);
+    for (var i = 0; i < catalog.length; i++) {
+      var m = catalog[i];
+      if (!m) continue;
+      if ((idStr && (m.id === idStr || m.siteId === idStr)) ||
+          (rawTok && normSiteTok(m.siteName) === rawTok) ||
+          (rawTok && normSiteTok(m.id) === rawTok) ||
+          (idTok && normSiteTok(m.id) === idTok)) {
+        if (/^SPEAKING PART 0?\d/i.test(m.title || '') && (m.level === 'B1' || m.level === 'B2') && !/\bB[12]\b/.test(m.title || '')) {
+          return m.title + ' (' + m.level + ')';
+        }
+        return m.title || rawStr || idStr;
+      }
+    }
+    return rawStr || idStr;
+  }
+
   function formatDuration(sec) {
     var s = Math.max(0, Math.floor(Number(sec) || 0));
     var h = Math.floor(s / 3600);
@@ -201,7 +233,7 @@
         if (st.tabVisible !== false && !(st.tabSwitchCount > 0)) return false;
       }
       if (q) {
-        var hay = stripTones([st.studentName, st.classCode, st.siteName, st.content].join(' '));
+        var hay = stripTones([st.studentName, st.classCode, st.siteName, getFriendlySiteTitle(st.siteId, st.siteName), st.content].join(' '));
         if (hay.indexOf(q) === -1) return false;
       }
       return true;
@@ -631,8 +663,8 @@
     allStudents.forEach(function (st) {
       var sid = st.siteId || 'unknown';
       siteCounts[sid] = (siteCounts[sid] || 0) + 1;
-      if (!siteNames[sid] || st.siteName) {
-        siteNames[sid] = siteNames[sid] || st.siteName || sid;
+      if (!siteNames[sid]) {
+        siteNames[sid] = getFriendlySiteTitle(st.siteId, st.siteName) || sid;
       }
     });
 
@@ -906,7 +938,7 @@
               '<span class="live-skill-pill ' + sk.cls + '">' + sk.icon + ' ' + esc(sk.label) + '</span>' +
             '</div>' +
             '<div class="live-ins-meta">' +
-              '<span><i class="fa-solid fa-globe"></i> <strong>' + esc(st.siteName || st.siteId) + '</strong></span>' +
+              '<span><i class="fa-solid fa-globe"></i> <strong>' + esc(getFriendlySiteTitle(st.siteId, st.siteName)) + '</strong></span>' +
               '<span><i class="fa-solid fa-book-open"></i> ' + esc(st.content || 'Đang mở trang học') + '</span>' +
               '<span><i class="fa-solid fa-laptop"></i> ' + esc(st.device || 'Thiết bị') + '</span>' +
             '</div>' +
@@ -967,7 +999,7 @@
               '<strong>' + esc(st.studentName) + '</strong>' +
               '<span class="live-class-pill sm">' + esc(st.classCode || 'Chưa rõ') + '</span>' +
             '</div>' +
-            '<div class="live-wall-sub">' + sk.icon + ' ' + esc(st.siteName || st.siteId) + ' • ' + esc(st.content || '') + '</div>' +
+            '<div class="live-wall-sub">' + sk.icon + ' ' + esc(getFriendlySiteTitle(st.siteId, st.siteName)) + ' • ' + esc(st.content || '') + '</div>' +
           '</div>' +
           '<div class="live-wall-right">' +
             '<span class="live-wall-time">' + formatDuration(getLiveDurationSec(st)) + '</span>' +
@@ -1117,7 +1149,7 @@
               '</span>' +
               '<span class="live-class-pill sm">' + esc(st.classCode || 'Chưa rõ') + '</span>' +
             '</div>' +
-            '<div class="live-st-site">' + sk.icon + ' ' + esc(st.siteName || st.siteId) + '</div>' +
+            '<div class="live-st-site">' + sk.icon + ' ' + esc(getFriendlySiteTitle(st.siteId, st.siteName)) + '</div>' +
             '<div class="live-st-bottom">' +
               '<span class="live-st-metrics">' +
                 (isAway
