@@ -2043,6 +2043,7 @@
   function extractCleanIdentity(rawName, rawClass) {
     let name = String(rawName || '').replace(/\s+/g, ' ').trim();
     let cls = String(rawClass || '').replace(/^(LỚP|LOP|CLASS)\s*/i, '').replace(/\s+/g, '').toUpperCase().trim();
+    if (cls === 'TOEIC2026' || cls === 'TOEIC@2026') cls = 'TOEIC';
 
     // Nhận diện dữ liệu rác từ Google Form cũ dạng: "[BÀI LUYỆN TẬP...]: Học viên Lê Thị Bảo Trân (Lớp B212) | [CHỦ ĐỀ]: ..."
     const combined = `${name} ${rawClass || ''}`;
