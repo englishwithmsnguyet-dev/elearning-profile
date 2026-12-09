@@ -65,7 +65,7 @@ window.DEFAULT_ROSTERS = {
     'Trần Phạm Phương Uyên', 'Trần Ngô Mỹ Vy'
   ],
   TOEIC: [
-    'Nguyễn Hoàng Caty', 'Lương Thị Yến Nhi', 'Phạm Thị Hồng Phấn'
+    'Nguyễn Hoàng Caty', 'Lương Thị Yến Nhi', 'Phạm Thị Hồng Phấn', 'Phạm Thị Thu Trang'
   ]
 };
 
