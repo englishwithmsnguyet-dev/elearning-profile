@@ -20,8 +20,9 @@ window.CLASS_META = {
   CB213: { code: 'CB213', level: 'B1', active: true,  schedule: 'Khóa B1' },
   CB219: { code: 'CB219', level: 'B1', active: true,  schedule: 'Tối 2-4-6 • 20h15 - 21h45' },
   CB220: { code: 'CB220', level: 'B1', active: true,  schedule: 'Tối 2-4-6 • 18h30 - 20h00' },
-  B212:  { code: 'B212',  level: 'B2', active: true,  schedule: 'Tối 3-5-7 • Khóa B2' },
-  ONB103:{ code: 'ONB103',level: 'B1', active: true,  schedule: 'Khóa B1 Online' }
+  B212:  { code: 'B212',  level: 'B2',    active: true,  schedule: 'Tối 3-5-7 • Khóa B2' },
+  ONB103:{ code: 'ONB103',level: 'B1',    active: true,  schedule: 'Khóa B1 Online' },
+  TOEIC: { code: 'TOEIC', level: 'TOEIC', active: true,  schedule: 'Khóa TOEIC' }
 };
 
 window.DEFAULT_ROSTERS = {
@@ -62,6 +63,9 @@ window.DEFAULT_ROSTERS = {
     'Lê Huỳnh Diễm My', 'Nguyễn Thị Ngọc Mỹ', 'Huỳnh Thị Kim Ngân',
     'Trần Thị Kim Ngân', 'Nguyễn Thị Tiểu Phụng', 'Trần Yến Phụng',
     'Trần Phạm Phương Uyên', 'Trần Ngô Mỹ Vy'
+  ],
+  TOEIC: [
+    'Phạm Thị Hồng Phấn'
   ]
 };
 

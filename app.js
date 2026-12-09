@@ -348,8 +348,8 @@
 
   function inferClassLevel(code) {
     const c = String(code || '').toUpperCase().trim();
-    if (state.classMeta[c] && state.classMeta[c].level) return state.classMeta[c].level;
     if (/^(TOEIC|TC|TO)/i.test(c)) return 'TOEIC';
+    if (state.classMeta[c] && state.classMeta[c].level) return state.classMeta[c].level;
     return /^B2/i.test(c) ? 'B2' : 'B1';
   }
 
@@ -758,6 +758,15 @@
       return;
     }
 
+    const expectedClassLevel = inferClassLevel(classCode);
+    if (level !== expectedClassLevel) {
+      showLoginError(
+        'student-login-error',
+        `Lớp ${classCode} thuộc Khóa ${expectedClassLevel}, không thuộc Khóa ${level}. Vui lòng chọn đúng Khóa học!`
+      );
+      return;
+    }
+
     const btn = $('btn-student-submit');
     const confirmBtn = $('btn-confirm-register-email');
     btn.disabled = true;
@@ -787,7 +796,10 @@
       if (res.ok && res.student) {
         hideFirstLoginConfirm();
         state.mode = 'student';
-        state.student = Object.assign({}, res.student, { classPassword });
+        const effectiveLevel = /^(TOEIC|TC|TO)/i.test(res.student.classCode || classCode)
+          ? 'TOEIC'
+          : (res.student.level || inferClassLevel(classCode));
+        state.student = Object.assign({}, res.student, { level: effectiveLevel, classPassword });
         writeStudentSSO(state.student);
         showToast(
           res.isNew
@@ -1087,7 +1099,10 @@
         }
         state.studentProfile = res;
         if (res.student) {
-          if (res.student.level) state.student.level = res.student.level;
+          const effLvl = /^(TOEIC|TC|TO)/i.test(res.student.classCode || state.student.classCode)
+            ? 'TOEIC'
+            : (res.student.level || state.student.level);
+          if (effLvl) state.student.level = effLvl;
           state.student.allowedSites = res.student.allowedSites || 'ALL';
           writeStudentSSO(state.student);
         }
@@ -1965,6 +1980,7 @@
         }
         // Đồng bộ danh sách lớp mới từ MatKhauLop vào dropdown toàn hệ thống (trước khi lọc dữ liệu học viên)
         (res.classPasswords || []).forEach((cp) => {
+          if (/^(TOEIC|TC|TO)/i.test(cp.classCode || '')) cp.level = 'TOEIC';
           if (!state.rosters[cp.classCode]) state.rosters[cp.classCode] = [];
           state.classMeta[cp.classCode] = {
             code: cp.classCode,
