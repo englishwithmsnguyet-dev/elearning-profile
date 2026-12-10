@@ -181,19 +181,25 @@
     tryNext();
   }
 
+  function getVietnameseSortKey(name) {
+    var clean = String(name || '').trim().replace(/\s+/g, ' ');
+    if (!clean) return '';
+    var parts = clean.split(' ');
+    var given = parts[parts.length - 1] || '';
+    return given + ' ' + clean;
+  }
+
   function getStudentList() {
     var arr = Object.keys(liveState.students).map(function (k) {
       return liveState.students[k];
     });
-    // Sắp xếp: ưu tiên đang gõ -> đang rời tab -> vừa cập nhật gần nhất
+    // Sắp xếp cố định theo tên học viên (A-Z tiếng Việt) để thẻ không nhảy vị trí khi nhiều bạn cùng gõ
     arr.sort(function (a, b) {
-      var aAway = a.tabVisible === false ? 1 : 0;
-      var bAway = b.tabVisible === false ? 1 : 0;
-      if (aAway !== bAway) return bAway - aAway;
-      var aTyp = isStudentCurrentlyTyping(a) ? 1 : 0;
-      var bTyp = isStudentCurrentlyTyping(b) ? 1 : 0;
-      if (aTyp !== bTyp) return bTyp - aTyp;
-      return (b.updatedAt || 0) - (a.updatedAt || 0);
+      var ka = getVietnameseSortKey(a.studentName);
+      var kb = getVietnameseSortKey(b.studentName);
+      var cmp = ka.localeCompare(kb, 'vi', { sensitivity: 'base' });
+      if (cmp !== 0) return cmp;
+      return String(a.sessionId || '').localeCompare(String(b.sessionId || ''));
     });
     return arr;
   }
