@@ -141,6 +141,46 @@
     return s;
   }
 
+  function fixLegacyLogTimestamp(rawTs, siteName, rawContextText) {
+    const s = String(rawTs == null ? '' : rawTs).trim();
+    if (!s) return s;
+    const isLegacySite = /vstep\s*websites\s*-\s*miss\s*nguyet/i.test(String(siteName || ''))
+      || String(rawContextText || '').length > 60;
+    if (!isLegacySite) return s;
+
+    const mTs = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(.*)$/);
+    if (!mTs) return s;
+    const p1 = Number(mTs[1]);
+    const p2 = Number(mTs[2]);
+    const yyyy = mTs[3];
+    const rest = mTs[4] || '';
+
+    // 1. Nếu nội dung Form cũ có ghi rõ ngày kiểu Việt Nam (vd: "THỜI GIAN: 15:29:15 12/11/2026")
+    const ctx = String(rawContextText || '');
+    const mEmb = ctx.match(/(?:THỜI\s*GIAN|THỜI\s*ĐIỂM\s*NỘP|NGÀY)[^\d\n]{0,20}(?:\d{1,2}:\d{2}(?::\d{2})?\s+)?(\d{1,2})\/(\d{1,2})\/(20\d{2})/i)
+      || ctx.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);
+    if (mEmb) {
+      const ed = Number(mEmb[1]);
+      const em = Number(mEmb[2]);
+      const ey = mEmb[3];
+      if (ed >= 1 && ed <= 31 && em >= 1 && em <= 12 && ey === yyyy) {
+        if (p1 === em && p2 === ed && ed !== em) {
+          return `${String(ed).padStart(2, '0')}/${String(em).padStart(2, '0')}/${ey}${rest}`;
+        }
+        if (p1 === ed && p2 === em) {
+          return s;
+        }
+      }
+    }
+
+    // 2. Các dòng Form cũ "VSTEP WEBSITES - MISS NGUYET" ngày 12/11/2026 từng bị Google Sheet lưu kiểu Mỹ thành 11/12/2026
+    if (/vstep\s*websites\s*-\s*miss\s*nguyet/i.test(String(siteName || '')) && p1 === 11 && p2 === 12 && yyyy === '2026') {
+      return `12/11/2026${rest}`;
+    }
+
+    return s;
+  }
+
   function parseFlexibleTsMs(raw) {
     const s = String(raw == null ? '' : raw).trim();
     if (!s) return 0;
@@ -152,13 +192,17 @@
       const hh = Number(m[4] || 0);
       const mm = Number(m[5] || 0);
       const ss = Number(m[6] || 0);
-      const maxFuture = Date.now() + 24 * 3600 * 1000;
-      const cands = [];
-      if (b >= 1 && b <= 12 && a >= 1 && a <= 31) cands.push(new Date(y, b - 1, a, hh, mm, ss).getTime());
-      if (a >= 1 && a <= 12 && b >= 1 && b <= 31) cands.push(new Date(y, a - 1, b, hh, mm, ss).getTime());
-      const valid = cands.filter(t => !isNaN(t) && t <= maxFuture);
-      if (valid.length) return Math.max.apply(null, valid);
-      if (cands.length) return cands[0];
+      const maxFuture = Date.now() + 10 * 60 * 1000;
+      const vnMs = (b >= 1 && b <= 12 && a >= 1 && a <= 31)
+        ? new Date(y, b - 1, a, hh, mm, ss).getTime()
+        : NaN;
+      const usMs = (a >= 1 && a <= 12 && b >= 1 && b <= 31)
+        ? new Date(y, a - 1, b, hh, mm, ss).getTime()
+        : NaN;
+      if (!isNaN(vnMs) && vnMs <= maxFuture) return vnMs;
+      if (!isNaN(usMs) && usMs <= maxFuture) return usMs;
+      if (!isNaN(vnMs)) return vnMs;
+      if (!isNaN(usMs)) return usMs;
     }
     const dt = new Date(s);
     return isNaN(dt.getTime()) ? 0 : dt.getTime();
@@ -1077,8 +1121,9 @@
         if (Array.isArray(res.logs)) {
           res.logs.forEach((l) => {
             if (!l) return;
-            if (l.startTime) l.startTime = formatDisplayVnDateTime(l.startTime);
-            if (l.lastSeen) l.lastSeen = formatDisplayVnDateTime(l.lastSeen);
+            const ctx = String(l.content || '');
+            if (l.startTime) l.startTime = formatDisplayVnDateTime(fixLegacyLogTimestamp(l.startTime, l.siteName, ctx));
+            if (l.lastSeen) l.lastSeen = formatDisplayVnDateTime(fixLegacyLogTimestamp(l.lastSeen, l.siteName, ctx));
           });
         }
         if (Array.isArray(res.submissions)) {
@@ -2254,6 +2299,20 @@
       const clean = extractCleanIdentity(s.studentName, s.classCode);
       if (!clean) return; // Loại bỏ dòng rác không hợp lệ làm vỡ bảng
 
+      const rawCtx = `${s.studentName || ''} ${s.classCode || ''}`;
+      const fixedLogs = Array.isArray(s.logs)
+        ? s.logs.map((l) => {
+            if (!l) return l;
+            const lCtx = `${rawCtx} ${l.content || ''}`;
+            return Object.assign({}, l, {
+              startTime: l.startTime ? fixLegacyLogTimestamp(l.startTime, l.siteName, lCtx) : l.startTime,
+              lastSeen: l.lastSeen ? fixLegacyLogTimestamp(l.lastSeen, l.siteName, lCtx) : l.lastSeen
+            });
+          })
+        : [];
+      const primarySite = (fixedLogs[0] && fixedLogs[0].siteName) || (Array.isArray(s.websites) && s.websites[0] && s.websites[0].siteName) || '';
+      const fixedLatestSeen = s.latestSeen ? fixLegacyLogTimestamp(s.latestSeen, primarySite, rawCtx) : s.latestSeen;
+
       const key = clean.studentKey;
       if (!mergedMap[key]) {
         mergedMap[key] = Object.assign({}, s, {
@@ -2264,8 +2323,9 @@
           sessions: Number(s.sessions) || 0,
           activeDays: Number(s.activeDays) || 0,
           totalMinutes: Math.round((Number(s.totalMinutes) || 0) * 10) / 10,
+          latestSeen: fixedLatestSeen,
           websites: Array.isArray(s.websites) ? s.websites.slice() : [],
-          logs: Array.isArray(s.logs) ? s.logs.slice() : [],
+          logs: fixedLogs,
           submissions: Array.isArray(s.submissions) ? s.submissions.slice() : [],
           feedbacks: Array.isArray(s.feedbacks) ? s.feedbacks.slice() : []
         });
@@ -2277,12 +2337,12 @@
         dst.totalMinutes = Math.round((dst.totalMinutes + (Number(s.totalMinutes) || 0)) * 10) / 10;
         if (!dst.email && s.email) dst.email = s.email;
         if (!dst.lastLogin && s.lastLogin) dst.lastLogin = s.lastLogin;
-        if (s.latestSeen && s.latestSeen !== '—') {
-          if (!dst.latestSeen || dst.latestSeen === '—' || parseFlexibleTsMs(s.latestSeen) > parseFlexibleTsMs(dst.latestSeen)) {
-            dst.latestSeen = s.latestSeen;
+        if (fixedLatestSeen && fixedLatestSeen !== '—') {
+          if (!dst.latestSeen || dst.latestSeen === '—' || parseFlexibleTsMs(fixedLatestSeen) > parseFlexibleTsMs(dst.latestSeen)) {
+            dst.latestSeen = fixedLatestSeen;
           }
         }
-        if (Array.isArray(s.logs)) dst.logs = dst.logs.concat(s.logs).slice(0, 60);
+        if (fixedLogs.length) dst.logs = dst.logs.concat(fixedLogs).slice(0, 120);
         if (Array.isArray(s.submissions)) dst.submissions = dst.submissions.concat(s.submissions).slice(0, 30);
         if (Array.isArray(s.feedbacks) && !dst.feedbacks.length) dst.feedbacks = s.feedbacks;
         if (Array.isArray(s.websites)) {
@@ -2354,7 +2414,7 @@
       const droppedStaleLogs = inWindowLogs.length !== formattedLogs.length;
       st.logs = inWindowLogs;
 
-      if (droppedStaleLogs && rawLogs.length < 60) {
+      if (droppedStaleLogs && rawLogs.length < 120) {
         const daySet = new Set();
         const siteMap = {};
         let totalMins = 0;
