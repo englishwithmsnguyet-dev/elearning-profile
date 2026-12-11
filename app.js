@@ -173,9 +173,11 @@
       }
     }
 
-    // 2. Các dòng Form cũ "VSTEP WEBSITES - MISS NGUYET" ngày 12/11/2026 từng bị Google Sheet lưu kiểu Mỹ thành 11/12/2026
-    if (/vstep\s*websites\s*-\s*miss\s*nguyet/i.test(String(siteName || '')) && p1 === 11 && p2 === 12 && yyyy === '2026') {
-      return `12/11/2026${rest}`;
+    // 2. Các dòng Form cũ "VSTEP WEBSITES - MISS NGUYET" ngày 12 các tháng 7, 8, 9, 10, 11/2026
+    // từng bị Google Sheet lưu kiểu Mỹ MM/DD/YYYY thành 07/12, 08/12, 09/12, 10/12, 11/12/2026
+    // (đã đối chiếu toàn bộ 485/485 dòng thuộc 12/07, 12/08, 12/09, 12/10, 12/11/2026; hệ thống cũ dừng ghi từ 05/12/2026)
+    if (/vstep\s*websites\s*-\s*miss\s*nguyet/i.test(String(siteName || '')) && p1 >= 7 && p1 <= 11 && p2 === 12 && yyyy === '2026') {
+      return `12/${String(p1).padStart(2, '0')}/2026${rest}`;
     }
 
     return s;
