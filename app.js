@@ -52,7 +52,12 @@
     tcAccClass: 'ALL',
     tcLibLevel: 'ALL',
     tcLibSkill: 'all',
-    tcLibSearch: ''
+    tcLibSearch: '',
+    tcLastSyncedAt: '',
+    tcSyncInFlight: false,
+    homeworkSourceStudents: null,
+    homeworkSourceUpdatedAt: 0,
+    homeworkSourceInFlight: false
   };
 
   // ==========================================================================
@@ -290,6 +295,150 @@
     return m ? Number(m[1]) : null;
   }
 
+  function extractPracticeNumbers(str) {
+    const s = stripTones(str);
+    const out = [];
+    const re = /\b(?:practice|lesson|unit|bai|phan|part)\s*0*(\d{1,3})\b/g;
+    let m;
+    while ((m = re.exec(s)) !== null) {
+      out.push({ kind: m[0].split(/\s+/)[0], num: Number(m[1]) });
+    }
+    return out;
+  }
+
+  const GRAMMAR_TOPIC_RULES = [
+    { key: 'dai_tu', kws: ['dai tu', 'pronoun'] },
+    { key: 'danh_tu', kws: ['danh tu', 'noun'] },
+    { key: 'dong_tu', kws: ['dong tu', 'verb'] },
+    { key: 'tinh_tu', kws: ['tinh tu', 'adjective'] },
+    { key: 'trang_tu', kws: ['trang tu', 'adverb'] },
+    { key: 'gioi_tu', kws: ['gioi tu', 'preposition'] },
+    { key: 'lien_tu', kws: ['lien tu', 'conjunction'] },
+    { key: 'mao_tu', kws: ['mao tu', 'article'] },
+    { key: 'bi_dong', kws: ['bi dong', 'passive'] },
+    { key: 'quan_he', kws: ['menh de quan he', 'relative clause', 'relative'] },
+    { key: 'dieu_kien', kws: ['cau dieu kien', 'conditional'] },
+    { key: 'so_sanh', kws: ['so sanh', 'comparison', 'comparative', 'superlative'] },
+    { key: 'tong_on', kws: ['tong on', 'review'] }
+  ];
+
+  function detectGrammarTopics(str) {
+    const s = stripTones(str);
+    const hits = [];
+    GRAMMAR_TOPIC_RULES.forEach((r) => {
+      if (r.kws.some((kw) => s.includes(kw))) hits.push(r);
+    });
+    return hits;
+  }
+
+  const ESSAY_STOPWORDS = new Set([
+    'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'about', 'their', 'there',
+    'people', 'young', 'should', 'would', 'could', 'more', 'most', 'some', 'many', 'very',
+    'have', 'been', 'being', 'will', 'than', 'what', 'when', 'where', 'which', 'while',
+    'dang', 'de', 'so', 'bai', 'luan', 'viet', 'task', 'essay', 'vstep', 'level', 'b1', 'b2',
+    'cua', 'cho', 'voi', 'trong', 'ngay', 'nay', 'nhung', 'nguoi', 'cac', 'mot', 'nhieu', 'hay', 'khong', 'nen'
+  ]);
+
+  function getMeaningfulWords(str) {
+    return stripTones(str)
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 2 && !ESSAY_STOPWORDS.has(w));
+  }
+
+  function resolveEssayTopicsForAssignment(asg) {
+    const idx = Array.isArray(window.ESSAY_TOPIC_INDEX) ? window.ESSAY_TOPIC_INDEX : [];
+    if (!idx.length) return [];
+    const siteTok = normalizeSiteToken(asg.siteName || asg.siteId || '');
+    if (!siteTok.includes('vietluanpractice') && !siteTok.includes('vstepwritingpractice')) return [];
+
+    const rawTitle = stripTones(asg.title || '');
+    if (!rawTitle) return [];
+
+    const catM = rawTitle.match(/\bdang\s*0*([1-4])\b/);
+    const catNum = catM ? Number(catM[1]) : null;
+    const deM = rawTitle.match(/\bde(?:\s*so)?\s*0*(\d{1,3})\b/);
+    const deNum = deM ? Number(deM[1]) : null;
+
+    // Phần mô tả tên chủ đề (bỏ "DẠNG 02", "ĐỀ 21")
+    const descOnly = rawTitle
+      .replace(/\bdang\s*0*[1-4]\b/g, ' ')
+      .replace(/\bde(?:\s*so)?\s*0*\d{1,3}\b/g, ' ')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const descWords = getMeaningfulWords(descOnly);
+
+    const scored = [];
+    idx.forEach((row) => {
+      const cat = row[0];
+      const num = row[1];
+      const en = String(row[2] || '');
+      const vi = String(row[3] || '');
+      const enNorm = stripTones(en);
+      const viNorm = stripTones(vi);
+      const enWords = getMeaningfulWords(enNorm);
+      const viWords = getMeaningfulWords(viNorm);
+
+      let score = 0;
+      if (catNum != null && deNum != null && cat === catNum && num === deNum) {
+        score += 100;
+      } else if (deNum != null && num === deNum) {
+        score += 35;
+      }
+
+      if (descOnly.length >= 4) {
+        if (enNorm.includes(descOnly) || viNorm.includes(descOnly)) {
+          score += 80;
+        } else if (descWords.length >= 1) {
+          const overlapVi = descWords.filter((w) => viWords.includes(w) || viNorm.includes(w)).length;
+          const overlapEn = descWords.filter((w) => enWords.includes(w) || enNorm.includes(w)).length;
+          const bestOverlap = Math.max(overlapVi, overlapEn);
+          const ratio = bestOverlap / descWords.length;
+          if (bestOverlap >= 2 && ratio >= 0.6) score += Math.round(70 * ratio);
+          else if (bestOverlap === 1 && descWords.length === 1 && descWords[0].length >= 5) score += 60;
+        }
+      }
+
+      if (score >= 70) {
+        scored.push({ cat, num, en, vi, enNorm, viNorm, enWords, score });
+      }
+    });
+
+    if (!scored.length) return [];
+    scored.sort((a, b) => b.score - a.score);
+    const topScore = scored[0].score;
+    return scored.filter((x) => x.score >= Math.max(70, topScore - 15)).slice(0, 4);
+  }
+
+  function matchesEssayTopicText(rawText, matchedTopics) {
+    const t = stripTones(rawText);
+    if (!t) return false;
+    return matchedTopics.some((mt) => {
+      if (mt.enNorm.length >= 5 && t.includes(mt.enNorm)) return true;
+      if (mt.viNorm.length >= 5 && t.includes(mt.viNorm)) return true;
+      // Hỗ trợ tên đề dài bị cắt bớt đuôi (vd "YOUNG PEOPLE LEAVING THEIR COMPANIES TO START THEIR OWN BUSIN...")
+      if (mt.enNorm.length >= 26 && t.includes(mt.enNorm.slice(0, 24))) return true;
+      // Kiểm tra tỷ lệ từ khóa tiếng Anh chính (chỉ cho topic rõ >= 2 từ khóa)
+      if (mt.enWords.length >= 2) {
+        const hits = mt.enWords.filter((w) => w.length >= 4 && t.includes(w)).length;
+        if (hits >= Math.min(3, mt.enWords.length)) return true;
+      }
+      return false;
+    });
+  }
+
+  function matchesEssayWorkBody(workText, matchedTopics) {
+    const t = stripTones(workText);
+    if (!t || t.length < 80) return false;
+    return matchedTopics.some((mt) => {
+      const strongWords = mt.enWords.filter((w) => w.length >= 5);
+      if (!strongWords.length) return false;
+      const hits = strongWords.filter((w) => t.includes(w)).length;
+      return strongWords.length === 1 ? hits >= 1 : hits >= Math.min(2, strongWords.length);
+    });
+  }
+
   function evaluateAssignmentProgressLocal(asg, studentLogs, studentSubs, fallbackBackend) {
     const asgSiteTok = normalizeSiteToken(asg.siteName);
     const asgIdTok = normalizeSiteToken(asg.siteId);
@@ -308,24 +457,26 @@
     );
     const siteLogs = (studentLogs || []).filter((l) => matchesSite(l.siteName));
 
+    // 1. BÀI THI THỬ MOCK TEST (khớp chính xác số Đề / Test XX)
     if (targetTestNum != null) {
       const exactSubs = siteSubs.filter((sub) => extractTestNumber(sub.topic) === targetTestNum);
+      const exactLogs = siteLogs.filter((l) => extractTestNumber(l.content) === targetTestNum);
       const recentLogs = siteLogs.filter((l) => {
         const t = parseFlexibleTsMs(l.startTime || l.lastSeen);
-        return !createdMs || !t || t >= createdMs - 48 * 3600 * 1000;
+        return !createdMs || !t || t >= createdMs - 5 * 60 * 1000;
       });
-      const recentMins = Math.round(recentLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
+      const recentMins = Math.round((exactLogs.length ? exactLogs : recentLogs).reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
 
-      const afterLogs = siteLogs.filter((l) => {
-        const t = parseFlexibleTsMs(l.startTime || l.lastSeen);
-        return !createdMs || !t || t >= createdMs - 60 * 1000;
-      });
-      const afterMins = Math.round(afterLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
       const otherTestSubsAfter = siteSubs.filter((sub) => {
         const tn = extractTestNumber(sub.topic);
         const t = parseFlexibleTsMs(sub.time);
-        return tn != null && tn !== targetTestNum && (!createdMs || !t || t >= createdMs - 60 * 1000);
+        return tn != null && tn !== targetTestNum && (!createdMs || !t || t >= createdMs - 5 * 60 * 1000);
       });
+      const afterLogs = recentLogs.filter((l) => {
+        const tn = extractTestNumber(l.content);
+        return tn == null || tn === targetTestNum;
+      });
+      const afterMins = Math.round(afterLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
 
       if (exactSubs.length > 0) {
         return {
@@ -335,23 +486,103 @@
           lastSeen: (exactSubs[0] && exactSubs[0].time) || ''
         };
       }
+      if (exactLogs.length > 0) {
+        const eMins = Math.round(exactLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
+        return { status: eMins >= 5 ? 'done' : 'in_progress', minutes: eMins, submissionsCount: 0, lastSeen: '' };
+      }
       if (otherTestSubsAfter.length === 0 && afterMins >= 5) {
         return { status: 'done', minutes: afterMins, submissionsCount: 0, lastSeen: '' };
       }
       if (otherTestSubsAfter.length === 0 && (afterLogs.length > 0 || afterMins > 0)) {
         return { status: 'in_progress', minutes: afterMins, submissionsCount: 0, lastSeen: '' };
       }
+      if (fallbackBackend && fallbackBackend.status === 'done' && createdMs > 0 && createdMs < Date.now() - 28 * 24 * 3600 * 1000) {
+        return fallbackBackend;
+      }
       return { status: 'pending', minutes: 0, submissionsCount: 0, lastSeen: '' };
     }
 
-    const minMs = createdMs ? (createdMs - 24 * 3600 * 1000) : 0;
+    // 2. BÀI PHÒNG VIẾT LUẬN B1 / B2 (khớp ĐÚNG TÊN ĐỀ / CHỦ ĐỀ trong 195 đề VSTEP!)
+    const essayTopics = resolveEssayTopicsForAssignment(asg);
+    if (essayTopics.length > 0) {
+      const matchedSubs = siteSubs.filter((sub) => {
+        if (matchesEssayTopicText(sub.topic, essayTopics)) return true;
+        // Hỗ trợ bài nộp trên phiên bản cũ chỉ lưu nhãn chung "VIET LUAN PRACTICE B2" -> kiểm tra nội dung bài viết
+        const t = parseFlexibleTsMs(sub.time);
+        const isGenericTopic = /^(viet luan practice|phong luyen viet luan)/i.test(stripTones(sub.topic || ''));
+        if (isGenericTopic && (!createdMs || !t || t >= createdMs - 24 * 3600 * 1000) && matchesEssayWorkBody(sub.workText, essayTopics)) {
+          return true;
+        }
+        return false;
+      });
+
+      const matchedLogs = siteLogs.filter((l) => matchesEssayTopicText(l.content, essayTopics));
+      const matchedMins = Math.round(matchedLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
+      const reachedStep4Or5 = matchedLogs.some((l) => {
+        const c = stripTones(l.content || '');
+        return /buoc\s*0?[45]/.test(c) && matchesEssayTopicText(c, essayTopics);
+      });
+
+      if (matchedSubs.length > 0) {
+        return {
+          status: 'done',
+          minutes: matchedMins,
+          submissionsCount: matchedSubs.length,
+          lastSeen: (matchedSubs[0] && matchedSubs[0].time) || ''
+        };
+      }
+      if (matchedLogs.length > 0) {
+        if (reachedStep4Or5 || matchedMins >= 15) {
+          return { status: 'done', minutes: matchedMins, submissionsCount: 0, lastSeen: (matchedLogs[0] && matchedLogs[0].lastSeen) || '' };
+        }
+        return { status: 'in_progress', minutes: matchedMins, submissionsCount: 0, lastSeen: (matchedLogs[0] && matchedLogs[0].lastSeen) || '' };
+      }
+      return { status: 'pending', minutes: 0, submissionsCount: 0, lastSeen: '' };
+    }
+
+    // 3. CÁC BÀI TẬP KHÁC (Basic Writing, Listening, Reading, Speaking, TOEIC...)
+    // Bỏ lùi -24 giờ (chỉ cho phép sai lệch đồng hồ 5 phút) để không nhận nhầm bài học hôm trước!
+    const minMs = createdMs ? (createdMs - 5 * 60 * 1000) : 0;
+    const targetGrammar = detectGrammarTopics(asg.title);
+    const targetPractices = extractPracticeNumbers(asg.title);
+
+    const isCompatibleText = (rawText) => {
+      const txt = String(rawText || '').trim();
+      if (!txt) return true;
+      // Nếu tiêu đề bài giao chỉ định 1 chủ điểm ngữ pháp (vd: ĐẠI TỪ) mà bài làm lại ghi rõ chủ điểm KHÁC (vd: DANH TỪ / TỔNG ÔN) -> loại!
+      if (targetGrammar.length > 0) {
+        const found = detectGrammarTopics(txt);
+        if (found.length > 0) {
+          const targetKeys = new Set(targetGrammar.map((g) => g.key));
+          if (!found.some((f) => targetKeys.has(f.key))) return false;
+        }
+      }
+      // Nếu tiêu đề bài giao chỉ định Practice/Lesson/Part số cụ thể (vd: PRACTICE 04) mà log/bài nộp ghi CÙNG LOẠI nhưng số KHÁC (vd: PRACTICE 03) -> loại!
+      // (Không loại nhầm khi log ghi "PART 01" còn bài giao là "PRACTICE 04" vì khác loại)
+      if (targetPractices.length > 0) {
+        const foundP = extractPracticeNumbers(txt);
+        if (foundP.length > 0) {
+          for (let ti = 0; ti < targetPractices.length; ti++) {
+            const tp = targetPractices[ti];
+            const sameKindFound = foundP.filter((fp) => fp.kind === tp.kind);
+            if (sameKindFound.length > 0 && !sameKindFound.some((fp) => fp.num === tp.num)) {
+              return false;
+            }
+          }
+        }
+      }
+      return true;
+    };
+
     const matchedSubs = siteSubs.filter((sub) => {
       const t = parseFlexibleTsMs(sub.time);
-      return !minMs || !t || t >= minMs;
+      if (minMs && t && t < minMs) return false;
+      return isCompatibleText(sub.topic);
     });
     const matchedLogs = siteLogs.filter((l) => {
-      const t = parseFlexibleTsMs(l.startTime || l.lastSeen);
-      return !minMs || !t || t >= minMs;
+      const t = parseFlexibleTsMs(l.lastSeen || l.startTime);
+      if (minMs && t && t < minMs) return false;
+      return isCompatibleText(l.content);
     });
     const mins = Math.round(matchedLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
 
@@ -361,8 +592,8 @@
     if (matchedLogs.length > 0 || mins > 0) {
       return { status: 'in_progress', minutes: mins, submissionsCount: 0, lastSeen: '' };
     }
-    // Giữ trạng thái hoàn thành từ server nếu bài tập giao từ > 6 ngày trước (ngoài cửa sổ log 7 ngày)
-    if (fallbackBackend && fallbackBackend.status === 'done' && createdMs > 0 && createdMs < Date.now() - 6 * 24 * 3600 * 1000) {
+    // Chỉ giữ trạng thái backend cho bài giao rất cũ (> 28 ngày, ngoài cửa sổ 30 ngày)
+    if (fallbackBackend && fallbackBackend.status === 'done' && createdMs > 0 && createdMs < Date.now() - 28 * 24 * 3600 * 1000) {
       return fallbackBackend;
     }
     return { status: 'pending', minutes: 0, submissionsCount: 0, lastSeen: '' };
@@ -1991,10 +2222,63 @@
       : `Đang lọc đúng ${eligible.length} trang web hợp lệ cho Khóa ${targetLevel} (ẩn web của khóa khác).`;
   }
 
-  async function loadTeacherDashboardData() {
+  function formatShortNowClock() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+
+  function updateTeacherSyncBadge() {
+    const badge = $('tc-hw-sync-badge');
+    if (!badge) return;
+    if (state.tcLastSyncedAt) {
+      badge.textContent = `🟢 Cập nhật lúc ${state.tcLastSyncedAt} • Tự động 2 phút`;
+    } else {
+      badge.textContent = '🟢 Tự động cập nhật mỗi 2 phút';
+    }
+  }
+
+  async function refreshHomeworkSourceStudents30d(forceRefresh) {
+    if (!state.teacher || state.homeworkSourceInFlight) return;
+    if (!forceRefresh && state.homeworkSourceStudents && (Date.now() - state.homeworkSourceUpdatedAt) < 110 * 1000) {
+      return;
+    }
+    state.homeworkSourceInFlight = true;
+    try {
+      const res30 = await apiGet({
+        action: 'teacher_dashboard',
+        days: 30,
+        classCode: 'ALL',
+        key: state.teacher.key
+      });
+      if (res30 && res30.ok && Array.isArray(res30.students)) {
+        sanitizeTeacherPayload(res30, { windowDaysOverride: 30, skipAssignments: true });
+        state.homeworkSourceStudents = res30.students || [];
+        state.homeworkSourceUpdatedAt = Date.now();
+        if (state.teacherData && Array.isArray(state.teacherData.assignments)) {
+          recomputeAssignmentsWithSource(state.teacherData.assignments, state.homeworkSourceStudents);
+          state.tcLastSyncedAt = formatShortNowClock();
+          renderTeacherHomeworks();
+          updateTeacherCatWidget();
+        }
+      }
+    } catch (_) {
+      // Bỏ qua lỗi mạng nền để không làm gián đoạn giáo viên
+    } finally {
+      state.homeworkSourceInFlight = false;
+    }
+  }
+
+  async function loadTeacherDashboardData(opts) {
     if (!state.teacher) return;
+    const silent = !!(opts && opts.silent);
+    if (state.tcSyncInFlight) return;
+    state.tcSyncInFlight = true;
+
     const refreshBtn = $('btn-refresh-data');
-    refreshBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span class="hide-sm">Đang tải...</span>';
+    if (!silent && refreshBtn) {
+      refreshBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span class="hide-sm">Đang tải...</span>';
+    }
 
     try {
       let res = await apiGet({
@@ -2013,7 +2297,7 @@
           classCode: 'ALL',
           key: state.teacher.key
         });
-        if (res && res.ok) {
+        if (res && res.ok && !silent) {
           showToast('Đang tải dữ liệu từ Apps Script v3.1. Hãy cập nhật lên v4.0 để dùng Giao bài tập & Email!', 'info');
         }
       } else {
@@ -2037,8 +2321,14 @@
           };
         });
         sanitizeTeacherPayload(res);
+        // Nếu cô đang xem 30 ngày / tất cả -> cập nhật luôn nguồn 30 ngày cho bài tập (không cần gọi thêm)
+        if (state.tcDays === 0 || state.tcDays >= 30) {
+          state.homeworkSourceStudents = res.students || [];
+          state.homeworkSourceUpdatedAt = Date.now();
+        }
         state.teacherData = res;
-        populateTeacherClassDropdowns();
+        state.tcLastSyncedAt = formatShortNowClock();
+        if (!silent) populateTeacherClassDropdowns();
         if (res.masterSheetUrl) {
           const link = $('tc-master-sheet-link');
           link.href = res.masterSheetUrl;
@@ -2047,16 +2337,26 @@
         renderTeacherRadar();
         renderTeacherHomeworks();
         renderTeacherSubmissions();
-        renderTeacherClassPasswords();
-        renderTeacherAccounts();
+        if (!silent) {
+          renderTeacherClassPasswords();
+          renderTeacherAccounts();
+        }
         renderTeacherNav();
-      } else {
+
+        // Tách riêng tiến độ bài tập khỏi bộ lọc Radar (Hôm nay / 7 ngày): luôn đồng bộ nguồn 30 ngày ở chế độ nền
+        if (state.tcDays > 0 && state.tcDays < 30 && Array.isArray(res.assignments) && res.assignments.length > 0) {
+          refreshHomeworkSourceStudents30d(!silent || (Date.now() - state.homeworkSourceUpdatedAt) >= 110 * 1000);
+        }
+      } else if (!silent) {
         showToast((res && res.error) || 'Không tải được dữ liệu giáo viên.', 'error');
       }
     } catch (err) {
-      showToast('Lỗi tải dữ liệu: ' + err.message, 'error');
+      if (!silent) showToast('Lỗi tải dữ liệu: ' + err.message, 'error');
     } finally {
-      refreshBtn.innerHTML = '<i class="fa-solid fa-arrows-rotate"></i> <span class="hide-sm">Làm mới</span>';
+      state.tcSyncInFlight = false;
+      if (!silent && refreshBtn) {
+        refreshBtn.innerHTML = '<i class="fa-solid fa-arrows-rotate"></i> <span class="hide-sm">Làm mới</span>';
+      }
     }
   }
 
@@ -2292,8 +2592,10 @@
     }).join('') + (extraCount > 0 ? `<span class="site-skill-chip sk-legacy">+${extraCount} mục khác</span>` : '') + `</div>`;
   }
 
-  function sanitizeTeacherPayload(res) {
+  function sanitizeTeacherPayload(res, opts) {
     if (!res) return;
+    const effectiveDays = (opts && typeof opts.windowDaysOverride === 'number') ? opts.windowDaysOverride : state.tcDays;
+    const skipAssignments = !!(opts && opts.skipAssignments);
 
     // 1. Làm sạch & gộp trùng học viên (khôi phục luôn các dòng Form cũ bị lẫn vào tên học viên thật)
     const mergedMap = {};
@@ -2388,11 +2690,11 @@
     });
 
     let windowCutoffMs = 0;
-    if (state.tcDays === 1) {
+    if (effectiveDays === 1) {
       const n = new Date();
       windowCutoffMs = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
-    } else if (state.tcDays > 0) {
-      windowCutoffMs = Date.now() - state.tcDays * 24 * 3600 * 1000;
+    } else if (effectiveDays > 0) {
+      windowCutoffMs = Date.now() - effectiveDays * 24 * 3600 * 1000;
     }
 
     const cleanList = Object.keys(mergedMap).map((k) => {
@@ -2525,14 +2827,24 @@
         .filter(Boolean);
       res.submissions = normalizeAndDedupeSubmissions(cleanedSubs, 'B1');
     }
-    // 3. Tính lại tiến độ bài tập chính xác từ dữ liệu học viên đã làm sạch & gộp trùng
-    //    (khắc phục lỗi đổi ngày DD/MM <-> MM/DD của Google Sheet & ghép chuẩn mã Đề Mock Test)
-    if (Array.isArray(res.assignments)) {
-      res.assignments.forEach((a) => {
-        if (a.dueDate) a.dueDate = formatCleanDueDate(a.dueDate);
-        const aCls = String(a.classCode || '').toUpperCase().trim();
+    // 3. Tính lại tiến độ bài tập chính xác từ nguồn dữ liệu 30 ngày (tách biệt bộ lọc Radar)
+    if (!skipAssignments && Array.isArray(res.assignments)) {
+      const hwStudents = (effectiveDays > 0 && effectiveDays < 30 && Array.isArray(state.homeworkSourceStudents) && state.homeworkSourceStudents.length)
+        ? state.homeworkSourceStudents
+        : (res.students || []);
+      recomputeAssignmentsWithSource(res.assignments, hwStudents);
+    }
+  }
 
-        // Lưu lại trạng thái backend cũ phòng trường hợp bài giao > 6 ngày trước
+  function recomputeAssignmentsWithSource(assignments, sourceStudents) {
+    if (!Array.isArray(assignments)) return;
+    const studentsList = Array.isArray(sourceStudents) ? sourceStudents : [];
+    assignments.forEach((a) => {
+      if (a.dueDate) a.dueDate = formatCleanDueDate(a.dueDate);
+      const aCls = String(a.classCode || '').toUpperCase().trim();
+
+      // Lưu lại trạng thái backend gốc lần đầu tiên (phòng trường hợp bài giao > 28 ngày)
+      if (!a._origBackendByKey) {
         const backendByNormKey = {};
         [].concat(a.doneList || [], a.inProgressList || [], a.pendingList || []).forEach((x) => {
           if (!x || isExcludedStudent(x.classCode || aCls, x.studentName, x.studentKey)) return;
@@ -2540,46 +2852,47 @@
           const n = x.studentName || String(x.studentKey || '').split('|').slice(1).join(' ');
           backendByNormKey[c + '|' + slugKey(n)] = x;
         });
+        a._origBackendByKey = backendByNormKey;
+      }
 
-        const doneList = [];
-        const inProgressList = [];
-        const pendingList = [];
+      const doneList = [];
+      const inProgressList = [];
+      const pendingList = [];
 
-        const targetStudents = (res.students || []).filter((st) => {
-          if (!st || EXCLUDED_CLASSES.has(st.classCode) || EXCLUDED_STUDENT_KEYS.has(st.studentKey)) return false;
-          const lvl = st.level || inferClassLevel(st.classCode);
-          return (aCls === 'ALL') || (aCls === 'ALL_B1' && lvl === 'B1') || (aCls === 'ALL_B2' && lvl === 'B2') || (aCls === 'ALL_TOEIC' && lvl === 'TOEIC') || (aCls === st.classCode);
-        });
-
-        targetStudents.forEach((st) => {
-          const ev = evaluateAssignmentProgressLocal(
-            a,
-            st.logs || [],
-            st.submissions || [],
-            backendByNormKey[st.studentKey] || null
-          );
-          const item = {
-            studentKey: st.studentKey,
-            studentName: st.studentName,
-            classCode: st.classCode,
-            status: ev.status,
-            minutes: ev.minutes || 0,
-            submissionsCount: ev.submissionsCount || 0
-          };
-          if (ev.status === 'done') doneList.push(item);
-          else if (ev.status === 'in_progress') inProgressList.push(item);
-          else pendingList.push(item);
-        });
-
-        a.doneList = doneList;
-        a.inProgressList = inProgressList;
-        a.pendingList = pendingList;
-        a.doneCount = doneList.length;
-        a.inProgressCount = inProgressList.length;
-        a.pendingCount = pendingList.length;
-        a.totalTargets = a.doneCount + a.inProgressCount + a.pendingCount;
+      const targetStudents = studentsList.filter((st) => {
+        if (!st || EXCLUDED_CLASSES.has(st.classCode) || EXCLUDED_STUDENT_KEYS.has(st.studentKey)) return false;
+        const lvl = st.level || inferClassLevel(st.classCode);
+        return (aCls === 'ALL') || (aCls === 'ALL_B1' && lvl === 'B1') || (aCls === 'ALL_B2' && lvl === 'B2') || (aCls === 'ALL_TOEIC' && lvl === 'TOEIC') || (aCls === st.classCode);
       });
-    }
+
+      targetStudents.forEach((st) => {
+        const ev = evaluateAssignmentProgressLocal(
+          a,
+          st.logs || [],
+          st.submissions || [],
+          (a._origBackendByKey && a._origBackendByKey[st.studentKey]) || null
+        );
+        const item = {
+          studentKey: st.studentKey,
+          studentName: st.studentName,
+          classCode: st.classCode,
+          status: ev.status,
+          minutes: ev.minutes || 0,
+          submissionsCount: ev.submissionsCount || 0
+        };
+        if (ev.status === 'done') doneList.push(item);
+        else if (ev.status === 'in_progress') inProgressList.push(item);
+        else pendingList.push(item);
+      });
+
+      a.doneList = doneList;
+      a.inProgressList = inProgressList;
+      a.pendingList = pendingList;
+      a.doneCount = doneList.length;
+      a.inProgressCount = inProgressList.length;
+      a.pendingCount = pendingList.length;
+      a.totalTargets = a.doneCount + a.inProgressCount + a.pendingCount;
+    });
   }
 
   function getFilteredTeacherStudents() {
@@ -2852,7 +3165,14 @@
   function renderTeacherHomeworks() {
     const assigns = (state.teacherData && state.teacherData.assignments) || [];
     $('tc-hw-count').textContent = `${assigns.length} bài đang mở`;
+    updateTeacherSyncBadge();
     const wrap = $('tc-homework-list');
+
+    // Ghi nhớ các thẻ <details> đang mở để tự động làm mới không làm thu gọn danh sách cô đang xem
+    const openDetailsIds = new Set();
+    wrap.querySelectorAll('details[data-hw-details][open]').forEach((el) => {
+      openDetailsIds.add(el.getAttribute('data-hw-details'));
+    });
 
     if (!assigns.length) {
       wrap.innerHTML = `<div class="empty-box"><i class="fa-solid fa-clipboard-list"></i>Chưa có bài tập nào đang giao. Cô hãy tạo bài tập đầu tiên ở cột bên trái nhé!</div>`;
@@ -2862,6 +3182,7 @@
     wrap.innerHTML = assigns.map((a) => {
       const pct = a.totalTargets ? Math.round((a.doneCount / a.totalTargets) * 100) : 0;
       const clsLabel = a.classCode === 'ALL' ? 'Tất cả lớp' : (a.classCode === 'ALL_B1' ? 'Tất cả B1' : (a.classCode === 'ALL_B2' ? 'Tất cả B2' : (a.classCode === 'ALL_TOEIC' ? 'Tất cả TOEIC' : `Lớp ${a.classCode}`)));
+      const isOpen = openDetailsIds.has(a.id) ? ' open' : '';
       return `
         <div class="tc-hw-item">
           <div class="hw-card-top">
@@ -2891,7 +3212,7 @@
             <span>⏳ Đang làm: ${a.inProgressCount} • 🔴 Chưa làm: ${a.pendingCount}</span>
           </div>
 
-          <details style="margin-top:10px;">
+          <details data-hw-details="${esc(a.id)}" style="margin-top:10px;"${isOpen}>
             <summary style="cursor:pointer; font-size:0.82rem; font-weight:700; color:var(--indigo);">
               Xem chi tiết ai đã làm / chưa làm
             </summary>
@@ -3605,6 +3926,16 @@
         loadStudentProfileData();
       }
     }, 3 * 60 * 1000);
+
+    // Tự động cập nhật nền tiến độ làm bài tập & Radar cho Giáo viên mỗi 2 phút (không làm mất nội dung đang gõ / đóng modal)
+    setInterval(() => {
+      if (document.visibilityState !== 'visible' || state.mode !== 'teacher' || state.teacherPreview || !state.teacher) return;
+      const modal = $('app-modal');
+      if (modal && !modal.classList.contains('hidden')) return;
+      const activeTag = document.activeElement && document.activeElement.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+      loadTeacherDashboardData({ silent: true });
+    }, 2 * 60 * 1000);
   }
 
   if (document.readyState === 'loading') {
