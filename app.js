@@ -2996,13 +2996,13 @@
 
     tbody.innerHTML = filtered.map((s) => {
       const lvl = s.level || inferClassLevel(s.classCode);
-      const isExamLocked = LOCKED_EXAM_STUDENT_KEYS.has(s.studentKey);
+      const isExamLocked = LOCKED_EXAM_STUDENT_KEYS.has(s.studentKey) || !!getExpiredClassInfo(s.classCode);
       return `
         <tr>
           <td>
-            <strong>${esc(s.studentName)}</strong>${isExamLocked ? '<span style="display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-size:0.7rem;font-weight:800;">🔒 Đã thi xong</span>' : ''}
+            <strong>${esc(s.studentName)}</strong>${isExamLocked ? '<span style="display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-size:0.7rem;font-weight:800;">🔒 ĐÃ KẾT THÚC KHOÁ</span>' : ''}
             <div style="font-size:0.75rem; color:var(--text-muted);">
-              ${s.email ? `<i class="fa-regular fa-envelope"></i> ${esc(s.email)}` : '<span style="color:#d97706;">Chưa gắn email</span>'}
+              ${s.email ? `<i class="fa-regular fa-envelope"></i> ${esc(s.email)}` : (isExamLocked ? '<span style="color:#64748b; font-weight:600;">ĐÃ KẾT THÚC KHOÁ</span>' : '<span style="color:#d97706;">Chưa gắn email</span>')}
             </div>
           </td>
           <td style="white-space:nowrap;">
@@ -3057,9 +3057,10 @@
       ? st.feedbacks.map(f => `<div class="fb-item"><p class="fb-note">${esc(f.note)}</p><span class="fb-time">${esc(f.createdAt)}</span></div>`).join('')
       : '<p style="font-size:0.83rem; color:var(--text-muted); margin:0;">Chưa gửi nhận xét nào cho học viên này.</p>';
 
+    const isStFinished = LOCKED_EXAM_STUDENT_KEYS.has(st.studentKey) || !!getExpiredClassInfo(st.classCode);
     openModal(
       `${st.studentName} — Lớp ${st.classCode} (Khóa ${lvl})`,
-      `Email: ${st.email || 'Chưa đăng ký'} • Tổng thời gian kỳ này: ${st.totalTimeText} (${st.sessions} buổi)`,
+      `${st.email ? `Email: ${st.email}` : (isStFinished ? 'Trạng thái: ĐÃ KẾT THÚC KHOÁ' : 'Email: Chưa đăng ký')} • Tổng thời gian kỳ này: ${st.totalTimeText} (${st.sessions} buổi)`,
       `
         <div class="panel-card" style="background:#fff1f2; border-color:#fecdd3; padding:16px;">
           <h4 style="margin:0 0 8px; font-size:0.94rem; color:#9f1239;"><i class="fa-solid fa-heart"></i> Gửi lời nhận xét trực tiếp vào Hồ sơ học viên</h4>
@@ -3609,17 +3610,21 @@
 
     tbody.innerHTML = filtered.map((s) => {
       const lvl = s.level || inferClassLevel(s.classCode);
+      const isFinished = LOCKED_EXAM_STUDENT_KEYS.has(s.studentKey) || !!getExpiredClassInfo(s.classCode);
       const inputId = 'acc-email-' + btoa(unescape(encodeURIComponent(s.studentKey))).replace(/[^a-zA-Z0-9]/g, '');
+      const emailCellHtml = isFinished
+        ? '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-size:0.75rem;font-weight:800;">🔒 ĐÃ KẾT THÚC KHOÁ</span>'
+        : (s.email ? `<span style="color:var(--emerald); font-weight:700;">${esc(s.email)}</span>` : '<span style="color:var(--text-muted);">Chưa đăng ký</span>');
       return `
         <tr>
           <td><strong>${esc(s.studentName)}</strong></td>
           <td>${esc(s.classCode)}</td>
           <td><span class="lvl-tag ${lvl}">${lvl}</span></td>
-          <td>${s.email ? `<span style="color:var(--emerald); font-weight:700;">${esc(s.email)}</span>` : '<span style="color:var(--text-muted);">Chưa đăng ký</span>'}</td>
+          <td>${emailCellHtml}</td>
           <td style="font-size:0.8rem; color:var(--text-muted);">${esc(s.lastLogin || '—')}</td>
           <td>
             <div class="email-edit-row">
-              <input type="email" id="${inputId}" class="form-control sm" value="${esc(s.email || '')}" placeholder="Nhập email học viên..." />
+              <input type="email" id="${inputId}" class="form-control sm" value="${esc(s.email || '')}" placeholder="${isFinished ? 'ĐÃ KẾT THÚC KHOÁ' : 'Nhập email học viên...'}" />
               <button type="button" class="btn btn-primary btn-xs" data-save-email-input="${inputId}" data-cls="${esc(s.classCode)}" data-name="${esc(s.studentName)}" data-lvl="${lvl}">
                 Lưu
               </button>
