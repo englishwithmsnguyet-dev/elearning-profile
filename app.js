@@ -101,8 +101,7 @@
     'CB210|nguyen thanh nang',
     'CB210|huynh ky nguyen',
     'CB210|vo thi kim nguyen',
-    'CB210|vo hung sanh',
-    'ONB103|huynh thi kim ngan'
+    'CB210|vo hung sanh'
   ]);
   const STUDENT_NAME_ALIASES = {
     'B212|nguyen tan trung': 'Nguyễn Tiến Trung'
