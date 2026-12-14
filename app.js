@@ -103,6 +103,19 @@
     'CB210|vo thi kim nguyen',
     'CB210|vo hung sanh'
   ]);
+  // Lịch tự động khóa lớp sau khi hết thời hạn mở truy cập (giờ Việt Nam GMT+7)
+  const CLASS_AUTO_LOCK_AFTER = {
+    'CB210':  { lockAtIso: '2027-01-01T00:00:00+07:00', displayUntil: '31/12/2026' },
+    'CB211':  { lockAtIso: '2027-01-01T00:00:00+07:00', displayUntil: '31/12/2026' },
+    'CB213':  { lockAtIso: '2027-01-01T00:00:00+07:00', displayUntil: '31/12/2026' },
+    'ONB103': { lockAtIso: '2027-01-01T00:00:00+07:00', displayUntil: '31/12/2026' }
+  };
+  function getExpiredClassInfo(classCode) {
+    const cls = String(classCode || '').toUpperCase().trim();
+    const cfg = CLASS_AUTO_LOCK_AFTER[cls];
+    if (!cfg) return null;
+    return Date.now() >= new Date(cfg.lockAtIso).getTime() ? cfg : null;
+  }
   const STUDENT_NAME_ALIASES = {
     'B212|nguyen tan trung': 'Nguyễn Tiến Trung'
   };
@@ -1020,6 +1033,11 @@
       return;
     }
     const studentLoginKey = classCode + '|' + slugKey(studentName);
+    const expiredCls = getExpiredClassInfo(classCode);
+    if (expiredCls) {
+      showLoginError('student-login-error', `Lớp ${classCode} đã hết thời hạn truy cập (đến hết ngày ${expiredCls.displayUntil}) và đã được tự động khóa. Vui lòng liên hệ Miss Nguyệt nếu cần gia hạn.`);
+      return;
+    }
     if (LOCKED_EXAM_STUDENT_KEYS.has(studentLoginKey)) {
       showLoginError('student-login-error', 'Tài khoản của bạn đã được Miss Nguyệt khóa quyền truy cập sau khi hoàn thành kỳ thi. Nếu cần hỗ trợ thêm, vui lòng liên hệ Miss Nguyệt.');
       return;
@@ -1317,6 +1335,15 @@
   async function loadStudentProfileData() {
     const st = state.student;
     if (!st) return;
+
+    if (!state.teacherPreview) {
+      const expCls = getExpiredClassInfo(st.classCode);
+      if (expCls) {
+        showToast(`Lớp ${st.classCode} đã hết thời hạn truy cập (hết ngày ${expCls.displayUntil}) và đã được tự động khóa.`, 'error');
+        logoutAll();
+        return;
+      }
+    }
 
     // Tài khoản Học viên Giả định (DEMO): tải hồ sơ mẫu cục bộ, không ghi/đọc nhầm Google Sheet học viên thật
     if (st.isDemo || String(st.classCode || '').toUpperCase() === 'DEMO') {
@@ -3318,6 +3345,9 @@
       const pwInputId = 'clspw-' + c.classCode.replace(/[^a-zA-Z0-9]/g, '');
       const lvlSelectId = 'clslvl-' + c.classCode.replace(/[^a-zA-Z0-9]/g, '');
       const isActive = c.status === 'ACTIVE';
+      const autoLockCfg = CLASS_AUTO_LOCK_AFTER[String(c.classCode || '').toUpperCase().trim()] || null;
+      const isAutoExpired = !!(autoLockCfg && Date.now() >= new Date(autoLockCfg.lockAtIso).getTime());
+      const effectiveActive = isActive && !isAutoExpired;
       const levelMods = CATALOG.filter(m => canStudentAccess(m, c.level));
       const allowedSet = parseAllowedSitesSet(c.allowedSites);
       const openCount = allowedSet === null
@@ -3329,6 +3359,7 @@
           <td>
             <strong>${esc(c.classCode)}</strong>
             ${c.note ? `<div style="font-size:0.72rem; color:var(--text-muted);">${esc(c.note)}</div>` : ''}
+            ${autoLockCfg ? `<div style="font-size:0.72rem; margin-top:2px; font-weight:700; color:${isAutoExpired ? '#b91c1c' : '#b45309'};">${isAutoExpired ? `🔒 Đã tự khóa (hết hạn ${autoLockCfg.displayUntil})` : `⏰ Mở đến hết ${autoLockCfg.displayUntil}`}</div>` : ''}
           </td>
           <td>
             <select id="${lvlSelectId}" class="form-control sm" style="min-width:86px;">
@@ -3338,8 +3369,8 @@
             </select>
           </td>
           <td>
-            <span class="status-badge ${isActive ? 'done' : 'pending'}">
-              ${isActive ? '🟢 Đang mở' : '🔒 Đã khóa'}
+            <span class="status-badge ${effectiveActive ? 'done' : 'pending'}">
+              ${effectiveActive ? '🟢 Đang mở' : '🔒 Đã khóa'}
             </span>
           </td>
           <td>
@@ -3736,7 +3767,7 @@
       if (sso && !sso.isTeacher && sso.studentName && sso.classCode && sso.email && sso.classPassword) {
         const ssoCls = String(sso.classCode || '').toUpperCase().trim();
         const ssoKey = ssoCls + '|' + slugKey(sso.studentName);
-        if (EXCLUDED_CLASSES.has(ssoCls) || EXCLUDED_STUDENT_KEYS.has(ssoKey) || LOCKED_EXAM_STUDENT_KEYS.has(ssoKey)) {
+        if (EXCLUDED_CLASSES.has(ssoCls) || EXCLUDED_STUDENT_KEYS.has(ssoKey) || LOCKED_EXAM_STUDENT_KEYS.has(ssoKey) || getExpiredClassInfo(ssoCls)) {
           clearSSO();
           return false;
         }
