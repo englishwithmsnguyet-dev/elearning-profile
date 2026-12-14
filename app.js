@@ -89,6 +89,21 @@
     'CB213|le thi tu trinh',
     'CB213|tran ngoc vinh'
   ]);
+  // Học viên đã hoàn thành kỳ thi – khóa quyền truy cập nhưng vẫn giữ lịch sử cũ cho Giáo viên xem lại
+  const LOCKED_EXAM_STUDENT_KEYS = new Set([
+    'CB213|pham nhut tien',
+    'CB210|tran thi tien tien',
+    'CB210|nguyen cao ky duyen',
+    'CB210|nguyen vo thanh dat',
+    'CB210|dao ngoc han',
+    'CB210|tran van huu',
+    'CB210|tran van kim khoa',
+    'CB210|nguyen thanh nang',
+    'CB210|huynh ky nguyen',
+    'CB210|vo thi kim nguyen',
+    'CB210|vo hung sanh',
+    'ONB103|huynh thi kim ngan'
+  ]);
   const STUDENT_NAME_ALIASES = {
     'B212|nguyen tan trung': 'Nguyễn Tiến Trung'
   };
@@ -878,7 +893,7 @@
             if (aliasHit) name = aliasHit;
             const slug = slugKey(name);
             if (!slug || seenSlugs.has(slug)) return;
-            if (EXCLUDED_STUDENT_KEYS.has(code + '|' + slug)) return;
+            if (EXCLUDED_STUDENT_KEYS.has(code + '|' + slug) || LOCKED_EXAM_STUDENT_KEYS.has(code + '|' + slug)) return;
             seenSlugs.add(slug);
             mergedRoster.push(name);
           };
@@ -1006,6 +1021,10 @@
       return;
     }
     const studentLoginKey = classCode + '|' + slugKey(studentName);
+    if (LOCKED_EXAM_STUDENT_KEYS.has(studentLoginKey)) {
+      showLoginError('student-login-error', 'Tài khoản của bạn đã được Miss Nguyệt khóa quyền truy cập sau khi hoàn thành kỳ thi. Nếu cần hỗ trợ thêm, vui lòng liên hệ Miss Nguyệt.');
+      return;
+    }
     if (EXCLUDED_CLASSES.has(classCode) || EXCLUDED_STUDENT_KEYS.has(studentLoginKey)) {
       showLoginError('student-login-error', 'Tài khoản này không còn nằm trong danh sách lớp hiện tại. Vui lòng liên hệ Miss Nguyệt nếu cần hỗ trợ.');
       return;
@@ -2860,7 +2879,7 @@
       const pendingList = [];
 
       const targetStudents = studentsList.filter((st) => {
-        if (!st || EXCLUDED_CLASSES.has(st.classCode) || EXCLUDED_STUDENT_KEYS.has(st.studentKey)) return false;
+        if (!st || EXCLUDED_CLASSES.has(st.classCode) || EXCLUDED_STUDENT_KEYS.has(st.studentKey) || LOCKED_EXAM_STUDENT_KEYS.has(st.studentKey)) return false;
         const lvl = st.level || inferClassLevel(st.classCode);
         return (aCls === 'ALL') || (aCls === 'ALL_B1' && lvl === 'B1') || (aCls === 'ALL_B2' && lvl === 'B2') || (aCls === 'ALL_TOEIC' && lvl === 'TOEIC') || (aCls === st.classCode);
       });
@@ -2951,10 +2970,11 @@
 
     tbody.innerHTML = filtered.map((s) => {
       const lvl = s.level || inferClassLevel(s.classCode);
+      const isExamLocked = LOCKED_EXAM_STUDENT_KEYS.has(s.studentKey);
       return `
         <tr>
           <td>
-            <strong>${esc(s.studentName)}</strong>
+            <strong>${esc(s.studentName)}</strong>${isExamLocked ? '<span style="display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-size:0.7rem;font-weight:800;">🔒 Đã thi xong</span>' : ''}
             <div style="font-size:0.75rem; color:var(--text-muted);">
               ${s.email ? `<i class="fa-regular fa-envelope"></i> ${esc(s.email)}` : '<span style="color:#d97706;">Chưa gắn email</span>'}
             </div>
@@ -3717,7 +3737,7 @@
       if (sso && !sso.isTeacher && sso.studentName && sso.classCode && sso.email && sso.classPassword) {
         const ssoCls = String(sso.classCode || '').toUpperCase().trim();
         const ssoKey = ssoCls + '|' + slugKey(sso.studentName);
-        if (EXCLUDED_CLASSES.has(ssoCls) || EXCLUDED_STUDENT_KEYS.has(ssoKey)) {
+        if (EXCLUDED_CLASSES.has(ssoCls) || EXCLUDED_STUDENT_KEYS.has(ssoKey) || LOCKED_EXAM_STUDENT_KEYS.has(ssoKey)) {
           clearSSO();
           return false;
         }
