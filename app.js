@@ -1396,29 +1396,38 @@
       });
 
       if (res && res.ok) {
-        if (Array.isArray(res.logs)) {
-          res.logs.forEach((l) => {
-            if (!l) return;
-            const ctx = String(l.content || '');
-            if (l.startTime) l.startTime = formatDisplayVnDateTime(fixLegacyLogTimestamp(l.startTime, l.siteName, ctx));
-            if (l.lastSeen) l.lastSeen = formatDisplayVnDateTime(fixLegacyLogTimestamp(l.lastSeen, l.siteName, ctx));
-          });
-        }
+        const studentLogs = Array.isArray(res.recentLogs)
+          ? res.recentLogs
+          : (Array.isArray(res.logs) ? res.logs : []);
+        studentLogs.forEach((l) => {
+          if (!l) return;
+          const ctx = String(l.content || '');
+          if (l.startTime) l.startTime = formatDisplayVnDateTime(fixLegacyLogTimestamp(l.startTime, l.siteName, ctx));
+          if (l.lastSeen) l.lastSeen = formatDisplayVnDateTime(fixLegacyLogTimestamp(l.lastSeen, l.siteName, ctx));
+        });
         if (Array.isArray(res.submissions)) {
           res.submissions = normalizeAndDedupeSubmissions(res.submissions, st.level);
         }
         if (Array.isArray(res.feedbacks)) {
           res.feedbacks.forEach((fb) => {
-            if (fb && fb.time) fb.time = formatDisplayVnDateTime(fb.time);
+            if (!fb) return;
+            if (fb.time) fb.time = formatDisplayVnDateTime(fb.time);
+            if (fb.createdAt) fb.createdAt = formatDisplayVnDateTime(fb.createdAt);
           });
         }
         if (Array.isArray(res.assignments)) {
+          let recomputedDone = 0;
           res.assignments.forEach((a) => {
             if (!a) return;
             if (a.dueDate) a.dueDate = formatCleanDueDate(a.dueDate);
-            const recomputed = evaluateAssignmentProgressLocal(a, res.logs || [], res.submissions || [], a.progress);
+            const recomputed = evaluateAssignmentProgressLocal(a, studentLogs, res.submissions || [], a.progress);
             a.progress = Object.assign({}, a.progress || {}, recomputed);
+            if (a.progress.status === 'done') recomputedDone++;
           });
+          if (res.summary) {
+            res.summary.assignmentsTotal = res.assignments.length;
+            res.summary.assignmentsDone = recomputedDone;
+          }
         }
         state.studentProfile = res;
         if (res.student) {
