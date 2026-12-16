@@ -265,6 +265,9 @@
       const timeFmt = sub.time ? formatDisplayVnDateTime(sub.time) : sub.time;
       const ms = parseFlexibleTsMs(sub.time);
       const next = Object.assign({}, sub, { time: timeFmt, _ms: ms });
+      if (next.result && /\/990\/990/.test(String(next.result))) {
+        next.result = String(next.result).replace(/\/990\/990/g, '/990');
+      }
 
       // Sửa các bài "Lịch sử cũ trên máy" từng bị đồng bộ nhầm sang tên web Speaking / Listening / Mock Test
       const isLegacyBackfill = /lich su cu tren may/i.test(stripTones(next.topic || ''));
@@ -286,10 +289,24 @@
 
     mapped.sort((a, b) => (b._ms || 0) - (a._ms || 0));
 
-    // Khử trùng các bản sao "Lịch sử cũ trên máy" và các lần bấm nộp lặp cùng 1 câu trong vòng 10 phút
+    // Khử trùng các bản sao "Lịch sử cũ trên máy", bản chụp đúp TOEIC Placement Test và các lần bấm nộp lặp cùng 1 câu trong vòng 10 phút
+    const detailedToeicSubMs = [];
+    mapped.forEach((s) => {
+      const sTok = normalizeSiteToken(s.siteName);
+      const tTok = normalizeSiteToken(s.topic);
+      if ((sTok.includes('toeicplacementtest') || sTok.includes('phongthithutoeic')) && tTok && tTok !== sTok && s._ms) {
+        detailedToeicSubMs.push({ sk: s.studentKey || '', ms: s._ms });
+      }
+    });
     const seenLegacy = new Set();
     const seenRecent = new Map();
     return mapped.filter((sub) => {
+      const sTok = normalizeSiteToken(sub.siteName);
+      const tTok = normalizeSiteToken(sub.topic);
+      if ((sTok.includes('toeicplacementtest') || sTok.includes('phongthithutoeic')) && (!tTok || tTok === sTok) && sub._ms) {
+        const hasDetailed = detailedToeicSubMs.some((d) => d.sk === (sub.studentKey || '') && Math.abs(d.ms - sub._ms) <= 60 * 1000);
+        if (hasDetailed) return false;
+      }
       const isLegacy = /lich su cu tren may/i.test(stripTones(sub.topic || ''));
       if (isLegacy) {
         const topicBase = stripTones(String(sub.topic || '').replace(/\(lịch sử cũ trên máy\)/ig, ''));
