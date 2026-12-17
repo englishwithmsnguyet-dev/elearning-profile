@@ -4121,22 +4121,44 @@
       const res = await apiPost(payload);
       if (res && res.ok) {
         const savedObj = {
-          classCode, lessonNum, dateIso,
+          id: payload.id,
+          classCode,
+          level: inferClassLevel(classCode),
+          lessonNum,
+          dateIso,
           dateDisplay: formatCleanDueDate(dateIso),
-          topic, content, homework, note, next,
-          absent: att.absent, noHw: att.noHw, noLesson: att.noLesson
+          dateMs: parseFlexibleTsMs(formatCleanDueDate(dateIso)) || Date.now(),
+          topic,
+          skill,
+          content,
+          homework,
+          note,
+          next,
+          absent: att.absent,
+          noHw: att.noHw,
+          noLesson: att.noLesson,
+          photoCount,
+          createdAt: res.createdAt || formatDisplayVnDateTime(new Date().toISOString())
         };
+        // Cập nhật NGAY LẬP TỨC vào danh sách Nhật ký bên dưới (không phải đợi 30–40 giây tải lại toàn bộ Dashboard)
+        if (!state.teacherData) state.teacherData = { lessonProgress: [] };
+        const curList = Array.isArray(state.teacherData.lessonProgress) ? state.teacherData.lessonProgress : [];
+        const withoutOld = curList.filter(x => x.id !== savedObj.id);
+        state.teacherData.lessonProgress = sortLessonProgressList([savedObj].concat(withoutOld));
+        state.tcLpClass = classCode;
+        renderTeacherLessons();
+        resetLessonForm();
+
         if (showAnnouncementAfter) {
           openLessonAnnouncementModal(savedObj);
-          showToast(`Đã đăng Buổi ${lessonNum} lên lớp ${classCode} (Học viên vào E-Learning sẽ thấy ngay) & tạo thông báo Zalo!`, 'success');
+          showToast(`Đã đăng Buổi ${lessonNum} lên lớp ${classCode} & tạo thông báo Zalo!`, 'success');
         } else {
           showToast(editId
             ? `Đã cập nhật bài đăng Buổi ${lessonNum} – Lớp ${classCode}!`
-            : `Đã đăng Buổi ${lessonNum} lên lớp ${classCode}! Học viên vào E-Learning sẽ thấy ngay.`, 'success');
+            : `Đã đăng Buổi ${lessonNum} lên lớp ${classCode}! Cô có thể bấm Sửa/Xóa ngay bên dưới.`, 'success');
         }
-        state.tcLpClass = classCode;
-        resetLessonForm();
-        await loadTeacherDashboardData();
+        // Đồng bộ nền không chặn giao diện
+        loadTeacherDashboardData({ silent: true });
       } else {
         showToast((res && res.error) || 'Không lưu được tiến độ buổi học.', 'error');
       }
@@ -4337,9 +4359,13 @@
         if (!confirm('Xóa nhật ký buổi học này?')) return;
         const res = await apiGet({ action: 'delete_assignment', key: state.teacher.key, id });
         if (res && res.ok) {
+          if (state.teacherData && Array.isArray(state.teacherData.lessonProgress)) {
+            state.teacherData.lessonProgress = state.teacherData.lessonProgress.filter(x => x.id !== id);
+          }
+          renderTeacherLessons();
           showToast('Đã xóa buổi học.', 'success');
           if ($('lp-edit-id').value === id) resetLessonForm();
-          loadTeacherDashboardData();
+          loadTeacherDashboardData({ silent: true });
         } else {
           showToast((res && res.error) || 'Không xóa được buổi học.', 'error');
         }
@@ -5164,9 +5190,10 @@
         renderTeacherLessons();
       });
       $('tc-lesson-form').addEventListener('submit', (e) => {
+        // Chặn tuyệt đối lỡ tay bấm Enter trong ô nhập liệu gây đăng bài khi chưa soạn xong
         e.preventDefault();
-        handleSaveLessonProgress(false);
       });
+      $('btn-save-lesson').addEventListener('click', () => handleSaveLessonProgress(false));
       $('btn-save-copy-lesson').addEventListener('click', () => handleSaveLessonProgress(true));
       $('btn-cancel-edit-lesson').addEventListener('click', resetLessonForm);
       if ($('btn-export-lp-csv')) $('btn-export-lp-csv').addEventListener('click', exportLessonsAttendanceCsv);
