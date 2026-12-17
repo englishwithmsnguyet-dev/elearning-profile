@@ -33,6 +33,8 @@
     // Student state
     student: null, // { studentKey, studentName, classCode, level, email }
     studentProfile: null,
+    cloudProgressBySite: {},
+    cloudProgressSlug: '',
     studentTab: 'st-overview',
     studentSkillFilter: 'all',
     studentSearch: '',
@@ -2208,6 +2210,7 @@
           writeStudentSSO(state.student);
         }
         renderStudentDashboard();
+        loadStudentCloudProgress(state.student);
       } else if (res && res.code === 'AUTH_INVALID') {
         showToast(res.error || 'Phiên đăng nhập đã hết hạn.', 'error');
         logoutAll();
@@ -2277,7 +2280,7 @@
       <div class="kpi-card rose">
         <span class="kpi-label"><i class="fa-solid fa-file-audio"></i> Bài đã lưu hồ sơ</span>
         <span class="kpi-val">${sum.submissionsCount || 0} bài</span>
-        <span class="kpi-sub">Writing, ghi âm Speaking & điểm thi</span>
+        <span class="kpi-sub" id="st-cloud-prog-kpi-sub">${Object.keys(state.cloudProgressBySite || {}).length > 0 ? `☁️ Đang lưu tiến độ trên ${Object.keys(state.cloudProgressBySite).length} web` : 'Writing, ghi âm Speaking & điểm thi'}</span>
       </div>
     `;
 
@@ -2468,6 +2471,96 @@
     });
   }
 
+  // ==========================================================================
+  // ĐỌC TIẾN ĐỘ ĐÁM MÂY THEO TÊN + LỚP (FIREBASE RTDB) CHO E-LEARNING PROFILE
+  // ==========================================================================
+  const CLOUD_PROGRESS_RTDB = 'https://vstep6868-default-rtdb.firebaseio.com';
+
+  function buildPortalProgressSlug(studentName, classCode) {
+    const cleanName = stripTones(studentName || '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    const cleanCls = stripTones(String(classCode || '').replace(/^(LỚP|LOP|CLASS)\s*/i, '').replace(/\s+/g, '')).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    if (!cleanName) return '';
+    return cleanCls ? `${cleanCls}__${cleanName}` : cleanName;
+  }
+
+  function formatCloudShortTime(ms) {
+    const n = Number(ms);
+    if (!n || isNaN(n)) return '';
+    const d = new Date(n);
+    const pad = x => (x < 10 ? '0' + x : '' + x);
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function getStudentCloudProgressForMod(mod) {
+    if (!mod || !state.cloudProgressBySite) return null;
+    const idLow = String(mod.id || '').toLowerCase();
+    if (state.cloudProgressBySite[idLow]) return state.cloudProgressBySite[idLow];
+    const urlSlug = String(mod.url || '').replace(/\/+$/, '').split('/').pop().toLowerCase();
+    if (urlSlug && state.cloudProgressBySite[urlSlug]) return state.cloudProgressBySite[urlSlug];
+    return null;
+  }
+
+  async function loadStudentCloudProgress(st) {
+    if (!st || !st.studentName || st.isDemo) {
+      state.cloudProgressBySite = {};
+      state.cloudProgressSlug = '';
+      return;
+    }
+    const slug = buildPortalProgressSlug(st.studentName, st.classCode);
+    const nameOnly = stripTones(st.studentName).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    if (!slug) return;
+    state.cloudProgressSlug = slug;
+
+    const safeGet = (url) => fetch(url, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .catch(() => null);
+
+    try {
+      const [idxData, sentenceData] = await Promise.all([
+        safeGet(`${CLOUD_PROGRESS_RTDB}/vstep_progress_index_v1/${encodeURIComponent(slug)}.json`),
+        nameOnly ? safeGet(`${CLOUD_PROGRESS_RTDB}/sentence_writing_progress/${encodeURIComponent(nameOnly)}.json`) : Promise.resolve(null)
+      ]);
+      if (state.cloudProgressSlug !== slug) return;
+
+      const map = {};
+      if (idxData && typeof idxData === 'object') {
+        Object.keys(idxData).forEach((sid) => {
+          const item = idxData[sid];
+          if (item && typeof item === 'object' && item.summaryText) {
+            map[String(sid).toLowerCase()] = {
+              summaryText: String(item.summaryText),
+              updatedAt: Number(item.updatedAt) || 0,
+              keyCount: Number(item.keyCount) || 0
+            };
+          }
+        });
+      }
+      if (sentenceData && typeof sentenceData === 'object' && sentenceData.progress && typeof sentenceData.progress === 'object') {
+        const cnt = Object.keys(sentenceData.progress).length;
+        if (cnt > 0) {
+          map['sentencewritingpractice'] = {
+            summaryText: `${cnt} câu đã luyện`,
+            updatedAt: Number(sentenceData.updatedAt) || 0,
+            keyCount: cnt
+          };
+        }
+      }
+
+      state.cloudProgressBySite = map;
+      const savedCount = Object.keys(map).length;
+      const kpiSub = $('st-cloud-prog-kpi-sub');
+      if (kpiSub && savedCount > 0) {
+        kpiSub.textContent = `☁️ Đang lưu tiến độ trên ${savedCount} web`;
+      }
+      if (state.mode === 'student' && state.student) {
+        renderStudentCatalog();
+        if (typeof renderRecentModules === 'function') {
+          try { renderRecentModules(); } catch (_) {}
+        }
+      }
+    } catch (_) {}
+  }
+
   function getStudentSiteStatMap() {
     const map = {};
     const list = (state.studentProfile && state.studentProfile.websites) || [];
@@ -2522,6 +2615,11 @@
       ? `<span class="mod-stat studied"><i class="fa-solid fa-circle-check"></i> Đã học ${stat.minutes}p (${stat.sessions} buổi) • ${footerLevelTag}</span>`
       : `<span class="mod-stat">${isTeacherView ? esc(teacherFootText) : `${footerLevelTag} • Chưa vào học`}</span>`;
 
+    const cloudProg = !isTeacherView ? getStudentCloudProgressForMod(mod) : null;
+    const cloudHtml = cloudProg
+      ? `<div style="margin:6px 0 10px;padding:5px 10px;border-radius:8px;background:rgba(16,185,129,0.09);border:1px solid rgba(16,185,129,0.28);color:#047857;font-size:0.78rem;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;"><span><i class="fa-solid fa-cloud-arrow-up"></i> Đã lưu: ${esc(cloudProg.summaryText)}</span>${cloudProg.updatedAt ? `<span style="opacity:0.78;font-weight:600;font-size:0.72rem;">${esc(formatCloudShortTime(cloudProg.updatedAt))}</span>` : ''}</div>`
+      : '';
+
     return `
       <div class="module-card ${isAssigned ? 'assigned' : ''}">
         <div class="mod-head">
@@ -2533,6 +2631,7 @@
         </div>
         <h3 class="mod-title">${esc(mod.title)}</h3>
         <p class="mod-sub">${esc(mod.subtitle)}</p>
+        ${cloudHtml}
         <div class="mod-foot">
           ${statHtml}
           <div style="display:flex; gap:6px;">
@@ -2909,6 +3008,7 @@
     switchStudentTab(targetTab);
     renderStudentSkillPills();
     renderStudentDashboard();
+    loadStudentCloudProgress(st);
     showToast(`Đang xem giao diện Học viên – Lớp ${st.classCode} (Khóa ${st.level})`, 'info');
   }
 
