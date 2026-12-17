@@ -1021,6 +1021,21 @@
     }
   }
 
+  async function apiPost(payload) {
+    try {
+      const res = await fetch(CFG.API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload || {}),
+        redirect: 'follow'
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (data && typeof data === 'object') return data;
+    } catch (_) {}
+    return await apiGet(payload);
+  }
+
   // ==========================================================================
   // SAME-ORIGIN SSO STORAGE FOR ALL 30 GITHUB PAGES SITES
   // ==========================================================================
@@ -3972,7 +3987,7 @@
               absent: s.absent, noHw: s.noHw, noLesson: s.noLesson, photoCount: photos.length
             });
             try {
-              const res = await apiGet({
+              const res = await apiPost({
                 action: 'save_assignment',
                 key: state.teacher.key,
                 id: 'lp_imp_' + Date.now() + '_' + i,
@@ -4006,7 +4021,7 @@
     if (!$('tc-lesson-form')) return;
     $('lp-edit-id').value = '';
     $('lp-form-heading').innerHTML = '<i class="fa-solid fa-pen-to-square text-indigo"></i> Nội dung buổi học & Thông báo';
-    $('btn-save-lesson').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Lưu Điểm Danh & Tiến Độ';
+    $('btn-save-lesson').innerHTML = '<i class="fa-solid fa-paper-plane"></i> Đăng Bài Lên Lớp';
     $('btn-cancel-edit-lesson').classList.add('hidden');
     $('lp-date-input').value = getTodayIsoLocal();
     $('lp-topic-input').value = '';
@@ -4096,7 +4111,7 @@
       if (editId) payload.id = editId;
       else payload.id = 'lp_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
 
-      const res = await apiGet(payload);
+      const res = await apiPost(payload);
       if (res && res.ok) {
         const savedObj = {
           classCode, lessonNum, dateIso,
@@ -4106,9 +4121,11 @@
         };
         if (showAnnouncementAfter) {
           openLessonAnnouncementModal(savedObj);
-          showToast('Đã lưu điểm danh & tạo bài thông báo!', 'success');
+          showToast(`Đã đăng Buổi ${lessonNum} lên lớp ${classCode} (Học viên vào E-Learning sẽ thấy ngay) & tạo thông báo Zalo!`, 'success');
         } else {
-          showToast(editId ? 'Đã cập nhật điểm danh & tiến độ buổi học!' : 'Đã lưu điểm danh & tiến độ lên Google Sheet!', 'success');
+          showToast(editId
+            ? `Đã cập nhật bài đăng Buổi ${lessonNum} – Lớp ${classCode}!`
+            : `Đã đăng Buổi ${lessonNum} lên lớp ${classCode}! Học viên vào E-Learning sẽ thấy ngay.`, 'success');
         }
         state.tcLpClass = classCode;
         resetLessonForm();
@@ -4122,8 +4139,8 @@
       btnSave.disabled = false;
       btnCopy.disabled = false;
       btnSave.innerHTML = editId
-        ? '<i class="fa-solid fa-floppy-disk"></i> Cập nhật Buổi Học'
-        : '<i class="fa-solid fa-floppy-disk"></i> Lưu Điểm Danh & Tiến Độ';
+        ? '<i class="fa-solid fa-floppy-disk"></i> Cập nhật Bài Đăng'
+        : '<i class="fa-solid fa-paper-plane"></i> Đăng Bài Lên Lớp';
     }
   }
 
