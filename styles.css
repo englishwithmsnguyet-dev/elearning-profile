@@ -2743,6 +2743,48 @@ html, body {
   padding: 4px 10px; border-radius: 8px; background: #ecfdf5; border: 1px solid #a7f3d0;
   color: #065f46; font-size: 0.8rem; font-weight: 700; width: fit-content;
 }
+.lp-att-legend { display: flex; gap: 5px; flex-wrap: wrap; }
+.lp-att-tag {
+  font-size: 0.7rem; font-weight: 800; padding: 2px 7px; border-radius: 6px;
+}
+.lp-att-tag.v { background: #fee2e2; color: #b91c1c; }
+.lp-att-tag.b { background: #fef3c7; color: #b45309; }
+.lp-att-tag.t { background: #ede9fe; color: #6d28d9; }
+.lp-att-summary {
+  font-size: 0.78rem; font-weight: 700; color: #334155; background: #f8fafc;
+  border: 1px solid var(--border); border-radius: 9px; padding: 6px 10px; margin-bottom: 6px;
+}
+.lp-att-list {
+  max-height: 230px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px;
+  background: #fff; divide-y: 1px solid var(--border);
+}
+.lp-att-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 10px; border-bottom: 1px solid #f1f5f9; font-size: 0.82rem;
+}
+.lp-att-row:last-child { border-bottom: none; }
+.lp-att-name { font-weight: 600; color: var(--text-main); }
+.lp-att-idx { color: var(--text-muted); font-size: 0.74rem; margin-right: 6px; }
+.lp-att-btns { display: flex; gap: 5px; flex-shrink: 0; }
+.lp-cb {
+  width: 28px; height: 26px; border-radius: 7px; border: 1.5px solid #cbd5e1;
+  background: #fff; color: #64748b; font-size: 0.74rem; font-weight: 800;
+  cursor: pointer; transition: all 0.12s ease; display: inline-flex; align-items: center; justify-content: center;
+}
+.lp-cb.v.checked { background: #ef4444; border-color: #dc2626; color: #fff; }
+.lp-cb.b.checked { background: #f59e0b; border-color: #d97706; color: #fff; }
+.lp-cb.t.checked { background: #8b5cf6; border-color: #7c3aed; color: #fff; }
+.lp-att-report {
+  margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #f8fafc;
+  border: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem;
+}
+.lp-my-att {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  font-size: 0.74rem; font-weight: 800;
+}
+.lp-my-att.present { background: #dcfce7; color: #166534; }
+.lp-my-att.absent { background: #fee2e2; color: #b91c1c; }
+.lp-my-att.warn { background: #fef3c7; color: #b45309; }
 
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 1024px) {

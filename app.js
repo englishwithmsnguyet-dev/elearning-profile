@@ -198,23 +198,29 @@
     return idx >= 0 ? LESSON_SKILLS_ROTATION[(idx + 1) % LESSON_SKILLS_ROTATION.length] : 'SPEAKING';
   }
 
-  // shortcut: packs into BaiTapGiao.instructions (1000-char limit in Apps Script cleanText_), move to dedicated sheet if notes exceed ~900 chars
+  // shortcut: packs into BaiTapGiao.instructions (1000-char limit in Apps Script cleanText_), move to dedicated sheet if notes + attendance exceed ~950 chars
   function serializeLessonProgressInstructions(fields) {
     const clip = (s, n) => String(s || '').trim().slice(0, n);
-    let c = clip(fields.content, 380);
-    let h = clip(fields.homework, 220);
-    let nt = clip(fields.note, 220);
-    const nx = clip(fields.next, 80);
+    const cleanArr = (arr) => Array.isArray(arr) ? arr.map(x => String(x || '').trim()).filter(Boolean) : [];
     const num = Math.max(1, parseInt(fields.lessonNum, 10) || 1);
-    const sk = String(fields.skill || detectLessonSkill(fields.topic || c) || '').toUpperCase();
-    let json = JSON.stringify({ n: num, sk, c, h, nt, nx });
-    if (json.length > 950) {
-      c = clip(c, 240);
-      h = clip(h, 150);
-      nt = clip(nt, 150);
-      json = JSON.stringify({ n: num, sk, c, h, nt, nx });
+    const sk = String(fields.skill || detectLessonSkill(fields.topic || fields.content) || '').toUpperCase();
+    const nx = clip(fields.next, 80);
+    const v = cleanArr(fields.absent);
+    const b = cleanArr(fields.noHw);
+    const t = cleanArr(fields.noLesson);
+    const build = (cLen, hLen, ntLen) => {
+      const obj = { n: num, sk, c: clip(fields.content, cLen), h: clip(fields.homework, hLen), nt: clip(fields.note, ntLen), nx };
+      if (v.length) obj.v = v;
+      if (b.length) obj.b = b;
+      if (t.length) obj.t = t;
+      return JSON.stringify(obj);
+    };
+    const budgets = [[360, 200, 200], [220, 130, 130], [140, 90, 90], [80, 60, 60]];
+    for (let i = 0; i < budgets.length; i++) {
+      const j = build(budgets[i][0], budgets[i][1], budgets[i][2]);
+      if (j.length <= 950) return j;
     }
-    return json;
+    return build(60, 40, 40);
   }
 
   function parseLessonProgressRecord(raw) {
@@ -246,6 +252,9 @@
       homework: String(payload.h || '').trim(),
       note: String(payload.nt || '').trim(),
       next: String(payload.nx || '').trim(),
+      absent: Array.isArray(payload.v) ? payload.v : [],
+      noHw: Array.isArray(payload.b) ? payload.b : [],
+      noLesson: Array.isArray(payload.t) ? payload.t : [],
       createdAt: formatDisplayVnDateTime(raw.createdAt || '')
     };
   }
@@ -257,18 +266,34 @@
     });
   }
 
+  function formatEnglishDateStr(dateIso) {
+    const m = String(dateIso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date();
+    if (isNaN(d.getTime())) return String(dateIso || '');
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const dn = d.getDate();
+    const suf = (dn % 10 === 1 && dn !== 11) ? 'st' : ((dn % 10 === 2 && dn !== 12) ? 'nd' : ((dn % 10 === 3 && dn !== 13) ? 'rd' : 'th'));
+    return `${days[d.getDay()]}, ${months[d.getMonth()]} ${dn}${suf}, ${d.getFullYear()}`;
+  }
+
   function formatLessonZaloText(lp) {
-    const lines = [
-      `📘 CẬP NHẬT TIẾN ĐỘ BUỔI HỌC – LỚP ${lp.classCode}`,
-      `📅 Buổi ${lp.lessonNum}${lp.dateDisplay ? ` (${lp.dateDisplay})` : ''}`,
-      `🎯 Chủ đề: ${lp.topic}`
-    ];
-    if (lp.content) lines.push(`📝 Nội dung buổi học:\n${lp.content}`);
-    if (lp.homework) lines.push(`📚 Bài tập về nhà:\n${lp.homework}`);
-    if (lp.note) lines.push(`💡 Lưu ý chung:\n${lp.note}`);
-    if (lp.next) lines.push(`➡️ Buổi tới học: ${lp.next}`);
-    lines.push(`👉 Xem lại bài & làm bài tập tại E-Learning Profile: ${CFG.PORTAL_URL}`);
-    return lines.join('\n\n');
+    const engDate = lp.dateIso ? formatEnglishDateStr(lp.dateIso) : (lp.dateDisplay || '');
+    const displayTopic = lp.topic ? ` - ${lp.topic}` : '';
+    const abs = Array.isArray(lp.absent) ? lp.absent : [];
+    const noHw = Array.isArray(lp.noHw) ? lp.noHw : [];
+    const noLs = Array.isArray(lp.noLesson) ? lp.noLesson : [];
+
+    let out = `${lp.classCode}${displayTopic}${engDate ? ` - ${engDate}` : ''}\n`;
+    out += `🍄 Vắng: ${abs.length ? abs.join(', ') : 'Không có'}\n`;
+    if (noHw.length) out += `🍄 Không làm bài: ${noHw.join(', ')}\n`;
+    if (noLs.length) out += `🍄 Không thuộc bài: ${noLs.join(', ')}\n`;
+    out += `🍄 Nội dung buổi học: ${lp.content || 'Không có'}\n`;
+    out += `🍄 Bài tập: ${lp.homework || 'Không.'}\n`;
+    out += `🍄 Lưu ý chung: ${lp.note || 'Không có.'}\n`;
+    if (lp.next) out += `🌱 Tiết tới chúng ta sẽ học ${lp.next}.\n`;
+    out += `👉 Xem lại tiến độ & làm bài tại E-Learning Profile: ${CFG.PORTAL_URL}`;
+    return out;
   }
 
   // ==========================================================================
@@ -1462,6 +1487,7 @@
   function renderStudentNav() {
     const pendingHw = (state.studentProfile && state.studentProfile.assignments || [])
       .filter(a => a.progress && a.progress.status !== 'done').length;
+    const lessonCount = (state.studentProfile && state.studentProfile.lessonProgress && state.studentProfile.lessonProgress.length) || 0;
     const nav = $('main-nav-bar');
     nav.innerHTML = `
       <button type="button" class="nav-tab ${state.studentTab === 'st-overview' ? 'active' : ''}" data-sttab="st-overview">
@@ -1470,6 +1496,7 @@
       </button>
       <button type="button" class="nav-tab ${state.studentTab === 'st-lessons' ? 'active' : ''}" data-sttab="st-lessons">
         <i class="fa-solid fa-book-open-reader"></i> Tiến độ bài học
+        ${lessonCount > 0 ? `<span class="nav-badge" style="background:var(--indigo-600);">${lessonCount}</span>` : ''}
       </button>
       <button type="button" class="nav-tab ${state.studentTab === 'st-skills' ? 'active' : ''}" data-sttab="st-skills">
         <i class="fa-solid fa-compass"></i> Chọn Kỹ Năng & Nội Dung (${esc(state.student.level)})
@@ -2361,7 +2388,7 @@
         <i class="fa-solid fa-clipboard-list"></i> Giao bài tập ${activeHwCount ? `<span class="nav-badge" style="background:var(--indigo-600);">${activeHwCount}</span>` : ''}
       </button>
       <button type="button" class="nav-tab ${state.teacherTab === 'tc-lessons' ? 'active' : ''}" data-tctab="tc-lessons">
-        <i class="fa-solid fa-book-open-reader"></i> Tiến độ bài học
+        <i class="fa-solid fa-clipboard-user"></i> Điểm danh & Tiến độ
       </button>
       <button type="button" class="nav-tab ${state.teacherTab === 'tc-submissions' ? 'active' : ''}" data-tctab="tc-submissions">
         <i class="fa-solid fa-inbox"></i> Bài nộp học viên
@@ -3396,6 +3423,95 @@
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   }
 
+  function getActiveStudentsForAttendance(classCode) {
+    const cls = String(classCode || '').toUpperCase().trim();
+    const seen = new Set();
+    const out = [];
+    const pushName = (raw) => {
+      const name = String(raw || '').replace(/\s+/g, ' ').trim();
+      if (!name) return;
+      const key = cls + '|' + slugKey(name);
+      if (seen.has(key) || EXCLUDED_STUDENT_KEYS.has(key) || LOCKED_EXAM_STUDENT_KEYS.has(key)) return;
+      seen.add(key);
+      out.push(name);
+    };
+    ((state.rosters && state.rosters[cls]) || []).forEach(pushName);
+    ((window.DEFAULT_ROSTERS && window.DEFAULT_ROSTERS[cls]) || []).forEach(pushName);
+    ((state.teacherData && state.teacherData.students) || [])
+      .filter(s => s && s.classCode === cls)
+      .forEach(s => pushName(s.studentName));
+    // Sắp xếp theo tên (từ cuối cùng trong họ tên tiếng Việt) giống CLASS MANAGEMENT
+    return out.sort((a, b) => {
+      const fa = a.split(' ').pop() || a;
+      const fb = b.split(' ').pop() || b;
+      const cmp = fa.localeCompare(fb, 'vi');
+      return cmp !== 0 ? cmp : a.localeCompare(b, 'vi');
+    });
+  }
+
+  function updateLessonAttendanceSummary() {
+    const listEl = $('lp-att-list');
+    const sumEl = $('lp-att-summary');
+    if (!listEl || !sumEl) return;
+    const total = listEl.querySelectorAll('.lp-att-row').length;
+    const vCount = listEl.querySelectorAll('.lp-cb.v.checked').length;
+    const bCount = listEl.querySelectorAll('.lp-cb.b.checked').length;
+    const tCount = listEl.querySelectorAll('.lp-cb.t.checked').length;
+    const present = Math.max(0, total - vCount);
+    sumEl.innerHTML = `✅ Có mặt: <strong>${present}/${total}</strong> • 🔴 Vắng: <strong>${vCount}</strong> • 🟠 Không làm bài: <strong>${bCount}</strong> • 🟣 Không thuộc bài: <strong>${tCount}</strong>`;
+  }
+
+  function renderLessonAttendanceChecklist(classCode, preset) {
+    const listEl = $('lp-att-list');
+    if (!listEl) return;
+    const names = getActiveStudentsForAttendance(classCode);
+    const vSet = new Set(((preset && preset.absent) || []).map(slugKey));
+    const bSet = new Set(((preset && preset.noHw) || []).map(slugKey));
+    const tSet = new Set(((preset && preset.noLesson) || []).map(slugKey));
+
+    if (!names.length) {
+      listEl.innerHTML = `<div style="padding:12px; text-align:center; font-size:0.8rem; color:var(--text-muted);">Chưa có danh sách học viên cho lớp ${esc(classCode)}.</div>`;
+      updateLessonAttendanceSummary();
+      return;
+    }
+
+    listEl.innerHTML = names.map((name, i) => {
+      const sk = slugKey(name);
+      return `
+        <div class="lp-att-row" data-att-name="${esc(name)}">
+          <div class="lp-att-name"><span class="lp-att-idx">${i + 1}.</span>${esc(name)}</div>
+          <div class="lp-att-btns">
+            <button type="button" class="lp-cb v ${vSet.has(sk) ? 'checked' : ''}" data-att-type="v" title="Vắng">V</button>
+            <button type="button" class="lp-cb b ${bSet.has(sk) ? 'checked' : ''}" data-att-type="b" title="Không làm bài">B</button>
+            <button type="button" class="lp-cb t ${tSet.has(sk) ? 'checked' : ''}" data-att-type="t" title="Không thuộc bài">T</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('.lp-cb').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        btn.classList.toggle('checked');
+        updateLessonAttendanceSummary();
+      });
+    });
+    updateLessonAttendanceSummary();
+  }
+
+  function readCurrentLessonAttendance() {
+    const listEl = $('lp-att-list');
+    const absent = [], noHw = [], noLesson = [];
+    if (!listEl) return { absent, noHw, noLesson };
+    listEl.querySelectorAll('.lp-att-row').forEach((row) => {
+      const name = row.getAttribute('data-att-name');
+      if (!name) return;
+      if (row.querySelector('.lp-cb.v.checked')) absent.push(name);
+      if (row.querySelector('.lp-cb.b.checked')) noHw.push(name);
+      if (row.querySelector('.lp-cb.t.checked')) noLesson.push(name);
+    });
+    return { absent, noHw, noLesson };
+  }
+
   function syncLessonFormDefaultsForClass(classCode) {
     const all = (state.teacherData && state.teacherData.lessonProgress) || [];
     const clsLessons = all.filter(x => x.classCode === classCode);
@@ -3407,6 +3523,7 @@
       const suggestedCurr = detectLessonSkill(latest.next) || getNextRotationSkill(latest.skill);
       $('lp-next-input').value = getNextRotationSkill(suggestedCurr);
     }
+    renderLessonAttendanceChecklist(classCode, null);
   }
 
   function applyLessonTopicSkill(skill) {
@@ -3459,8 +3576,8 @@
   function resetLessonForm() {
     if (!$('tc-lesson-form')) return;
     $('lp-edit-id').value = '';
-    $('lp-form-heading').innerHTML = '<i class="fa-solid fa-book-open-reader text-indigo"></i> Cập nhật Tiến độ buổi học';
-    $('btn-save-lesson').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Lưu Tiến Độ';
+    $('lp-form-heading').innerHTML = '<i class="fa-solid fa-clipboard-user text-indigo"></i> Điểm danh & Tiến độ buổi học';
+    $('btn-save-lesson').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Lưu Điểm Danh & Tiến Độ';
     $('btn-cancel-edit-lesson').classList.add('hidden');
     $('lp-date-input').value = getTodayIsoLocal();
     $('lp-topic-input').value = '';
@@ -3472,7 +3589,35 @@
     syncLessonFormDefaultsForClass($('lp-class-select').value);
   }
 
-  async function handleSaveLessonProgress(copyZaloAfter) {
+  function openLessonAnnouncementModal(lp) {
+    const text = formatLessonZaloText(lp);
+    openModal(
+      `Bài Thông Báo Buổi ${lp.lessonNum} – Lớp ${lp.classCode}`,
+      'Cô có thể chỉnh sửa nhanh hoặc bấm Copy gửi nhóm Zalo lớp',
+      `
+        <textarea id="lp-zalo-preview-box" class="form-control" rows="11" style="font-family:inherit; line-height:1.55;">${esc(text)}</textarea>
+        <div style="margin-top:12px; display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn btn-primary" id="btn-lp-modal-copy">
+            <i class="fa-regular fa-copy"></i> Copy Nội Dung Gửi Zalo
+          </button>
+        </div>
+      `
+    );
+    const btn = $('btn-lp-modal-copy');
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const val = ($('lp-zalo-preview-box') && $('lp-zalo-preview-box').value) || text;
+        navigator.clipboard.writeText(val)
+          .then(() => {
+            btn.innerHTML = '<i class="fa-solid fa-check"></i> Đã Copy!';
+            showToast('Đã copy bài thông báo gửi Zalo!', 'success');
+          })
+          .catch(() => showToast('Cô hãy bôi đen ô trên và nhấn Cmd+C / Ctrl+C nhé.', 'info'));
+      });
+    }
+  }
+
+  async function handleSaveLessonProgress(showAnnouncementAfter) {
     if (!state.teacher) return;
     const editId = ($('lp-edit-id').value || '').trim();
     const classCode = $('lp-class-select').value;
@@ -3483,6 +3628,7 @@
     const homework = ($('lp-homework-input').value || '').trim();
     const note = ($('lp-note-input').value || '').trim();
     const next = ($('lp-next-input').value || '').trim();
+    const att = readCurrentLessonAttendance();
 
     if (!classCode || !topic) {
       showToast('Vui lòng chọn Lớp học và nhập Chủ đề bài học.', 'error');
@@ -3490,7 +3636,10 @@
     }
 
     const skill = detectLessonSkill(topic) || detectLessonSkill(content);
-    const instructions = serializeLessonProgressInstructions({ lessonNum, skill, content, homework, note, next, topic });
+    const instructions = serializeLessonProgressInstructions({
+      lessonNum, skill, content, homework, note, next, topic,
+      absent: att.absent, noHw: att.noHw, noLesson: att.noLesson
+    });
     const siteName = `Buổi ${lessonNum}${skill ? ` | ${skill}` : ''}`;
 
     const btnSave = $('btn-save-lesson');
@@ -3516,23 +3665,17 @@
 
       const res = await apiGet(payload);
       if (res && res.ok) {
-        if (copyZaloAfter) {
-          const previewObj = {
-            classCode,
-            lessonNum,
-            dateDisplay: formatCleanDueDate(dateIso),
-            topic,
-            content,
-            homework,
-            note,
-            next
-          };
-          const zaloText = formatLessonZaloText(previewObj);
-          navigator.clipboard.writeText(zaloText)
-            .then(() => showToast('Đã lưu tiến độ & copy thông báo Zalo!', 'success'))
-            .catch(() => openModal('Thông báo buổi học (Copy thủ công)', 'Bôi đen và sao chép gửi Zalo lớp', `<textarea class="form-control" rows="12">${esc(zaloText)}</textarea>`));
+        const savedObj = {
+          classCode, lessonNum, dateIso,
+          dateDisplay: formatCleanDueDate(dateIso),
+          topic, content, homework, note, next,
+          absent: att.absent, noHw: att.noHw, noLesson: att.noLesson
+        };
+        if (showAnnouncementAfter) {
+          openLessonAnnouncementModal(savedObj);
+          showToast('Đã lưu điểm danh & tạo bài thông báo!', 'success');
         } else {
-          showToast(editId ? 'Đã cập nhật tiến độ buổi học!' : 'Đã lưu tiến độ buổi học lên Google Sheet!', 'success');
+          showToast(editId ? 'Đã cập nhật điểm danh & tiến độ buổi học!' : 'Đã lưu điểm danh & tiến độ lên Google Sheet!', 'success');
         }
         state.tcLpClass = classCode;
         resetLessonForm();
@@ -3547,15 +3690,73 @@
       btnCopy.disabled = false;
       btnSave.innerHTML = editId
         ? '<i class="fa-solid fa-floppy-disk"></i> Cập nhật Buổi Học'
-        : '<i class="fa-solid fa-floppy-disk"></i> Lưu Tiến Độ';
+        : '<i class="fa-solid fa-floppy-disk"></i> Lưu Điểm Danh & Tiến Độ';
     }
   }
 
-  function renderLessonCardHtml(lp, isTeacher) {
+  function exportLessonsAttendanceCsv() {
+    const all = (state.teacherData && state.teacherData.lessonProgress) || [];
+    const clsFilter = state.tcLpClass || 'ALL';
+    const rows = clsFilter === 'ALL' ? all : all.filter(x => x.classCode === clsFilter);
+    if (!rows.length) {
+      showToast('Chưa có dữ liệu điểm danh nào để xuất.', 'error');
+      return;
+    }
+    const csvCell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const header = ['Lớp', 'Buổi', 'Ngày học', 'Chủ đề', 'Nội dung', 'Bài tập', 'Tiết tới', 'Vắng', 'Không làm bài', 'Không thuộc bài'];
+    const lines = [header.map(csvCell).join(',')];
+    rows.forEach((lp) => {
+      lines.push([
+        lp.classCode, `Buổi ${lp.lessonNum}`, lp.dateDisplay, lp.topic,
+        lp.content, lp.homework, lp.next,
+        (lp.absent || []).join('; '), (lp.noHw || []).join('; '), (lp.noLesson || []).join('; ')
+      ].map(csvCell).join(','));
+    });
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `DiemDanh_TienDo_${clsFilter}_${getTodayIsoLocal()}.csv`;
+    a.click();
+    showToast('Đã tải file CSV điểm danh & tiến độ!', 'success');
+  }
+
+  function renderLessonCardHtml(lp, isTeacher, studentNameForBadge) {
     const tpl = LESSON_SKILL_TEMPLATES[lp.skill];
     const skillBadge = tpl
       ? `<span class="lp-pill ${tpl.cls}" style="cursor:default;"><i class="fa-solid ${tpl.icon}"></i> ${tpl.label}</span>`
       : '';
+    const abs = lp.absent || [];
+    const noHw = lp.noHw || [];
+    const noLs = lp.noLesson || [];
+
+    // Trên mode Học viên: hiện trạng thái chuyên cần cá nhân của chính bạn đó
+    let myAttHtml = '';
+    if (!isTeacher && studentNameForBadge) {
+      const mySlug = slugKey(studentNameForBadge);
+      const isAbs = abs.some(n => slugKey(n) === mySlug);
+      const isNoHw = noHw.some(n => slugKey(n) === mySlug);
+      const isNoLs = noLs.some(n => slugKey(n) === mySlug);
+      if (isAbs) {
+        myAttHtml = '<span class="lp-my-att absent">🔴 Vắng buổi này</span>';
+      } else {
+        const warns = [];
+        if (isNoHw) warns.push('Chưa làm bài');
+        if (isNoLs) warns.push('Chưa thuộc bài');
+        myAttHtml = warns.length
+          ? `<span class="lp-my-att warn">⚠️ Có mặt (${warns.join(' • ')})</span>`
+          : '<span class="lp-my-att present">✅ Có mặt</span>';
+      }
+    }
+
+    // Trên mode Giáo viên: hiện tóm tắt điểm danh lớp (Vắng / Không làm bài / Không thuộc bài)
+    const teacherAttHtml = isTeacher ? `
+      <div class="lp-att-report">
+        <div><strong>🍄 Vắng (${abs.length}):</strong> ${abs.length ? `<span style="color:#b91c1c; font-weight:600;">${esc(abs.join(', '))}</span>` : '<span style="color:#047857; font-weight:600;">Đủ sĩ số (Không có)</span>'}</div>
+        ${noHw.length ? `<div><strong>🍄 Không làm bài (${noHw.length}):</strong> <span style="color:#b45309; font-weight:600;">${esc(noHw.join(', '))}</span></div>` : ''}
+        ${noLs.length ? `<div><strong>🍄 Không thuộc bài (${noLs.length}):</strong> <span style="color:#6d28d9; font-weight:600;">${esc(noLs.join(', '))}</span></div>` : ''}
+      </div>
+    ` : '';
+
     return `
       <div class="lp-card">
         <div class="lp-card-head">
@@ -3565,15 +3766,16 @@
               ${lp.dateDisplay ? `<span class="lp-date-badge"><i class="fa-regular fa-calendar"></i> ${esc(lp.dateDisplay)}</span>` : ''}
               ${isTeacher ? `<span class="lvl-tag ${lp.level === 'TOEIC' ? 'TOEIC' : (lp.level === 'B2' ? 'B2' : 'B1')}">Lớp ${esc(lp.classCode)}</span>` : ''}
               ${skillBadge}
+              ${myAttHtml}
             </div>
             <div class="lp-topic">${esc(lp.topic)}</div>
           </div>
           ${isTeacher ? `
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-soft btn-xs" data-lp-copy="${esc(lp.id)}" title="Copy thông báo gửi nhóm Zalo lớp">
-                <i class="fa-solid fa-copy"></i> Zalo
+              <button type="button" class="btn btn-soft btn-xs" data-lp-copy="${esc(lp.id)}" title="Xem & Copy bài thông báo gửi nhóm Zalo lớp">
+                <i class="fa-solid fa-bullhorn"></i> Thông báo
               </button>
-              <button type="button" class="btn btn-soft btn-xs" data-lp-edit="${esc(lp.id)}" title="Chỉnh sửa buổi học này">
+              <button type="button" class="btn btn-soft btn-xs" data-lp-edit="${esc(lp.id)}" title="Chỉnh sửa điểm danh & nội dung buổi học này">
                 <i class="fa-solid fa-pen"></i> Sửa
               </button>
               <button type="button" class="btn btn-outline-danger btn-xs" data-lp-del="${esc(lp.id)}" title="Xóa buổi học này">
@@ -3586,7 +3788,8 @@
           ${lp.content ? `<div class="lp-field"><strong>📝 Nội dung:</strong> ${esc(lp.content).replace(/\n/g, '<br>')}</div>` : ''}
           ${lp.homework ? `<div class="lp-field"><strong>📚 Bài tập:</strong> ${esc(lp.homework).replace(/\n/g, '<br>')}</div>` : ''}
           ${lp.note ? `<div class="lp-field"><strong>💡 Lưu ý:</strong> ${esc(lp.note).replace(/\n/g, '<br>')}</div>` : ''}
-          ${lp.next ? `<div class="lp-next-tag"><i class="fa-solid fa-arrow-right"></i> Buổi tới: ${esc(lp.next)}</div>` : ''}
+          ${lp.next ? `<div class="lp-next-tag"><i class="fa-solid fa-seedling"></i> Tiết tới học: ${esc(lp.next)}</div>` : ''}
+          ${teacherAttHtml}
         </div>
       </div>
     `;
@@ -3608,10 +3811,11 @@
       if (clsFilter !== 'ALL' && filtered.length) {
         const latest = filtered[0];
         const nextPlan = latest.next || getNextRotationSkill(latest.skill);
+        const totalAbs = filtered.reduce((acc, x) => acc + (x.absent || []).length, 0);
         summaryEl.classList.remove('hidden');
         summaryEl.innerHTML = `
-          <span><i class="fa-solid fa-flag-checkered"></i> Lớp ${esc(clsFilter)}: Đã ghi <strong>${filtered.length} buổi</strong> (Gần nhất: Buổi ${latest.lessonNum} – ${esc(latest.dateDisplay)})</span>
-          <span>➡️ Tiết tới dự kiến: <strong>${esc(nextPlan)}</strong></span>
+          <span><i class="fa-solid fa-flag-checkered"></i> Lớp ${esc(clsFilter)}: <strong>${filtered.length} buổi</strong> (Gần nhất: Buổi ${latest.lessonNum} – ${esc(latest.dateDisplay)}) • Tổng lượt vắng: <strong>${totalAbs}</strong></span>
+          <span>🌱 Tiết tới: <strong>${esc(nextPlan)}</strong></span>
         `;
       } else {
         summaryEl.classList.add('hidden');
@@ -3619,7 +3823,7 @@
     }
 
     if (!filtered.length) {
-      wrap.innerHTML = `<div class="empty-box"><i class="fa-solid fa-book-open-reader"></i>Chưa có nhật ký buổi học nào${clsFilter !== 'ALL' ? ` cho lớp ${esc(clsFilter)}` : ''}. Sau khi dạy xong, cô điền nhanh ở cột bên trái để lưu tiến độ nhé!</div>`;
+      wrap.innerHTML = `<div class="empty-box"><i class="fa-solid fa-clipboard-user"></i>Chưa có nhật ký điểm danh & buổi học nào${clsFilter !== 'ALL' ? ` cho lớp ${esc(clsFilter)}` : ''}. Cô tích điểm danh và ghi nội dung ở cột bên trái để lưu nhé!</div>`;
       return;
     }
 
@@ -3628,11 +3832,7 @@
     wrap.querySelectorAll('[data-lp-copy]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const lp = all.find(x => x.id === btn.getAttribute('data-lp-copy'));
-        if (!lp) return;
-        const txt = formatLessonZaloText(lp);
-        navigator.clipboard.writeText(txt)
-          .then(() => showToast('Đã copy thông báo buổi học gửi Zalo!', 'success'))
-          .catch(() => openModal('Thông báo buổi học', 'Copy gửi nhóm Zalo', `<textarea class="form-control" rows="12">${esc(txt)}</textarea>`));
+        if (lp) openLessonAnnouncementModal(lp);
       });
     });
 
@@ -3649,6 +3849,11 @@
         $('lp-homework-input').value = lp.homework || '';
         $('lp-note-input').value = lp.note || '';
         $('lp-next-input').value = lp.next || '';
+        renderLessonAttendanceChecklist(lp.classCode, {
+          absent: lp.absent || [],
+          noHw: lp.noHw || [],
+          noLesson: lp.noLesson || []
+        });
         $('lp-form-heading').innerHTML = `<i class="fa-solid fa-pen text-indigo"></i> Đang sửa Buổi ${lp.lessonNum} – Lớp ${esc(lp.classCode)}`;
         $('btn-save-lesson').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Cập nhật Buổi Học';
         $('btn-cancel-edit-lesson').classList.remove('hidden');
@@ -3673,28 +3878,50 @@
   }
 
   function renderStudentLessons() {
+    const list = (state.studentProfile && state.studentProfile.lessonProgress) || [];
+    const stName = state.student ? state.student.studentName : '';
+    const stCls = state.student ? state.student.classCode : '';
+    const isRealStudentName = stName && !/^Học viên mẫu/i.test(stName);
+
+    // 1. Khối "Tiến độ bài học mới nhất của lớp" ngay trên màn hình chính Học viên (Hồ sơ & Bài tập)
+    const ovCard = $('st-overview-lessons-card');
+    const ovList = $('st-overview-lessons-list');
+    if (ovCard && ovList) {
+      if (!list.length) {
+        ovList.innerHTML = `<div class="empty-box" style="padding:16px;"><i class="fa-solid fa-book-open-reader"></i>Miss Nguyệt chưa đăng nhật ký buổi học mới cho lớp ${esc(stCls)}. Khi cô cập nhật sau buổi học, bài đăng sẽ hiện ngay tại đây!</div>`;
+      } else {
+        ovList.innerHTML = list.slice(0, 2).map(lp => renderLessonCardHtml(lp, false, isRealStudentName ? stName : '')).join('');
+      }
+    }
+
+    // 2. Tab đầy đủ "Tiến độ bài học" của Học viên
     const wrap = $('st-lessons-list');
     if (!wrap) return;
-    const list = (state.studentProfile && state.studentProfile.lessonProgress) || [];
     if ($('st-lessons-count')) $('st-lessons-count').textContent = `${list.length} buổi`;
     const sumEl = $('st-lessons-summary');
     if (sumEl) {
       if (list.length) {
         const latest = list[0];
+        let myPresentText = '';
+        if (isRealStudentName) {
+          const mySlug = slugKey(stName);
+          const absCnt = list.filter(lp => (lp.absent || []).some(n => slugKey(n) === mySlug)).length;
+          myPresentText = ` • Chuyên cần của bạn: <strong>Có mặt ${list.length - absCnt}/${list.length} buổi</strong>`;
+        }
         sumEl.classList.remove('hidden');
         sumEl.innerHTML = `
-          <span><i class="fa-solid fa-flag-checkered"></i> Lớp ${esc(state.student.classCode)}: Đã học <strong>${list.length} buổi</strong> (Mới nhất: Buổi ${latest.lessonNum} – ${esc(latest.dateDisplay)})</span>
-          ${latest.next ? `<span>➡️ Buổi tới học: <strong>${esc(latest.next)}</strong></span>` : ''}
+          <span><i class="fa-solid fa-flag-checkered"></i> Lớp ${esc(stCls)}: Đã học <strong>${list.length} buổi</strong> (Mới nhất: Buổi ${latest.lessonNum} – ${esc(latest.dateDisplay)})${myPresentText}</span>
+          ${latest.next ? `<span>🌱 Buổi tới học: <strong>${esc(latest.next)}</strong></span>` : ''}
         `;
       } else {
         sumEl.classList.add('hidden');
       }
     }
     if (!list.length) {
-      wrap.innerHTML = `<div class="empty-box"><i class="fa-solid fa-book-open-reader"></i>Miss Nguyệt chưa cập nhật nhật ký buổi học nào cho lớp ${esc(state.student ? state.student.classCode : '')}. Khi cô cập nhật sau buổi học, bạn sẽ xem được ngay tại đây!</div>`;
+      wrap.innerHTML = `<div class="empty-box"><i class="fa-solid fa-book-open-reader"></i>Miss Nguyệt chưa cập nhật nhật ký buổi học nào cho lớp ${esc(stCls)}. Khi cô cập nhật sau buổi học, bạn sẽ xem được ngay tại đây!</div>`;
       return;
     }
-    wrap.innerHTML = list.map(lp => renderLessonCardHtml(lp, false)).join('');
+    wrap.innerHTML = list.map(lp => renderLessonCardHtml(lp, false, isRealStudentName ? stName : '')).join('');
   }
 
   // ---------- TEACHER HOMEWORK MANAGER ----------
@@ -4472,6 +4699,7 @@
       });
       $('btn-save-copy-lesson').addEventListener('click', () => handleSaveLessonProgress(true));
       $('btn-cancel-edit-lesson').addEventListener('click', resetLessonForm);
+      if ($('btn-export-lp-csv')) $('btn-export-lp-csv').addEventListener('click', exportLessonsAttendanceCsv);
       $('btn-lp-toggle-suggest').addEventListener('click', toggleLessonSuggestions);
       document.querySelectorAll('[data-lp-topic-skill]').forEach((btn) => {
         btn.addEventListener('click', () => applyLessonTopicSkill(btn.getAttribute('data-lp-topic-skill')));
