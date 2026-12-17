@@ -1779,6 +1779,86 @@
     }
   }
 
+  function backfillLocalListeningHistoryForStudent(st, existingSubs) {
+    if (!st || !st.studentName || !st.classCode) return [];
+    const added = [];
+    try {
+      const raw = localStorage.getItem('vstep-listening-progress');
+      if (!raw) return [];
+      const prog = JSON.parse(raw);
+      const completed = (prog && prog.completedTests) || {};
+      const history = (prog && Array.isArray(prog.history)) ? prog.history : [];
+      const ids = Object.keys(completed).filter(k => /^p[123]_practice_\d+$/i.test(k));
+      if (!ids.length) return [];
+
+      const syncKey = 'vstep_listening_cloud_backfill_v1';
+      let syncedMap = {};
+      try { syncedMap = JSON.parse(localStorage.getItem(syncKey) || '{}') || {}; } catch (_) { syncedMap = {}; }
+
+      const normStudent = String(st.studentName).trim().toLowerCase().replace(/\s+/g, ' ');
+      const existing = Array.isArray(existingSubs) ? existingSubs : [];
+      let mapChanged = false;
+
+      ids.forEach((id) => {
+        const m = id.match(/^p(\d)_practice_(\d+)$/i);
+        if (!m) return;
+        const partNum = Number(m[1]);
+        const pNum = Number(m[2]);
+        const pNumStr = String(pNum).padStart(2, '0');
+        const topic = `PART 0${partNum} - PRACTICE ${pNumStr}`;
+
+        const alreadyInCloud = existing.some((sub) => {
+          if (!sub || !/listen/i.test(String(sub.siteName || ''))) return false;
+          const t = stripTones(sub.topic || '');
+          return new RegExp(`\\bpart\\s*0*${partNum}\\b`).test(t) && new RegExp(`\\bpractice\\s*0*${pNum}\\b`).test(t);
+        });
+        if (alreadyInCloud) return;
+
+        const histHit = history.find(h =>
+          h && Number(h.part) === partNum && new RegExp(`practice\\s*0*${pNum}\\b`, 'i').test(String(h.title || ''))
+        );
+        const result = histHit
+          ? `${String(histHit.score || '').replace(/\s+/g, '')}${histHit.percent != null ? ` (${histHit.percent}%)` : ''}`
+          : `${completed[id]} câu đúng`;
+        const tsNote = histHit && histHit.timestamp ? ` (Lần làm: ${histHit.timestamp})` : '';
+        const workText = `${topic}: ${result}${tsNote} — Tự động đồng bộ từ lịch sử đã làm trên thiết bị.`;
+        const nowVn = formatDisplayVnDateTime(new Date().toISOString());
+
+        added.push({
+          time: nowVn,
+          siteName: 'LISTENING VSTEP',
+          skill: 'LISTENING',
+          topic,
+          result,
+          workText
+        });
+
+        const dedupeKey = `${normStudent}|${id.toLowerCase()}`;
+        if (!syncedMap[dedupeKey]) {
+          syncedMap[dedupeKey] = Date.now();
+          mapChanged = true;
+          apiPost({
+            action: 'submission',
+            submissionId: `sub_bf_${slugKey(st.studentName).replace(/\s+/g, '_')}_${st.classCode}_${id.toLowerCase()}`,
+            studentName: st.studentName,
+            classCode: st.classCode,
+            siteId: 'vsteplistening',
+            siteName: 'LISTENING VSTEP',
+            skillType: 'LISTENING',
+            topic,
+            result,
+            workText
+          }).catch(() => {});
+        }
+      });
+
+      if (mapChanged) {
+        try { localStorage.setItem(syncKey, JSON.stringify(syncedMap)); } catch (_) {}
+      }
+    } catch (_) {}
+    return added;
+  }
+
   async function loadStudentProfileData() {
     const st = state.student;
     if (!st) return;
@@ -1854,6 +1934,15 @@
         });
         if (Array.isArray(res.submissions)) {
           res.submissions = normalizeAndDedupeSubmissions(res.submissions, st.level);
+        } else {
+          res.submissions = [];
+        }
+        // Tự động truy ngược lịch sử các bài LISTENING SKILLS học viên đã làm trên cùng thiết bị (vstep-listening-progress)
+        if (!state.teacherPreview && !st.isDemo) {
+          const backfilled = backfillLocalListeningHistoryForStudent(st, res.submissions);
+          if (backfilled.length) {
+            res.submissions = normalizeAndDedupeSubmissions(backfilled.concat(res.submissions), st.level);
+          }
         }
         if (Array.isArray(res.feedbacks)) {
           res.feedbacks.forEach((fb) => {
