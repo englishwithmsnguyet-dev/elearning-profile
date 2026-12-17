@@ -728,7 +728,7 @@
   function extractPracticeNumbers(str) {
     const s = stripTones(str);
     const out = [];
-    const re = /\b(?:practice|lesson|unit|bai|phan|part)\s*0*(\d{1,3})\b/g;
+    const re = /\b(?:practice|lesson|unit|bai|phan|part|dang)\s*0*(\d{1,3})\b/g;
     let m;
     while ((m = re.exec(s)) !== null) {
       out.push({ kind: m[0].split(/\s+/)[0], num: Number(m[1]) });
@@ -1004,12 +1004,35 @@
       return true;
     };
 
+    const specificTargets = targetPractices.filter((tp) => tp.kind !== 'part' && tp.kind !== 'phan');
+
+    // Khớp ĐÍCH DANH số bài (vd: PRACTICE 08 / DẠNG 03 / LESSON 05) hoặc chủ điểm ngữ pháp (vd: ĐẠI TỪ)
+    // -> Nếu học viên đã làm ĐÚNG bài này TRƯỚC lúc cô bấm giao lên web thì vẫn tự động ghi nhận!
+    const isExplicitMatch = (rawText) => {
+      const txt = String(rawText || '').trim();
+      if (!txt || !isCompatibleText(txt)) return false;
+      if (specificTargets.length > 0) {
+        const foundP = extractPracticeNumbers(txt);
+        if (foundP.length > 0 && specificTargets.every((tp) => foundP.some((fp) => fp.kind === tp.kind && fp.num === tp.num))) {
+          return true;
+        }
+      }
+      if (targetGrammar.length > 0) {
+        const foundG = detectGrammarTopics(txt);
+        const targetKeys = new Set(targetGrammar.map((g) => g.key));
+        if (foundG.some((f) => targetKeys.has(f.key))) return true;
+      }
+      return false;
+    };
+
     const matchedSubs = siteSubs.filter((sub) => {
+      if (isExplicitMatch(sub.topic)) return true;
       const t = parseFlexibleTsMs(sub.time);
       if (minMs && t && t < minMs) return false;
       return isCompatibleText(sub.topic);
     });
     const matchedLogs = siteLogs.filter((l) => {
+      if (isExplicitMatch(l.content)) return true;
       const t = parseFlexibleTsMs(l.lastSeen || l.startTime);
       if (minMs && t && t < minMs) return false;
       return isCompatibleText(l.content);
