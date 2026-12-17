@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="styles.css?v=20261217_v58" />
+  <link rel="stylesheet" href="styles.css?v=20261217_v59" />
   <link rel="stylesheet" href="flower_garden.css?v=20261206_v26" />
 </head>
 <body>
@@ -698,6 +698,21 @@
                     </div>
                   </div>
 
+                  <div class="form-step-block">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+                      <label class="form-label" style="margin:0;"><i class="fa-solid fa-camera text-indigo"></i> Ảnh điểm danh / Ảnh buổi học</label>
+                      <span style="font-size:0.74rem; color:var(--text-muted);">Tự nén sắc nét • Hỗ trợ dán Cmd+V / Ctrl+V</span>
+                    </div>
+                    <div class="lp-photo-dropzone" id="lp-photo-dropzone">
+                      <label for="lp-photo-input" class="btn btn-soft btn-xs" style="cursor:pointer;">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> Chọn ảnh
+                      </label>
+                      <input type="file" id="lp-photo-input" accept="image/*" multiple class="hidden" />
+                      <span class="lp-drop-hint">Kéo thả ảnh vào đây hoặc bấm <strong>Cmd+V / Ctrl+V</strong> để dán ảnh trực tiếp</span>
+                    </div>
+                    <div id="lp-photo-grid" class="lp-photo-grid"></div>
+                  </div>
+
                   <div class="lp-actions-row">
                     <button type="submit" class="btn btn-primary" id="btn-save-lesson">
                       <i class="fa-solid fa-floppy-disk"></i> Lưu Điểm Danh & Tiến Độ
@@ -719,7 +734,13 @@
                 <p>Xem lại toàn bộ các buổi học đã dạy, sửa điểm danh hoặc tạo lại thông báo gửi nhóm Zalo.</p>
               </div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <select id="lp-filter-class" class="form-control sm" style="min-width:150px;"></select>
+                <select id="lp-filter-class" class="form-control sm" style="min-width:140px;"></select>
+                <button type="button" class="btn btn-primary btn-xs" id="btn-import-classmgmt" title="Trích xuất toàn bộ tiến độ, điểm danh & ảnh từ trang CLASS MANAGEMENT sang đây">
+                  <i class="fa-solid fa-file-import"></i> Lấy từ Class Management
+                </button>
+                <button type="button" class="btn btn-soft btn-xs" id="btn-backup-lp-json" title="Tải file sao lưu đầy đủ (.json gồm cả điểm danh & ảnh buổi học)">
+                  <i class="fa-solid fa-download"></i> Sao lưu JSON
+                </button>
                 <button type="button" class="btn btn-soft btn-xs" id="btn-export-lp-csv" title="Xuất file Excel/CSV điểm danh & tiến độ">
                   <i class="fa-solid fa-file-excel"></i> Xuất CSV
                 </button>
@@ -890,6 +911,6 @@
   <script src="flower_garden.js?v=20261206_v26"></script>
   <script src="cat_manager.js?v=20261206_v36"></script>
   <script src="live_monitor.js?v=20261210_v50"></script>
-  <script src="app.js?v=20261217_v72"></script>
+  <script src="app.js?v=20261217_v73"></script>
 </body>
 </html>

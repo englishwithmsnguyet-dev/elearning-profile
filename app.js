@@ -208,11 +208,13 @@
     const v = cleanArr(fields.absent);
     const b = cleanArr(fields.noHw);
     const t = cleanArr(fields.noLesson);
+    const pc = Math.max(0, parseInt(fields.photoCount, 10) || 0);
     const build = (cLen, hLen, ntLen) => {
       const obj = { n: num, sk, c: clip(fields.content, cLen), h: clip(fields.homework, hLen), nt: clip(fields.note, ntLen), nx };
       if (v.length) obj.v = v;
       if (b.length) obj.b = b;
       if (t.length) obj.t = t;
+      if (pc > 0) obj.pc = pc;
       return JSON.stringify(obj);
     };
     const budgets = [[360, 200, 200], [220, 130, 130], [140, 90, 90], [80, 60, 60]];
@@ -255,6 +257,7 @@
       absent: Array.isArray(payload.v) ? payload.v : [],
       noHw: Array.isArray(payload.b) ? payload.b : [],
       noLesson: Array.isArray(payload.t) ? payload.t : [],
+      photoCount: Math.max(0, Number(payload.pc) || 0),
       createdAt: formatDisplayVnDateTime(raw.createdAt || '')
     };
   }
@@ -293,6 +296,74 @@
     out += `🍄 Lưu ý chung: ${lp.note || 'Không có.'}\n`;
     if (lp.next) out += `🌱 Tiết tới chúng ta sẽ học ${lp.next}.\n`;
     out += `👉 Xem lại tiến độ & làm bài tại E-Learning Profile: ${CFG.PORTAL_URL}`;
+    return out;
+  }
+
+  // Chuyển đổi dữ liệu từ CLASS MANAGEMENT (attendance_app_v2) hoặc file Sao lưu JSON của E-Learning Profile
+  function extractSessionsFromClassManagementData(rawData) {
+    if (!rawData || typeof rawData !== 'object') return [];
+    // Định dạng 1: File sao lưu JSON của chính E-Learning Profile
+    if (Array.isArray(rawData.lessons)) {
+      return rawData.lessons.map((x) => ({
+        classCode: String(x.classCode || '').toUpperCase().trim(),
+        dateIso: String(x.dateIso || '').trim(),
+        lessonNum: Math.max(1, Number(x.lessonNum) || 1),
+        topic: String(x.topic || `BUỔI ${x.lessonNum || 1}`).trim(),
+        skill: String(x.skill || detectLessonSkill(x.topic || x.content || '') || '').toUpperCase(),
+        content: String(x.content || '').trim(),
+        homework: String(x.homework || '').trim(),
+        note: String(x.note || '').trim(),
+        next: String(x.next || '').trim(),
+        absent: Array.isArray(x.absent) ? x.absent : [],
+        noHw: Array.isArray(x.noHw) ? x.noHw : [],
+        noLesson: Array.isArray(x.noLesson) ? x.noLesson : [],
+        photos: Array.isArray(x.photos) ? x.photos : [],
+        oldPhotoKey: ''
+      })).filter(s => s.classCode && s.dateIso);
+    }
+    // Định dạng 2: CLASS MANAGEMENT (attendance_app_v2: { classes: [{ id, name, students, attendance }] })
+    if (!Array.isArray(rawData.classes)) return [];
+    const out = [];
+    rawData.classes.forEach((cls) => {
+      if (!cls || !cls.name || !cls.attendance || typeof cls.attendance !== 'object') return;
+      const clsCode = String(cls.name).replace(/^(LỚP|LOP|CLASS)\s*/i, '').replace(/\s+/g, '').toUpperCase().trim();
+      if (!clsCode || EXCLUDED_CLASSES.has(clsCode)) return;
+      const idToName = {};
+      (cls.students || []).forEach((s) => { if (s && s.id && s.name) idToName[s.id] = String(s.name).trim(); });
+      const dates = Object.keys(cls.attendance).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+      let seq = 0;
+      dates.forEach((dateIso) => {
+        const rec = cls.attendance[dateIso];
+        if (!rec || typeof rec !== 'object') return;
+        const det = rec.details || {};
+        const absent = (rec.absentIds || []).map(id => idToName[id]).filter(Boolean);
+        const noHw = (rec.noHomeworkIds || []).map(id => idToName[id]).filter(Boolean);
+        const noLesson = (rec.noLessonIds || []).map(id => idToName[id]).filter(Boolean);
+        const hasDetails = !!(String(det.topic || '').trim() || String(det.content || '').trim() || String(det.homework || '').trim() || String(det.note || '').trim() || String(det.next || '').trim());
+        const hasAtt = absent.length > 0 || noHw.length > 0 || noLesson.length > 0;
+        const hasPhotos = (Number(rec.photoCount) || 0) > 0 || (Array.isArray(rec.images) && rec.images.length > 0);
+        if (!hasDetails && !hasAtt && !hasPhotos) return;
+        seq++;
+        const topic = String(det.topic || '').trim() || `BUỔI ${seq} (${formatCleanDueDate(dateIso)})`;
+        out.push({
+          classCode: clsCode,
+          dateIso,
+          lessonNum: seq,
+          topic,
+          skill: detectLessonSkill(topic) || detectLessonSkill(det.content || ''),
+          content: String(det.content || '').trim(),
+          homework: String(det.homework || '').trim(),
+          note: String(det.note || '').trim(),
+          next: String(det.next || '').trim(),
+          absent,
+          noHw,
+          noLesson,
+          photos: Array.isArray(rec.images) ? rec.images : [],
+          oldPhotoKey: cls.id ? `${cls.id}_${dateIso}` : '',
+          photoCountHint: Number(rec.photoCount) || (Array.isArray(rec.images) ? rec.images.length : 0)
+        });
+      });
+    });
     return out;
   }
 
@@ -3621,10 +3692,320 @@
     }
   }
 
+  // ---------- LESSON PHOTOS (INDEXEDDB CHUNG AttendancePhotosDB VỚI CLASS MANAGEMENT) ----------
+  const LP_PHOTO_DB_NAME = 'AttendancePhotosDB';
+  const LP_PHOTO_STORE = 'photos';
+  let lpPhotoDbPromise = null;
+  let lpEditingPhotos = [];
+
+  function getLessonPhotoDB() {
+    if (lpPhotoDbPromise) return lpPhotoDbPromise;
+    lpPhotoDbPromise = new Promise((resolve) => {
+      if (!window.indexedDB) { resolve(null); return; }
+      const req = indexedDB.open(LP_PHOTO_DB_NAME, 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(LP_PHOTO_STORE)) {
+          db.createObjectStore(LP_PHOTO_STORE, { keyPath: 'key' });
+        }
+      };
+      req.onsuccess = (e) => resolve(e.target.result);
+      req.onerror = () => resolve(null);
+    });
+    return lpPhotoDbPromise;
+  }
+
+  function makeLessonPhotoKey(classCode, dateIso) {
+    return `lp_${String(classCode || '').toUpperCase().trim()}_${String(dateIso || '').trim()}`;
+  }
+
+  async function saveLessonPhotos(key, photos) {
+    const db = await getLessonPhotoDB();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(LP_PHOTO_STORE, 'readwrite');
+        const store = tx.objectStore(LP_PHOTO_STORE);
+        if (!photos || !photos.length) store.delete(key);
+        else store.put({ key, photos, updatedAt: Date.now() });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (_) { resolve(false); }
+    });
+  }
+
+  async function loadLessonPhotosByKey(key) {
+    const db = await getLessonPhotoDB();
+    if (!db || !key) return [];
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(LP_PHOTO_STORE, 'readonly');
+        const req = tx.objectStore(LP_PHOTO_STORE).get(key);
+        req.onsuccess = () => resolve((req.result && Array.isArray(req.result.photos)) ? req.result.photos : []);
+        req.onerror = () => resolve([]);
+      } catch (_) { resolve([]); }
+    });
+  }
+
+  function compressLessonImage(file, maxW, quality) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width, h = img.height;
+          if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
+          const cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          cv.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(cv.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = reject;
+        img.src = e.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderEditingLessonPhotos() {
+    const grid = $('lp-photo-grid');
+    if (!grid) return;
+    if (!lpEditingPhotos.length) { grid.innerHTML = ''; return; }
+    grid.innerHTML = lpEditingPhotos.map((src, idx) => `
+      <div class="lp-photo-thumb">
+        <img src="${src}" alt="Ảnh ${idx + 1}" data-lp-zoom-edit="${idx}" title="Bấm xem phóng to" />
+        <button type="button" class="lp-photo-rm" data-lp-rm-photo="${idx}" title="Xóa ảnh"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    `).join('');
+    grid.querySelectorAll('[data-lp-zoom-edit]').forEach((img) => {
+      img.addEventListener('click', () => openLessonPhotosLightbox(lpEditingPhotos, Number(img.getAttribute('data-lp-zoom-edit')) || 0, 'Ảnh buổi học đang soạn'));
+    });
+    grid.querySelectorAll('[data-lp-rm-photo]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        lpEditingPhotos.splice(Number(btn.getAttribute('data-lp-rm-photo')), 1);
+        renderEditingLessonPhotos();
+      });
+    });
+  }
+
+  async function addLessonPhotoFiles(files) {
+    const imgs = Array.from(files || []).filter(f => f && f.type && f.type.startsWith('image/'));
+    if (!imgs.length) return;
+    showToast(`Đang nén ${imgs.length} ảnh buổi học...`, 'info');
+    for (let i = 0; i < imgs.length; i++) {
+      try {
+        const dataUrl = await compressLessonImage(imgs[i], 1280, 0.78);
+        lpEditingPhotos.push(dataUrl);
+      } catch (_) {}
+    }
+    renderEditingLessonPhotos();
+    showToast(`Đã thêm ${imgs.length} ảnh thành công!`, 'success');
+  }
+
+  function openLessonPhotosLightbox(photos, startIdx, title) {
+    if (!photos || !photos.length) {
+      showToast('Buổi học này chưa có ảnh lưu trên trình duyệt này.', 'info');
+      return;
+    }
+    let idx = Math.max(0, Math.min(startIdx || 0, photos.length - 1));
+    const render = () => {
+      openModal(
+        title || 'Ảnh điểm danh & buổi học',
+        `Ảnh ${idx + 1} / ${photos.length}`,
+        `
+          <img src="${photos[idx]}" class="lp-lightbox-img" alt="Ảnh buổi học" />
+          ${photos.length > 1 ? `
+            <div style="margin-top:12px; display:flex; justify-content:center; gap:10px;">
+              <button type="button" class="btn btn-soft btn-sm" id="btn-lp-lb-prev"><i class="fa-solid fa-chevron-left"></i> Trước</button>
+              <button type="button" class="btn btn-soft btn-sm" id="btn-lp-lb-next">Sau <i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+          ` : ''}
+        `
+      );
+      if ($('btn-lp-lb-prev')) $('btn-lp-lb-prev').addEventListener('click', () => { idx = (idx - 1 + photos.length) % photos.length; render(); });
+      if ($('btn-lp-lb-next')) $('btn-lp-lb-next').addEventListener('click', () => { idx = (idx + 1) % photos.length; render(); });
+    };
+    render();
+  }
+
+  async function backupLessonsJson() {
+    const all = (state.teacherData && state.teacherData.lessonProgress) || [];
+    if (!all.length) {
+      showToast('Chưa có buổi học nào để sao lưu.', 'error');
+      return;
+    }
+    showToast('Đang đóng gói dữ liệu & ảnh buổi học...', 'info');
+    const lessonsWithPhotos = [];
+    for (let i = 0; i < all.length; i++) {
+      const lp = all[i];
+      const photos = await loadLessonPhotosByKey(makeLessonPhotoKey(lp.classCode, lp.dateIso));
+      lessonsWithPhotos.push(Object.assign({}, lp, { photos }));
+    }
+    const backup = {
+      source: 'elearning-profile',
+      exportedAt: new Date().toISOString(),
+      lessons: lessonsWithPhotos
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `SaoLuu_DiemDanh_TienDo_${getTodayIsoLocal()}.json`;
+    a.click();
+    showToast(`Đã sao lưu ${lessonsWithPhotos.length} buổi học (kèm ảnh) ra file JSON!`, 'success');
+  }
+
+  function openClassManagementImportModal() {
+    let parsedLocal = null;
+    try {
+      const raw = localStorage.getItem('attendance_app_v2');
+      if (raw) parsedLocal = JSON.parse(raw);
+    } catch (_) {}
+    const cloudUrl = (localStorage.getItem('googleAppsScriptUrl') || '').trim();
+    let sessions = extractSessionsFromClassManagementData(parsedLocal);
+
+    const renderImportBody = (currentSessions, sourceLabel) => {
+      const existing = (state.teacherData && state.teacherData.lessonProgress) || [];
+      const existingKeys = new Set(existing.map(x => `${x.classCode}|${x.dateIso}`));
+      const byClass = {};
+      currentSessions.forEach((s) => {
+        if (!byClass[s.classCode]) byClass[s.classCode] = { total: 0, fresh: 0, photos: 0 };
+        byClass[s.classCode].total++;
+        if (!existingKeys.has(`${s.classCode}|${s.dateIso}`)) byClass[s.classCode].fresh++;
+        if (s.photoCountHint || (s.photos && s.photos.length)) byClass[s.classCode].photos++;
+      });
+      const clsNames = Object.keys(byClass).sort();
+
+      const listHtml = clsNames.length
+        ? `<div class="lp-import-list">${clsNames.map((c) => `
+            <label class="lp-import-row" style="cursor:pointer;">
+              <span>
+                <input type="checkbox" class="lp-imp-chk" value="${esc(c)}" ${byClass[c].fresh > 0 ? 'checked' : ''} style="margin-right:8px;" />
+                <strong>Lớp ${esc(c)}</strong> (${byClass[c].total} buổi${byClass[c].photos ? ` • 📷 ${byClass[c].photos} buổi có ảnh` : ''})
+              </span>
+              <span class="status-badge ${byClass[c].fresh > 0 ? 'done' : 'in_progress'}">
+                ${byClass[c].fresh > 0 ? `+${byClass[c].fresh} buổi mới` : 'Đã đồng bộ đủ'}
+              </span>
+            </label>
+          `).join('')}</div>`
+        : `<div class="empty-box" style="padding:16px; margin:10px 0;">Chưa thấy dữ liệu <strong>CLASS MANAGEMENT</strong> trên trình duyệt này. Cô có thể bấm <strong>Tải từ Đám mây Class Management</strong> (nếu có link) hoặc chọn file <strong>.json</strong> sao lưu ở dưới.</div>`;
+
+      openModal(
+        'Trích xuất dữ liệu từ CLASS MANAGEMENT / File sao lưu',
+        sourceLabel || 'Tự động đọc trực tiếp từ Sổ Điểm Danh cùng trình duyệt (kèm ảnh điểm danh)',
+        `
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            ${cloudUrl ? `<button type="button" class="btn btn-soft btn-xs" id="btn-lp-imp-cloud"><i class="fa-solid fa-cloud-arrow-down"></i> Lấy bản mới nhất từ Đám mây Class Management</button>` : ''}
+            <label class="btn btn-soft btn-xs" style="cursor:pointer;">
+              <i class="fa-solid fa-file-arrow-up"></i> Nạp từ file .json sao lưu
+              <input type="file" id="lp-imp-json-file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+          ${listHtml}
+          <div id="lp-imp-status" style="font-size:0.82rem; font-weight:700; color:var(--indigo); min-height:20px;"></div>
+          <div style="margin-top:12px; display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button" class="btn btn-primary" id="btn-lp-imp-run" ${clsNames.length ? '' : 'disabled'}>
+              <i class="fa-solid fa-bolt"></i> Trích xuất & Lưu sang E-Learning Profile
+            </button>
+          </div>
+        `
+      );
+
+      if ($('btn-lp-imp-cloud')) {
+        $('btn-lp-imp-cloud').addEventListener('click', async () => {
+          $('lp-imp-status').textContent = 'Đang tải dữ liệu từ Đám mây Class Management...';
+          try {
+            const data = await fetch(cloudUrl).then(r => r.json());
+            sessions = extractSessionsFromClassManagementData(data);
+            renderImportBody(sessions, `Đã tải ${sessions.length} buổi học từ Đám mây Class Management`);
+          } catch (err) {
+            $('lp-imp-status').textContent = 'Không tải được từ Đám mây: ' + err.message;
+          }
+        });
+      }
+
+      if ($('lp-imp-json-file')) {
+        $('lp-imp-json-file').addEventListener('change', (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (!f) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const obj = JSON.parse(String(reader.result || ''));
+              sessions = extractSessionsFromClassManagementData(obj);
+              renderImportBody(sessions, `Đã đọc ${sessions.length} buổi học từ file ${f.name}`);
+            } catch (_) {
+              $('lp-imp-status').textContent = 'File JSON không hợp lệ.';
+            }
+          };
+          reader.readAsText(f);
+        });
+      }
+
+      if ($('btn-lp-imp-run')) {
+        $('btn-lp-imp-run').addEventListener('click', async () => {
+          const pickedClasses = new Set(Array.from(document.querySelectorAll('.lp-imp-chk:checked')).map(c => c.value));
+          const toImport = currentSessions.filter(s => pickedClasses.has(s.classCode) && !existingKeys.has(`${s.classCode}|${s.dateIso}`));
+          if (!toImport.length) {
+            showToast('Không có buổi học mới nào cần trích xuất (các buổi đã có sẵn rồi).', 'info');
+            return;
+          }
+          const btnRun = $('btn-lp-imp-run');
+          btnRun.disabled = true;
+          let okCount = 0;
+          let photoCopied = 0;
+          for (let i = 0; i < toImport.length; i++) {
+            const s = toImport[i];
+            $('lp-imp-status').textContent = `Đang trích xuất ${i + 1}/${toImport.length}: Lớp ${s.classCode} – Buổi ${s.lessonNum} (${s.dateIso})...`;
+            // Chuyển ảnh từ AttendancePhotosDB (nếu có) sang khóa mới của E-Learning Profile
+            let photos = Array.isArray(s.photos) && s.photos.length ? s.photos : [];
+            if (!photos.length && s.oldPhotoKey) {
+              photos = await loadLessonPhotosByKey(s.oldPhotoKey);
+            }
+            if (photos.length) {
+              await saveLessonPhotos(makeLessonPhotoKey(s.classCode, s.dateIso), photos);
+              photoCopied += photos.length;
+            }
+            const instructions = serializeLessonProgressInstructions({
+              lessonNum: s.lessonNum, skill: s.skill, content: s.content,
+              homework: s.homework, note: s.note, next: s.next, topic: s.topic,
+              absent: s.absent, noHw: s.noHw, noLesson: s.noLesson, photoCount: photos.length
+            });
+            try {
+              const res = await apiGet({
+                action: 'save_assignment',
+                key: state.teacher.key,
+                id: 'lp_imp_' + Date.now() + '_' + i,
+                classCode: s.classCode,
+                level: inferClassLevel(s.classCode),
+                title: s.topic,
+                siteId: LESSON_LOG_SITE_ID,
+                siteName: `Buổi ${s.lessonNum}${s.skill ? ` | ${s.skill}` : ''}`,
+                instructions,
+                dueDate: s.dateIso
+              });
+              if (res && res.ok) okCount++;
+            } catch (_) {}
+          }
+          showToast(`Đã trích xuất thành công ${okCount}/${toImport.length} buổi học${photoCopied ? ` và ${photoCopied} ảnh` : ''}!`, 'success');
+          closeModal();
+          await loadTeacherDashboardData();
+        });
+      }
+    };
+
+    renderImportBody(
+      sessions,
+      sessions.length
+        ? `Tìm thấy ${sessions.length} buổi học từ CLASS MANAGEMENT trên trình duyệt này`
+        : 'Chưa phát hiện dữ liệu cục bộ — có thể nạp từ Đám mây hoặc file .json'
+    );
+  }
+
   function resetLessonForm() {
     if (!$('tc-lesson-form')) return;
     $('lp-edit-id').value = '';
-    $('lp-form-heading').innerHTML = '<i class="fa-solid fa-clipboard-user text-indigo"></i> Điểm danh & Tiến độ buổi học';
+    $('lp-form-heading').innerHTML = '<i class="fa-solid fa-pen-to-square text-indigo"></i> Nội dung buổi học & Thông báo';
     $('btn-save-lesson').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Lưu Điểm Danh & Tiến Độ';
     $('btn-cancel-edit-lesson').classList.add('hidden');
     $('lp-date-input').value = getTodayIsoLocal();
@@ -3633,6 +4014,8 @@
     $('lp-homework-input').value = '';
     $('lp-note-input').value = '';
     $('lp-next-input').value = '';
+    lpEditingPhotos = [];
+    renderEditingLessonPhotos();
     if ($('lp-suggestions-box')) $('lp-suggestions-box').classList.add('hidden');
     syncLessonFormDefaultsForClass($('lp-class-select').value);
   }
@@ -3684,9 +4067,10 @@
     }
 
     const skill = detectLessonSkill(topic) || detectLessonSkill(content);
+    const photoCount = lpEditingPhotos.length;
     const instructions = serializeLessonProgressInstructions({
       lessonNum, skill, content, homework, note, next, topic,
-      absent: att.absent, noHw: att.noHw, noLesson: att.noLesson
+      absent: att.absent, noHw: att.noHw, noLesson: att.noLesson, photoCount
     });
     const siteName = `Buổi ${lessonNum}${skill ? ` | ${skill}` : ''}`;
 
@@ -3697,6 +4081,7 @@
     btnSave.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu...';
 
     try {
+      await saveLessonPhotos(makeLessonPhotoKey(classCode, dateIso), lpEditingPhotos.slice());
       const payload = {
         action: 'save_assignment',
         key: state.teacher.key,
@@ -3820,6 +4205,7 @@
           </div>
           ${isTeacher ? `
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${lp.photoCount > 0 ? `<button type="button" class="btn btn-soft btn-xs" data-lp-photos="${esc(lp.id)}" title="Xem ${lp.photoCount} ảnh điểm danh / buổi học"><i class="fa-solid fa-camera"></i> ${lp.photoCount} ảnh</button>` : ''}
               <button type="button" class="btn btn-soft btn-xs" data-lp-copy="${esc(lp.id)}" title="Xem & Copy bài thông báo gửi nhóm Zalo lớp">
                 <i class="fa-solid fa-bullhorn"></i> Thông báo
               </button>
@@ -3877,6 +4263,15 @@
 
     wrap.innerHTML = filtered.map(lp => renderLessonCardHtml(lp, true)).join('');
 
+    wrap.querySelectorAll('[data-lp-photos]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const lp = all.find(x => x.id === btn.getAttribute('data-lp-photos'));
+        if (!lp) return;
+        const photos = await loadLessonPhotosByKey(makeLessonPhotoKey(lp.classCode, lp.dateIso));
+        openLessonPhotosLightbox(photos, 0, `Ảnh Buổi ${lp.lessonNum} – Lớp ${lp.classCode} (${lp.dateDisplay})`);
+      });
+    });
+
     wrap.querySelectorAll('[data-lp-copy]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const lp = all.find(x => x.id === btn.getAttribute('data-lp-copy'));
@@ -3885,7 +4280,7 @@
     });
 
     wrap.querySelectorAll('[data-lp-edit]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const lp = all.find(x => x.id === btn.getAttribute('data-lp-edit'));
         if (!lp) return;
         $('lp-edit-id').value = lp.id;
@@ -3898,6 +4293,8 @@
         $('lp-homework-input').value = lp.homework || '';
         $('lp-note-input').value = lp.note || '';
         $('lp-next-input').value = lp.next || '';
+        lpEditingPhotos = await loadLessonPhotosByKey(makeLessonPhotoKey(lp.classCode, lp.dateIso));
+        renderEditingLessonPhotos();
         renderLessonAttendanceChecklist(lp.classCode, {
           absent: lp.absent || [],
           noHw: lp.noHw || [],
@@ -4749,6 +5146,40 @@
       $('btn-save-copy-lesson').addEventListener('click', () => handleSaveLessonProgress(true));
       $('btn-cancel-edit-lesson').addEventListener('click', resetLessonForm);
       if ($('btn-export-lp-csv')) $('btn-export-lp-csv').addEventListener('click', exportLessonsAttendanceCsv);
+      if ($('btn-backup-lp-json')) $('btn-backup-lp-json').addEventListener('click', backupLessonsJson);
+      if ($('btn-import-classmgmt')) $('btn-import-classmgmt').addEventListener('click', openClassManagementImportModal);
+
+      // Ảnh điểm danh: chọn file, kéo thả, dán trực tiếp Cmd+V / Ctrl+V
+      const lpPhotoInput = $('lp-photo-input');
+      if (lpPhotoInput) {
+        lpPhotoInput.addEventListener('change', async (e) => {
+          await addLessonPhotoFiles(e.target.files);
+          lpPhotoInput.value = '';
+        });
+      }
+      const lpDropzone = $('lp-photo-dropzone');
+      if (lpDropzone) {
+        ['dragenter', 'dragover'].forEach((ev) => lpDropzone.addEventListener(ev, (e) => { e.preventDefault(); lpDropzone.classList.add('dragover'); }));
+        ['dragleave', 'drop'].forEach((ev) => lpDropzone.addEventListener(ev, (e) => { e.preventDefault(); lpDropzone.classList.remove('dragover'); }));
+        lpDropzone.addEventListener('drop', async (e) => {
+          if (e.dataTransfer && e.dataTransfer.files) await addLessonPhotoFiles(e.dataTransfer.files);
+        });
+      }
+      window.addEventListener('paste', async (e) => {
+        if (state.mode !== 'teacher' || state.teacherTab !== 'tc-lessons') return;
+        const items = (e.clipboardData && e.clipboardData.items) || [];
+        const imgs = [];
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type && items[i].type.startsWith('image/')) {
+            const f = items[i].getAsFile();
+            if (f) imgs.push(f);
+          }
+        }
+        if (imgs.length) {
+          e.preventDefault();
+          await addLessonPhotoFiles(imgs);
+        }
+      });
       $('btn-lp-toggle-suggest').addEventListener('click', toggleLessonSuggestions);
       document.querySelectorAll('[data-lp-topic-skill]').forEach((btn) => {
         btn.addEventListener('click', () => applyLessonTopicSkill(btn.getAttribute('data-lp-topic-skill')));
