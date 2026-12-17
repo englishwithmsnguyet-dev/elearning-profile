@@ -144,10 +144,16 @@
 
           <div class="form-step-block">
             <div class="form-label-row">
-              <label for="login-student-input" class="form-label">4. Nhập Họ và tên <span class="req">*</span></label>
+              <label for="login-student-select" class="form-label">4. Chọn Họ và tên <span class="req">*</span></label>
               <span id="student-email-status-pill" class="email-status-pill hidden"></span>
             </div>
-            <div class="input-icon-wrap">
+            <div class="input-icon-wrap" id="login-student-select-wrap">
+              <i class="fa-regular fa-user"></i>
+              <select id="login-student-select" class="form-control" disabled required>
+                <option value="">-- Nhập Mã lớp ở bước 2 trước để chọn tên --</option>
+              </select>
+            </div>
+            <div class="input-icon-wrap hidden" id="login-student-input-wrap">
               <i class="fa-regular fa-user"></i>
               <input
                 type="text"
@@ -155,7 +161,6 @@
                 class="form-control"
                 placeholder="Ví dụ: Nguyễn Văn An"
                 autocomplete="name"
-                required
               />
             </div>
           </div>
@@ -1037,6 +1042,6 @@
   <script src="flower_garden.js?v=20261206_v26"></script>
   <script src="cat_manager.js?v=20261206_v36"></script>
   <script src="live_monitor.js?v=20261210_v50"></script>
-  <script src="app.js?v=20261218_v84"></script>
+  <script src="app.js?v=20261218_v85"></script>
 </body>
 </html>

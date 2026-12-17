@@ -1511,22 +1511,95 @@
     return String(raw || '').replace(/^(LỚP|LOP|CLASS)\s*/i, '').replace(/\s+/g, '').toUpperCase().trim();
   }
 
-  function updateLoginClassPlaceholder() {
-    const clsInput = $('login-class-input');
-    if (!clsInput) return;
-    if (state.selectedLevel === 'TOEIC') {
-      clsInput.placeholder = 'Ví dụ: TOEIC01, TC01...';
-    } else if (state.selectedLevel === 'B2') {
-      clsInput.placeholder = 'Ví dụ: B212, B213...';
+  function getLoginRosterForClass(classCode) {
+    const cls = normalizeClassInput(classCode);
+    if (!cls || EXCLUDED_CLASSES.has(cls)) return [];
+    const raw = (state.rosters && state.rosters[cls]) || (window.DEFAULT_ROSTERS && window.DEFAULT_ROSTERS[cls]) || [];
+    const seen = new Set();
+    const out = [];
+    raw.forEach((rawName) => {
+      let name = String(rawName || '').replace(/\s+/g, ' ').trim();
+      if (!name) return;
+      const aliasHit = STUDENT_NAME_ALIASES[cls + '|' + slugKey(name)];
+      if (aliasHit) name = aliasHit;
+      const slug = slugKey(name);
+      if (!slug || seen.has(slug)) return;
+      if (EXCLUDED_STUDENT_KEYS.has(cls + '|' + slug) || LOCKED_EXAM_STUDENT_KEYS.has(cls + '|' + slug)) return;
+      seen.add(slug);
+      out.push(name);
+    });
+    return out;
+  }
+
+  function getSelectedLoginStudentName() {
+    const selWrap = $('login-student-select-wrap');
+    const sel = $('login-student-select');
+    const inp = $('login-student-input');
+    if (selWrap && !selWrap.classList.contains('hidden') && sel) {
+      return String(sel.value || '').replace(/\s+/g, ' ').trim();
+    }
+    return String((inp && inp.value) || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function populateLoginStudentDropdown() {
+    const selWrap = $('login-student-select-wrap');
+    const inpWrap = $('login-student-input-wrap');
+    const sel = $('login-student-select');
+    const inp = $('login-student-input');
+    if (!sel || !inp || !selWrap || !inpWrap) return;
+
+    const cls = normalizeClassInput($('login-class-input').value);
+    const roster = getLoginRosterForClass(cls);
+    const isCustomFallback = cls === 'DEMO' || (cls && state.classMeta && state.classMeta[cls] && roster.length === 0);
+
+    if (isCustomFallback) {
+      selWrap.classList.add('hidden');
+      sel.required = false;
+      inpWrap.classList.remove('hidden');
+      inp.required = true;
+      updateStudentEmailPill();
+      return;
+    }
+
+    inpWrap.classList.add('hidden');
+    inp.required = false;
+    selWrap.classList.remove('hidden');
+    sel.required = true;
+
+    const prevVal = sel.value;
+    if (!cls) {
+      sel.disabled = true;
+      sel.innerHTML = `<option value="">-- Nhập Mã lớp ở bước 2 trước để chọn tên --</option>`;
+    } else if (!roster.length) {
+      sel.disabled = true;
+      sel.innerHTML = `<option value="">-- Nhập đúng Mã lớp (VD: CB219, CB220, B212, TOEIC) --</option>`;
     } else {
-      clsInput.placeholder = 'Ví dụ: CB219, CB220, ONB103...';
+      sel.disabled = false;
+      sel.innerHTML = `<option value="">-- Chọn Họ và tên của bạn (${roster.length} học viên) --</option>` +
+        roster.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
+      if (prevVal && roster.includes(prevVal)) {
+        sel.value = prevVal;
+      }
     }
     updateStudentEmailPill();
   }
 
+  function updateLoginClassPlaceholder() {
+    const clsInput = $('login-class-input');
+    if (!clsInput) return;
+    if (state.selectedLevel === 'TOEIC') {
+      clsInput.placeholder = 'Ví dụ: TOEIC';
+    } else if (state.selectedLevel === 'B2') {
+      clsInput.placeholder = 'Ví dụ: B212';
+    } else {
+      clsInput.placeholder = 'Ví dụ: CB219, CB220, ONB103...';
+    }
+    populateLoginStudentDropdown();
+  }
+
   function updateStudentEmailPill() {
     const cls = normalizeClassInput($('login-class-input').value);
-    const name = ($('login-student-input').value || '').trim();
+    const name = getSelectedLoginStudentName();
     const pill = $('student-email-status-pill');
     const hint = $('login-email-hint');
     hideFirstLoginConfirm();
@@ -1571,7 +1644,7 @@
     const level = state.selectedLevel;
     const classCode = normalizeClassInput($('login-class-input').value);
     const classPassword = ($('login-class-password-input').value || '').trim();
-    const studentName = ($('login-student-input').value || '').replace(/\s+/g, ' ').trim();
+    const studentName = getSelectedLoginStudentName();
     const email = ($('login-email-input').value || '').trim().toLowerCase();
 
     if (!classCode || classCode.length < 2) {
@@ -1583,7 +1656,7 @@
       return;
     }
     if (!studentName || studentName.length < 2) {
-      showLoginError('student-login-error', 'Vui lòng nhập đầy đủ Họ và tên của bạn.');
+      showLoginError('student-login-error', 'Vui lòng chọn Họ và tên của bạn trong danh sách lớp.');
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
@@ -5966,7 +6039,9 @@
       });
     });
 
-    $('login-class-input').addEventListener('input', updateStudentEmailPill);
+    $('login-class-input').addEventListener('input', populateLoginStudentDropdown);
+    $('login-class-input').addEventListener('change', populateLoginStudentDropdown);
+    if ($('login-student-select')) $('login-student-select').addEventListener('change', updateStudentEmailPill);
     $('login-student-input').addEventListener('input', updateStudentEmailPill);
     $('login-email-input').addEventListener('input', hideFirstLoginConfirm);
     $('btn-toggle-student-pw').addEventListener('click', () => {
