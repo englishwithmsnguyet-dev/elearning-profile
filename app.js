@@ -2379,7 +2379,7 @@
         skillStats,
         websites: realSt ? (realSt.websites || []) : [],
         assignments: mappedAssigns,
-        lessonProgress: sortLessonProgressList(((state.teacherData && state.teacherData.lessonProgress) || []).filter(lp => lp.classCode === cls)),
+        lessonProgress: sortLessonProgressList(((state.teacherData && state.teacherData.lessonProgress) || []).filter(lp => lp.classCode === classCode)),
         feedbacks: realSt ? (realSt.feedbacks || []) : [],
         recentLogs: realSt ? (realSt.logs || []) : [],
         submissions: realSt ? (realSt.submissions || []) : []
@@ -2396,6 +2396,7 @@
     const activeStKey = $('preview-student-select').value;
 
     const built = buildPreviewProfilePayload(activeCls, activeStKey);
+    const targetTab = (state.teacherPreview && state.studentTab) ? state.studentTab : 'st-overview';
     state.teacherPreview = true;
     state.mode = 'student';
     state.student = built.student;
@@ -2420,7 +2421,7 @@
     `;
 
     renderStudentNav();
-    switchStudentTab('st-skills');
+    switchStudentTab(targetTab);
     renderStudentSkillPills();
     renderStudentDashboard();
     showToast(`Đang xem giao diện Học viên – Lớp ${st.classCode} (Khóa ${st.level})`, 'info');
@@ -5124,7 +5125,8 @@
 
     // Teacher Student-View Preview controls
     $('btn-teacher-preview-student').addEventListener('click', () => {
-      const preferredCls = (state.tcClass && state.tcClass !== 'ALL') ? state.tcClass : '';
+      const lpCls = (state.teacherTab === 'tc-lessons' && $('lp-class-select')) ? $('lp-class-select').value : '';
+      const preferredCls = lpCls || ((state.tcClass && state.tcClass !== 'ALL') ? state.tcClass : '');
       enterStudentPreviewMode(preferredCls, '__SAMPLE__');
     });
     $('btn-exit-student-preview').addEventListener('click', exitStudentPreviewMode);
