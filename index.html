@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="styles.css?v=20261217_v61" />
+  <link rel="stylesheet" href="styles.css?v=20261218_v62" />
   <link rel="stylesheet" href="flower_garden.css?v=20261206_v26" />
 </head>
 <body>
@@ -277,6 +277,11 @@
 
         <div class="topbar-user">
           <div id="topbar-identity-badge" class="identity-pill"></div>
+          <button type="button" class="btn-msg-topbar" id="btn-topbar-messages" title="Mở Hộp thư gửi & nhận lời nhắn 2 chiều">
+            <i class="fa-solid fa-envelope-open-text"></i>
+            <span class="hide-sm">Lời nhắn</span>
+            <span id="topbar-msg-badge" class="topbar-msg-badge hidden">0</span>
+          </button>
           <button type="button" class="btn btn-soft btn-sm hidden" id="btn-teacher-preview-student" title="Chuyển sang xem thử giao diện tài khoản Học viên theo từng lớp">
             <i class="fa-solid fa-eye"></i>
             <span class="hide-sm">Xem mode Học viên</span>
@@ -339,7 +344,10 @@
               <!-- Teacher Feedback Card -->
               <div class="panel-card">
                 <div class="panel-head compact">
-                  <h2><i class="fa-solid fa-heart text-rose"></i> Nhận xét từ Miss Nguyệt</h2>
+                  <h2><i class="fa-solid fa-heart text-rose"></i> Lời nhắn từ Miss Nguyệt</h2>
+                  <button type="button" class="btn btn-soft btn-xs" data-jump-tab="st-messages" style="color:#be123c; background:#fff1f2; border-color:#fecdd3;">
+                    <i class="fa-solid fa-paper-plane"></i> Nhắn cho cô
+                  </button>
                 </div>
                 <div id="st-feedback-list" class="feedback-stack"></div>
               </div>
@@ -451,7 +459,53 @@
           </div>
         </div>
 
-        <!-- TAB 5: CHĂM HOA CHĂM HỌC (STUDENT GARDEN) -->
+        <!-- TAB 5: HỘP THƯ LỜI NHẮN VỚI MISS NGUYỆT (STUDENT <-> TEACHER) -->
+        <div id="st-view-messages" class="tab-view hidden">
+          <div class="msg-studio-grid">
+            <!-- Khung thiệp viết lời nhắn cho Giáo viên -->
+            <div class="msg-compose-card">
+              <div class="msg-compose-hero">
+                <img src="miss_nguyet.jpg" alt="Miss Nguyệt" class="msg-hero-avatar" />
+                <div>
+                  <span class="msg-privacy-pill"><i class="fa-solid fa-lock"></i> Riêng tư giữa bạn &amp; Miss Nguyệt</span>
+                  <h2>Gửi lời nhắn cho Miss Nguyệt</h2>
+                  <p>Hỏi bài, báo bận, chia sẻ khó khăn hoặc gửi đôi lời cảm nhận để cô hỗ trợ bạn sát sao nhất nhé!</p>
+                </div>
+              </div>
+              <form id="st-msg-form" class="msg-compose-body">
+                <div class="msg-chip-row" id="st-msg-tag-chips">
+                  <button type="button" class="msg-tag-chip active" data-msg-tag="❓ Hỏi bài">❓ Hỏi bài</button>
+                  <button type="button" class="msg-tag-chip" data-msg-tag="📝 Xin nghỉ / báo bận">📝 Xin nghỉ / báo bận</button>
+                  <button type="button" class="msg-tag-chip" data-msg-tag="🌟 Chia sẻ & cảm ơn">🌟 Chia sẻ &amp; cảm ơn</button>
+                  <button type="button" class="msg-tag-chip" data-msg-tag="💬 Tâm sự / góp ý">💬 Tâm sự / góp ý</button>
+                </div>
+                <div class="msg-paper-wrap">
+                  <textarea id="st-msg-input" class="msg-paper-input" rows="5" maxlength="1000" placeholder="Viết lời nhắn gửi Miss Nguyệt tại đây...&#10;VD: Cô ơi, phần Listening Part 2 bài 08 câu 15 em chưa nghe rõ từ khóa, cô hướng dẫn giúp em với ạ!"></textarea>
+                  <div class="msg-paper-footer">
+                    <span id="st-msg-char-count" class="msg-char-count">0 / 1000</span>
+                    <button type="submit" class="btn-msg-send" id="btn-st-send-msg">
+                      <i class="fa-solid fa-paper-plane"></i> Gửi lời nhắn cho cô
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+
+            <!-- Hộp thư 2 chiều với Miss Nguyệt -->
+            <div class="msg-thread-card">
+              <div class="msg-thread-head">
+                <div>
+                  <h3><i class="fa-solid fa-envelope-open-text text-rose"></i> Hộp thư trao đổi với Miss Nguyệt</h3>
+                  <p>Lời nhắn bạn gửi và phản hồi từ cô được lưu gọn gàng theo thời gian.</p>
+                </div>
+                <span id="st-msg-total-pill" class="count-pill">0 tin nhắn</span>
+              </div>
+              <div id="st-msg-thread-list" class="msg-thread-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 6: CHĂM HOA CHĂM HỌC (STUDENT GARDEN) -->
         <div id="st-view-garden" class="tab-view hidden">
           <div id="st-garden-host" class="elearning-garden-host"></div>
         </div>
@@ -901,6 +955,60 @@
         <div id="tc-view-garden" class="tab-view hidden">
           <div id="tc-garden-host" class="elearning-garden-host"></div>
         </div>
+
+        <!-- TAB 7: HỘP THƯ LỜI NHẮN GIÁO VIÊN <-> HỌC VIÊN -->
+        <div id="tc-view-messages" class="tab-view hidden">
+          <div class="msg-tc-grid">
+            <!-- Cột trái: Danh sách học viên & hộp thư đến -->
+            <div class="msg-inbox-panel">
+              <div class="msg-inbox-top">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <h3><i class="fa-solid fa-envelope-open-text text-rose"></i> Hộp thư Học viên</h3>
+                  <span id="tc-msg-inbox-count" class="count-pill">0</span>
+                </div>
+                <div class="msg-inbox-filters">
+                  <select id="tc-msg-class-filter" class="form-control sm"></select>
+                  <input type="text" id="tc-msg-search" class="form-control sm" placeholder="Tìm tên học viên..." />
+                </div>
+                <div class="msg-filter-pills" id="tc-msg-filter-pills">
+                  <button type="button" class="msg-fpill active" data-tc-msg-filter="all">Tất cả học viên</button>
+                  <button type="button" class="msg-fpill" data-tc-msg-filter="has_msg">Có lời nhắn <span id="tc-msg-has-count">0</span></button>
+                </div>
+              </div>
+              <div id="tc-msg-student-list" class="msg-inbox-list"></div>
+            </div>
+
+            <!-- Cột phải: Khung trò chuyện & Soạn lời nhắn gửi Học viên -->
+            <div class="msg-tc-stage">
+              <div id="tc-msg-stage-head" class="msg-stage-head">
+                <div>
+                  <h3 id="tc-msg-active-name">Chọn học viên để xem &amp; gửi lời nhắn</h3>
+                  <p id="tc-msg-active-meta">Mọi lời nhắn cô gửi sẽ xuất hiện ngay trong Hộp thư &amp; Trang chủ của học viên đó.</p>
+                </div>
+              </div>
+
+              <div id="tc-msg-thread" class="msg-thread-list tc-stage-thread"></div>
+
+              <form id="tc-msg-form" class="msg-tc-composer">
+                <div class="msg-chip-row" id="tc-msg-tag-chips">
+                  <button type="button" class="msg-tag-chip active" data-tc-msg-tag="💖 Động viên">💖 Động viên</button>
+                  <button type="button" class="msg-tag-chip" data-tc-msg-tag="💬 Phản hồi">💬 Phản hồi</button>
+                  <button type="button" class="msg-tag-chip" data-tc-msg-tag="📌 Nhắc nhở nhẹ">📌 Nhắc nhở nhẹ</button>
+                  <button type="button" class="msg-tag-chip" data-tc-msg-tag="🌟 Khen tiến bộ">🌟 Khen tiến bộ</button>
+                </div>
+                <div class="msg-paper-wrap">
+                  <textarea id="tc-msg-input" class="msg-paper-input" rows="4" maxlength="1400" placeholder="Viết lời nhắn gửi học viên tại đây..."></textarea>
+                  <div class="msg-paper-footer">
+                    <span id="tc-msg-char-count" class="msg-char-count">0 / 1400</span>
+                    <button type="submit" class="btn-msg-send" id="btn-tc-send-msg">
+                      <i class="fa-solid fa-paper-plane"></i> Gửi lời nhắn cho học viên
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
       </div>
     </main>
   </div>
@@ -929,6 +1037,6 @@
   <script src="flower_garden.js?v=20261206_v26"></script>
   <script src="cat_manager.js?v=20261206_v36"></script>
   <script src="live_monitor.js?v=20261210_v50"></script>
-  <script src="app.js?v=20261217_v83"></script>
+  <script src="app.js?v=20261218_v84"></script>
 </body>
 </html>

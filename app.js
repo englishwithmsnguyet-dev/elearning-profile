@@ -55,6 +55,12 @@
     tcLibSearch: '',
     tcLpClass: 'ALL',
     tcHwView: 'active', // 'active' | 'archived'
+    tcMsgClass: 'ALL',
+    tcMsgSearch: '',
+    tcMsgFilter: 'all', // 'all' | 'has_msg'
+    tcMsgSelectedKey: '',
+    stMsgTag: '❓ Hỏi bài',
+    tcMsgTag: '💖 Động viên',
     tcLastSyncedAt: '',
     tcSyncInFlight: false,
     homeworkSourceStudents: null,
@@ -127,6 +133,8 @@
   const LESSON_LOG_SITE_ID = '__LESSON_LOG__';
   const HW_ARCHIVE_SITE_ID = '__HW_ARCHIVE__';
   const HW_ARCHIVE_STORAGE_KEY = 'elearning_hw_archive_v1';
+  const STUDENT_MSG_SITE_ID = 'hop_thu_loi_nhan';
+  const STUDENT_MSG_SITE_NAME = '__STUDENT_MSG__';
   const LESSON_SKILLS_ROTATION = ['SPEAKING', 'LISTENING', 'WRITING', 'READING'];
   const LESSON_SKILL_TEMPLATES = {
     SPEAKING: {
@@ -191,6 +199,115 @@
 
   function isHomeworkArchiveRecord(raw) {
     return !!(raw && String(raw.siteId || '').trim() === HW_ARCHIVE_SITE_ID);
+  }
+
+  function isStudentMessageSub(sub) {
+    if (!sub) return false;
+    const sn = String(sub.siteName || '').trim().toUpperCase();
+    const sk = String(sub.skillType || sub.skill || '').trim().toUpperCase();
+    return sn === STUDENT_MSG_SITE_NAME || sn === 'HỘP THƯ LỜI NHẮN' || sk === 'MESSAGE' || String(sub.result || '').trim() === 'STUDENT_MSG';
+  }
+
+  function parseTaggedMessageNote(raw) {
+    const s = String(raw || '').trim();
+    const m = s.match(/^\[([^\]]{1,40})\]\s*([\s\S]*)$/);
+    if (m) return { tag: m[1].trim(), text: m[2].trim() };
+    return { tag: '', text: s };
+  }
+
+  function formatStudentMsgObject(sub) {
+    const tFmt = sub.time ? formatDisplayVnDateTime(sub.time) : '';
+    const parsed = parseTaggedMessageNote(sub.workText || '');
+    const rawTopic = String(sub.topic || '').trim();
+    const tag = parsed.tag || (rawTopic && rawTopic !== 'Bài làm' && rawTopic !== 'Lời nhắn gửi Miss Nguyệt' ? rawTopic : '');
+    return {
+      id: sub.submissionId || ('sm_' + (sub.tsMs || Date.now())),
+      direction: 'student',
+      studentKey: sub.studentKey || '',
+      studentName: sub.studentName || '',
+      classCode: sub.classCode || '',
+      tag,
+      text: parsed.text || rawTopic,
+      time: tFmt,
+      tsMs: parseFlexibleTsMs(tFmt) || Number(sub.tsMs) || 0
+    };
+  }
+
+  function formatTeacherFbMessage(fb, stInfo) {
+    const tFmt = formatDisplayVnDateTime(fb.createdAt || fb.time || '');
+    const parsed = parseTaggedMessageNote(fb.note || '');
+    return {
+      id: fb.id || ('tf_' + Date.now()),
+      direction: 'teacher',
+      studentKey: fb.studentKey || (stInfo && stInfo.studentKey) || '',
+      studentName: fb.studentName || (stInfo && stInfo.studentName) || '',
+      classCode: fb.classCode || (stInfo && stInfo.classCode) || '',
+      tag: parsed.tag,
+      text: parsed.text,
+      time: tFmt,
+      tsMs: parseFlexibleTsMs(tFmt) || Number(fb.tsMs) || 0
+    };
+  }
+
+  function buildMergedConversation(studentMsgs, teacherFeedbacks, stInfo) {
+    const list = [];
+    (studentMsgs || []).forEach((m) => {
+      if (!m) return;
+      list.push(m.direction === 'student' ? m : formatStudentMsgObject(m));
+    });
+    (teacherFeedbacks || []).forEach((fb) => {
+      if (!fb || !String(fb.note || fb.text || '').trim()) return;
+      list.push(fb.direction === 'teacher' ? fb : formatTeacherFbMessage(fb, stInfo));
+    });
+    return list.sort((a, b) => (a.tsMs || 0) - (b.tsMs || 0));
+  }
+
+  function getUnreadMessageCountForCurrentUser() {
+    if (state.mode === 'student' && state.student && state.studentProfile) {
+      const seenKey = 'elearning_msg_seen_st_' + state.student.studentKey;
+      const seenMs = Number(localStorage.getItem(seenKey) || 0);
+      const fbs = state.studentProfile.feedbacks || [];
+      return fbs.filter(fb => {
+        const ms = parseFlexibleTsMs(fb.createdAt || fb.time || '') || 0;
+        return ms > seenMs;
+      }).length;
+    }
+    if (state.mode === 'teacher' && !state.teacherPreview && state.teacherData) {
+      const seenMs = Number(localStorage.getItem('elearning_msg_seen_tc') || 0);
+      let cnt = 0;
+      (state.teacherData.students || []).forEach((st) => {
+        (st.studentMessages || []).forEach((m) => {
+          if ((m.tsMs || 0) > seenMs) cnt++;
+        });
+      });
+      return cnt;
+    }
+    return 0;
+  }
+
+  function markCurrentMessagesSeen() {
+    if (state.mode === 'student' && state.student && !state.teacherPreview) {
+      try { localStorage.setItem('elearning_msg_seen_st_' + state.student.studentKey, String(Date.now())); } catch (_) {}
+    } else if (state.mode === 'teacher' && !state.teacherPreview) {
+      try { localStorage.setItem('elearning_msg_seen_tc', String(Date.now())); } catch (_) {}
+    }
+    updateTopbarMessagesBadge();
+  }
+
+  function updateTopbarMessagesBadge() {
+    const btn = $('btn-topbar-messages');
+    const badge = $('topbar-msg-badge');
+    if (!btn || !badge) return;
+    const isMsgTab = (state.mode === 'student' && state.studentTab === 'st-messages') ||
+                     (state.mode === 'teacher' && !state.teacherPreview && state.teacherTab === 'tc-messages');
+    btn.classList.toggle('active', isMsgTab);
+    const unread = getUnreadMessageCountForCurrentUser();
+    if (unread > 0 && !isMsgTab) {
+      badge.textContent = unread > 99 ? '99+' : String(unread);
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
+    }
   }
 
   function readLocalHomeworkArchive() {
@@ -1736,6 +1853,7 @@
     const pendingHw = (state.studentProfile && state.studentProfile.assignments || [])
       .filter(a => a.progress && a.progress.status !== 'done').length;
     const lessonCount = (state.studentProfile && state.studentProfile.lessonProgress && state.studentProfile.lessonProgress.length) || 0;
+    const unreadMsg = getUnreadMessageCountForCurrentUser();
     const nav = $('main-nav-bar');
     nav.innerHTML = `
       <button type="button" class="nav-tab ${state.studentTab === 'st-overview' ? 'active' : ''}" data-sttab="st-overview">
@@ -1752,6 +1870,10 @@
       <button type="button" class="nav-tab ${state.studentTab === 'st-portfolio' ? 'active' : ''}" data-sttab="st-portfolio">
         <i class="fa-solid fa-folder-open"></i> Bài đã nộp & Nhật ký học
       </button>
+      <button type="button" class="nav-tab ${state.studentTab === 'st-messages' ? 'active' : ''}" data-sttab="st-messages">
+        <i class="fa-solid fa-envelope-open-text" style="color:#e11d48;"></i> Lời nhắn
+        ${unreadMsg > 0 && state.studentTab !== 'st-messages' ? `<span class="nav-badge" style="background:#e11d48;">${unreadMsg}</span>` : ''}
+      </button>
       <button type="button" class="nav-tab nav-tab-garden ${state.studentTab === 'st-garden' ? 'active' : ''}" data-sttab="st-garden">
         <span>🌱</span> Chăm Hoa Chăm Học
       </button>
@@ -1759,6 +1881,7 @@
     nav.querySelectorAll('[data-sttab]').forEach((btn) => {
       btn.addEventListener('click', () => switchStudentTab(btn.getAttribute('data-sttab')));
     });
+    updateTopbarMessagesBadge();
   }
 
   function switchStudentTab(tabId) {
@@ -1769,10 +1892,15 @@
       'st-lessons': 'st-view-lessons',
       'st-skills': 'st-view-skills',
       'st-portfolio': 'st-view-portfolio',
+      'st-messages': 'st-view-messages',
       'st-garden': 'st-view-garden'
     };
     const target = $(map[tabId]);
     if (target) target.classList.remove('hidden');
+    if (tabId === 'st-messages') {
+      markCurrentMessagesSeen();
+      renderStudentMessages();
+    }
     renderStudentNav();
     if (tabId === 'st-garden') {
       mountFlowerGarden('st-garden-host');
@@ -1933,9 +2061,21 @@
           if (l.lastSeen) l.lastSeen = formatDisplayVnDateTime(fixLegacyLogTimestamp(l.lastSeen, l.siteName, ctx));
         });
         if (Array.isArray(res.submissions)) {
-          res.submissions = normalizeAndDedupeSubmissions(res.submissions, st.level);
+          const stMsgs = [];
+          const realSubs = [];
+          res.submissions.forEach((sub) => {
+            if (!sub) return;
+            if (isStudentMessageSub(sub)) stMsgs.push(formatStudentMsgObject(sub));
+            else realSubs.push(sub);
+          });
+          res.studentMessages = stMsgs;
+          res.submissions = normalizeAndDedupeSubmissions(realSubs, st.level);
         } else {
+          res.studentMessages = [];
           res.submissions = [];
+        }
+        if (res.summary) {
+          res.summary.submissionsCount = res.submissions.length;
         }
         // Tự động truy ngược lịch sử các bài LISTENING SKILLS học viên đã làm trên cùng thiết bị (vstep-listening-progress)
         if (!state.teacherPreview && !st.isDemo) {
@@ -2115,14 +2255,18 @@
     const fbs = p.feedbacks || [];
     const fbWrap = $('st-feedback-list');
     if (!fbs.length) {
-      fbWrap.innerHTML = `<div class="empty-box" style="padding: 18px 10px;"><i class="fa-regular fa-comment-dots"></i>Chưa có nhận xét mới từ Miss Nguyệt.</div>`;
+      fbWrap.innerHTML = `<div class="empty-box" style="padding: 18px 10px;"><i class="fa-regular fa-comment-dots"></i>Chưa có lời nhắn mới từ Miss Nguyệt.</div>`;
     } else {
-      fbWrap.innerHTML = fbs.map((fb) => `
+      fbWrap.innerHTML = fbs.slice(0, 4).map((fb) => {
+        const parsed = parseTaggedMessageNote(fb.note);
+        return `
         <div class="fb-item">
-          <p class="fb-note">“${esc(fb.note)}”</p>
+          ${parsed.tag ? `<span class="msg-bubble-tag" style="margin-bottom:5px; display:inline-block;">${esc(parsed.tag)}</span>` : ''}
+          <p class="fb-note" style="white-space:pre-line;">“${esc(parsed.text)}”</p>
           <span class="fb-time"><i class="fa-solid fa-heart"></i> Miss Nguyệt • ${esc(fb.createdAt)}</span>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     // 5. Skill Balance Bars
@@ -2148,8 +2292,9 @@
     // 6. Recently Studied Modules
     renderStudentRecentModules();
 
-    // 7. Re-render Catalog (with live studied stats & assigned badges), Lesson Progress & Portfolio
+    // 7. Re-render Catalog (with live studied stats & assigned badges), Lesson Progress, Messages & Portfolio
     renderStudentLessons();
+    renderStudentMessages();
     renderStudentCatalog();
     renderStudentPortfolio();
     renderStudentNav();
@@ -2631,6 +2776,7 @@
         assignments: mappedAssigns,
         lessonProgress: sortLessonProgressList(((state.teacherData && state.teacherData.lessonProgress) || []).filter(lp => lp.classCode === classCode)),
         feedbacks: realSt ? (realSt.feedbacks || []) : [],
+        studentMessages: realSt ? (realSt.studentMessages || []) : [],
         recentLogs: realSt ? (realSt.logs || []) : [],
         submissions: realSt ? (realSt.submissions || []) : []
       }
@@ -2758,11 +2904,17 @@
       'tc-submissions': 'tc-view-submissions',
       'tc-accounts': 'tc-view-accounts',
       'tc-library': 'tc-view-library',
-      'tc-garden': 'tc-view-garden'
+      'tc-garden': 'tc-view-garden',
+      'tc-messages': 'tc-view-messages'
     };
     const target = $(map[tabId]);
     if (target) target.classList.remove('hidden');
+    if (tabId === 'tc-messages') {
+      markCurrentMessagesSeen();
+      renderTeacherMessages();
+    }
     renderTeacherNav();
+    updateTopbarMessagesBadge();
     if (window.VstepLiveMonitor) {
       window.VstepLiveMonitor.setWatching(tabId === 'tc-live');
     }
@@ -2788,6 +2940,11 @@
     $('tc-class-filter').innerHTML = optsAll;
     $('tc-sub-class-filter').innerHTML = optsAll;
     $('tc-acc-class-filter').innerHTML = optsAll;
+    if ($('tc-msg-class-filter')) {
+      const prevMsgCls = state.tcMsgClass || 'ALL';
+      $('tc-msg-class-filter').innerHTML = optsAll;
+      $('tc-msg-class-filter').value = codes.includes(prevMsgCls) ? prevMsgCls : 'ALL';
+    }
     if ($('lp-filter-class')) {
       const prevLpFilter = state.tcLpClass || 'ALL';
       $('lp-filter-class').innerHTML = optsAll;
@@ -2964,11 +3121,13 @@
         renderTeacherHomeworks();
         renderTeacherLessons();
         renderTeacherSubmissions();
+        renderTeacherMessages();
         if (!silent) {
           renderTeacherClassPasswords();
           renderTeacherAccounts();
         }
         renderTeacherNav();
+        updateTopbarMessagesBadge();
         autoSyncFromClassManagementLocal();
 
         // Tách riêng tiến độ bài tập khỏi bộ lọc Radar (Hôm nay / 7 ngày): luôn đồng bộ nguồn 30 ngày ở chế độ nền
@@ -3366,8 +3525,28 @@
         st.websites = Object.values(siteMap).sort((a, b) => b.minutes - a.minutes || b.sessions - a.sessions);
       }
 
+      const stMsgs = [];
       if (Array.isArray(st.submissions)) {
-        st.submissions = normalizeAndDedupeSubmissions(st.submissions, st.level);
+        const realStSubs = [];
+        st.submissions.forEach((sub) => {
+          if (!sub) return;
+          if (isStudentMessageSub(sub)) {
+            stMsgs.push(formatStudentMsgObject(Object.assign({}, sub, {
+              studentName: st.studentName,
+              classCode: st.classCode,
+              studentKey: st.studentKey
+            })));
+          } else {
+            realStSubs.push(sub);
+          }
+        });
+        st.submissions = normalizeAndDedupeSubmissions(realStSubs, st.level);
+      }
+      st.studentMessages = stMsgs;
+      if (Array.isArray(st.feedbacks)) {
+        st.feedbacks = st.feedbacks.map((fb) => Object.assign({}, fb, {
+          createdAt: formatDisplayVnDateTime(fb.createdAt || fb.time || '')
+        }));
       }
 
       // Tính lại "Lần học cuối" chính xác nhất từ log & bài nộp thật trong kỳ
@@ -3440,19 +3619,30 @@
 
     res.students = finalCleanList;
 
-    // 2. Làm sạch tên & lớp trong danh sách Bài nộp chi tiết (bỏ CB206 và dòng rác, sửa nhãn & khử trùng lịch sử cũ)
+    // 2. Làm sạch tên & lớp trong danh sách Bài nộp chi tiết (tách riêng Hộp thư Lời nhắn học viên khỏi Bài nộp)
     if (Array.isArray(res.submissions)) {
-      const cleanedSubs = res.submissions
-        .map((sub) => {
-          const clean = extractCleanIdentity(sub.studentName, sub.classCode);
-          if (!clean) return null;
-          return Object.assign({}, sub, {
-            studentName: clean.studentName,
-            classCode: clean.classCode,
-            studentKey: clean.studentKey
-          });
-        })
-        .filter(Boolean);
+      const cleanedSubs = [];
+      const studentByKey = {};
+      finalCleanList.forEach((st) => { studentByKey[st.studentKey] = st; });
+      res.submissions.forEach((sub) => {
+        const clean = extractCleanIdentity(sub.studentName, sub.classCode);
+        if (!clean) return;
+        const normed = Object.assign({}, sub, {
+          studentName: clean.studentName,
+          classCode: clean.classCode,
+          studentKey: clean.studentKey
+        });
+        if (isStudentMessageSub(normed)) {
+          const stObj = studentByKey[clean.studentKey];
+          if (stObj) {
+            const msgObj = formatStudentMsgObject(normed);
+            const exists = (stObj.studentMessages || []).some(m => m.id === msgObj.id || (m.time === msgObj.time && m.text === msgObj.text));
+            if (!exists) stObj.studentMessages.push(msgObj);
+          }
+          return;
+        }
+        cleanedSubs.push(normed);
+      });
       res.submissions = normalizeAndDedupeSubmissions(cleanedSubs, 'B1');
     }
     // 3. Tách riêng Tiến độ bài học (__LESSON_LOG__), Kho lưu trữ bài tập (__HW_ARCHIVE__ + các bài ARCHIVED cũ) & tính tiến độ bài tập
@@ -5989,6 +6179,61 @@
       renderTeacherLibrary();
     });
 
+    // 2-way Messaging Studio (Topbar button + Student & Teacher composers)
+    if ($('btn-topbar-messages')) {
+      $('btn-topbar-messages').addEventListener('click', () => {
+        if (state.mode === 'student') switchStudentTab('st-messages');
+        else if (state.mode === 'teacher') switchTeacherTab('tc-messages');
+      });
+    }
+    if ($('st-msg-form')) {
+      $('st-msg-form').addEventListener('submit', handleSendStudentMessage);
+      document.querySelectorAll('#st-msg-tag-chips [data-msg-tag]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          state.stMsgTag = chip.getAttribute('data-msg-tag') || '';
+          document.querySelectorAll('#st-msg-tag-chips [data-msg-tag]').forEach(c => c.classList.toggle('active', c === chip));
+        });
+      });
+      if ($('st-msg-input')) {
+        $('st-msg-input').addEventListener('input', () => {
+          if ($('st-msg-char-count')) $('st-msg-char-count').textContent = `${$('st-msg-input').value.length} / 1000`;
+        });
+      }
+    }
+    if ($('tc-msg-form')) {
+      $('tc-msg-form').addEventListener('submit', handleSendTeacherMessage);
+      document.querySelectorAll('#tc-msg-tag-chips [data-tc-msg-tag]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          state.tcMsgTag = chip.getAttribute('data-tc-msg-tag') || '';
+          document.querySelectorAll('#tc-msg-tag-chips [data-tc-msg-tag]').forEach(c => c.classList.toggle('active', c === chip));
+        });
+      });
+      if ($('tc-msg-input')) {
+        $('tc-msg-input').addEventListener('input', () => {
+          if ($('tc-msg-char-count')) $('tc-msg-char-count').textContent = `${$('tc-msg-input').value.length} / 1400`;
+        });
+      }
+      if ($('tc-msg-class-filter')) {
+        $('tc-msg-class-filter').addEventListener('change', (e) => {
+          state.tcMsgClass = e.target.value;
+          renderTeacherMessages();
+        });
+      }
+      if ($('tc-msg-search')) {
+        $('tc-msg-search').addEventListener('input', (e) => {
+          state.tcMsgSearch = e.target.value;
+          renderTeacherMessages();
+        });
+      }
+      document.querySelectorAll('#tc-msg-filter-pills [data-tc-msg-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.tcMsgFilter = btn.getAttribute('data-tc-msg-filter') || 'all';
+          document.querySelectorAll('#tc-msg-filter-pills [data-tc-msg-filter]').forEach(b => b.classList.toggle('active', b === btn));
+          renderTeacherMessages();
+        });
+      });
+    }
+
     // Modal close
     $('modal-close-btn').addEventListener('click', closeModal);
     $('app-modal').addEventListener('click', (e) => {
@@ -5997,6 +6242,274 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeModal();
     });
+  }
+
+  // ==========================================================================
+  // 2-WAY MESSAGING STUDIO (GỬI & NHẬN LỜI NHẮN GIÁO VIÊN <-> HỌC VIÊN)
+  // ==========================================================================
+  function getStudentInitials(name) {
+    const parts = String(name || 'HV').trim().split(/\s+/).filter(Boolean);
+    return parts.length >= 2
+      ? (parts[parts.length - 2][0] + parts[parts.length - 1][0]).toUpperCase()
+      : String(parts[0] || 'HV').slice(0, 2).toUpperCase();
+  }
+
+  function renderMessageBubblesHtml(messages, viewerRole, studentName) {
+    if (!messages.length) {
+      return viewerRole === 'student'
+        ? `<div class="empty-box" style="padding:32px 16px;"><i class="fa-regular fa-envelope-open" style="font-size:1.8rem; color:#f43f5e; margin-bottom:8px;"></i>Chưa có lời nhắn nào. Bạn hãy viết đôi lời gửi Miss Nguyệt ở khung bên trái nhé!</div>`
+        : `<div class="empty-box" style="padding:36px 16px;"><i class="fa-regular fa-paper-plane" style="font-size:1.7rem; color:#6366f1; margin-bottom:8px;"></i>Chưa có tin nhắn nào với <strong>${esc(studentName || 'học viên này')}</strong>. Cô hãy viết lời nhắn động viên hoặc nhắc nhở ở khung phía dưới nhé!</div>`;
+    }
+    const initials = getStudentInitials(studentName);
+    return messages.map((m) => {
+      const isTeacherMsg = m.direction === 'teacher';
+      const isMe = (viewerRole === 'teacher' && isTeacherMsg) || (viewerRole === 'student' && !isTeacherMsg);
+      const avatarHtml = isTeacherMsg
+        ? `<img src="miss_nguyet.jpg" alt="Miss Nguyệt" class="msg-bubble-avatar" />`
+        : `<span class="msg-bubble-avatar student-init">${esc(initials)}</span>`;
+      const senderLabel = isTeacherMsg ? 'Miss Nguyệt' : (m.studentName || studentName || 'Học viên');
+      return `
+        <div class="msg-bubble-row ${isMe ? 'from-me' : 'from-other'}">
+          ${!isMe ? avatarHtml : ''}
+          <div class="msg-bubble ${isTeacherMsg ? 'from-teacher' : 'from-student'}">
+            <div class="msg-bubble-top">
+              <span class="msg-sender-name">${esc(senderLabel)}</span>
+              ${m.tag ? `<span class="msg-bubble-tag">${esc(m.tag)}</span>` : ''}
+            </div>
+            <div class="msg-bubble-text">${esc(m.text)}</div>
+            <div class="msg-bubble-time">${esc(m.time || 'Vừa xong')}</div>
+          </div>
+          ${isMe ? avatarHtml : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderStudentMessages() {
+    const wrap = $('st-msg-thread-list');
+    if (!wrap || !state.student || !state.studentProfile) return;
+    const msgs = buildMergedConversation(
+      state.studentProfile.studentMessages || [],
+      state.studentProfile.feedbacks || [],
+      state.student
+    );
+    if ($('st-msg-total-pill')) $('st-msg-total-pill').textContent = `${msgs.length} tin nhắn`;
+    wrap.innerHTML = renderMessageBubblesHtml(msgs, 'student', state.student.studentName);
+    wrap.scrollTop = wrap.scrollHeight;
+  }
+
+  async function handleSendStudentMessage(evt) {
+    evt.preventDefault();
+    if (!state.student) return;
+    if (state.teacherPreview || state.student.isDemo) {
+      showToast('Chế độ Xem thử / Demo không gửi tin thật vào Google Sheet.', 'info');
+      return;
+    }
+    const input = $('st-msg-input');
+    const text = (input.value || '').trim();
+    if (!text) {
+      showToast('Bạn hãy nhập nội dung lời nhắn trước khi gửi nhé!', 'error');
+      return;
+    }
+    const btn = $('btn-st-send-msg');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang gửi...';
+    const tag = state.stMsgTag || '❓ Hỏi bài';
+    const nowStr = formatDisplayVnDateTime(new Date().toISOString());
+    const subId = 'msg_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    const taggedWorkText = tag ? `[${tag}] ${text}` : text;
+
+    try {
+      const res = await apiPost({
+        action: 'submission',
+        submissionId: subId,
+        studentName: state.student.studentName,
+        classCode: state.student.classCode,
+        siteId: STUDENT_MSG_SITE_ID,
+        siteName: STUDENT_MSG_SITE_NAME,
+        skillType: 'MESSAGE',
+        topic: tag || 'Lời nhắn gửi Miss Nguyệt',
+        result: 'STUDENT_MSG',
+        workText: taggedWorkText
+      });
+      if (res && res.ok) {
+        if (!state.studentProfile) state.studentProfile = { studentMessages: [], feedbacks: [] };
+        if (!Array.isArray(state.studentProfile.studentMessages)) state.studentProfile.studentMessages = [];
+        state.studentProfile.studentMessages.unshift({
+          id: subId,
+          direction: 'student',
+          studentKey: state.student.studentKey,
+          studentName: state.student.studentName,
+          classCode: state.student.classCode,
+          tag,
+          text,
+          time: nowStr,
+          tsMs: Date.now()
+        });
+        input.value = '';
+        if ($('st-msg-char-count')) $('st-msg-char-count').textContent = '0 / 1000';
+        renderStudentMessages();
+        showToast('Đã gửi lời nhắn thành công tới Miss Nguyệt! 💌', 'success');
+      } else {
+        showToast((res && res.error) || 'Chưa gửi được lời nhắn, bạn thử lại nhé.', 'error');
+      }
+    } catch (err) {
+      showToast('Lỗi kết nối: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Gửi lời nhắn cho cô';
+    }
+  }
+
+  function renderTeacherMessages() {
+    const listWrap = $('tc-msg-student-list');
+    const threadWrap = $('tc-msg-thread');
+    if (!listWrap || !threadWrap || !state.teacherData) return;
+
+    const allStudents = (state.teacherData.students || []).filter(s => !LOCKED_EXAM_STUDENT_KEYS.has(s.studentKey));
+    const seenMs = Number(localStorage.getItem('elearning_msg_seen_tc') || 0);
+    const q = stripTones(state.tcMsgSearch);
+
+    const enriched = allStudents.map((st) => {
+      const conv = buildMergedConversation(st.studentMessages || [], st.feedbacks || [], st);
+      const latest = conv.length ? conv[conv.length - 1] : null;
+      const unreadSt = (st.studentMessages || []).filter(m => (m.tsMs || 0) > seenMs).length;
+      return {
+        st,
+        conv,
+        latest,
+        latestMs: latest ? (latest.tsMs || 0) : 0,
+        hasAny: conv.length > 0,
+        hasStudentMsg: (st.studentMessages || []).length > 0,
+        unreadSt
+      };
+    });
+
+    const totalWithMsg = enriched.filter(x => x.hasAny).length;
+    if ($('tc-msg-has-count')) $('tc-msg-has-count').textContent = String(totalWithMsg);
+
+    const filtered = enriched.filter((item) => {
+      if (state.tcMsgClass !== 'ALL' && item.st.classCode !== state.tcMsgClass) return false;
+      if (state.tcMsgFilter === 'has_msg' && !item.hasAny) return false;
+      if (q) {
+        const hay = stripTones(`${item.st.studentName} ${item.st.classCode} ${item.latest ? item.latest.text : ''}`);
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).sort((a, b) => {
+      if (b.unreadSt !== a.unreadSt) return b.unreadSt - a.unreadSt;
+      if (b.latestMs !== a.latestMs) return b.latestMs - a.latestMs;
+      const actA = FINISHED_TEACHING_CLASSES.has(a.st.classCode) ? 1 : 0;
+      const actB = FINISHED_TEACHING_CLASSES.has(b.st.classCode) ? 1 : 0;
+      if (actA !== actB) return actA - actB;
+      if (a.st.classCode !== b.st.classCode) return a.st.classCode.localeCompare(b.st.classCode);
+      return a.st.studentName.localeCompare(b.st.studentName, 'vi');
+    });
+
+    if ($('tc-msg-inbox-count')) $('tc-msg-inbox-count').textContent = `${filtered.length} HV`;
+
+    if (!state.tcMsgSelectedKey || !enriched.some(x => x.st.studentKey === state.tcMsgSelectedKey)) {
+      state.tcMsgSelectedKey = (filtered[0] && filtered[0].st.studentKey) || (enriched[0] && enriched[0].st.studentKey) || '';
+    }
+
+    if (!filtered.length) {
+      listWrap.innerHTML = `<div class="empty-box" style="padding:20px 10px;"><i class="fa-regular fa-envelope"></i>Không tìm thấy học viên phù hợp.</div>`;
+    } else {
+      listWrap.innerHTML = filtered.map((item) => {
+        const active = item.st.studentKey === state.tcMsgSelectedKey ? ' active' : '';
+        const snippet = item.latest
+          ? `${item.latest.direction === 'teacher' ? 'Cô: ' : ''}${item.latest.text}`
+          : 'Chưa có lời nhắn — bấm để gửi cho bạn';
+        return `
+          <button type="button" class="msg-inbox-item${active}" data-tc-msg-st="${esc(item.st.studentKey)}">
+            <div class="msg-inbox-row1">
+              <span class="msg-inbox-name">
+                ${item.unreadSt > 0 ? '<span class="msg-unread-dot" title="Có lời nhắn mới từ học viên"></span>' : ''}
+                ${esc(item.st.studentName)}
+              </span>
+              <span class="lvl-tag ${item.st.level === 'TOEIC' ? 'TOEIC' : (item.st.level === 'B2' ? 'B2' : 'B1')}">${esc(item.st.classCode)}</span>
+            </div>
+            <div class="msg-inbox-snippet">${esc(snippet)}</div>
+          </button>
+        `;
+      }).join('');
+
+      listWrap.querySelectorAll('[data-tc-msg-st]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.tcMsgSelectedKey = btn.getAttribute('data-tc-msg-st') || '';
+          renderTeacherMessages();
+        });
+      });
+    }
+
+    const activeItem = enriched.find(x => x.st.studentKey === state.tcMsgSelectedKey);
+    if (!activeItem) {
+      $('tc-msg-active-name').textContent = 'Chọn học viên để xem & gửi lời nhắn';
+      $('tc-msg-active-meta').textContent = 'Mọi lời nhắn cô gửi sẽ xuất hiện ngay trong Hộp thư & Trang chủ của học viên đó.';
+      threadWrap.innerHTML = `<div class="empty-box" style="padding:36px 16px;">Chọn một học viên bên cột trái để bắt đầu trao đổi.</div>`;
+      return;
+    }
+
+    const st = activeItem.st;
+    $('tc-msg-active-name').innerHTML = `${esc(st.studentName)} <span class="lvl-tag ${st.level === 'TOEIC' ? 'TOEIC' : (st.level === 'B2' ? 'B2' : 'B1')}" style="vertical-align:middle; margin-left:6px;">Lớp ${esc(st.classCode)}</span>`;
+    $('tc-msg-active-meta').textContent = `${st.email ? `Email: ${st.email} • ` : ''}${activeItem.conv.length} tin nhắn trao đổi`;
+    threadWrap.innerHTML = renderMessageBubblesHtml(activeItem.conv, 'teacher', st.studentName);
+    threadWrap.scrollTop = threadWrap.scrollHeight;
+  }
+
+  async function handleSendTeacherMessage(evt) {
+    evt.preventDefault();
+    if (!state.teacher || !state.teacherData) return;
+    const st = (state.teacherData.students || []).find(s => s.studentKey === state.tcMsgSelectedKey);
+    if (!st) {
+      showToast('Cô hãy chọn một học viên ở danh sách bên trái trước nhé!', 'error');
+      return;
+    }
+    const input = $('tc-msg-input');
+    const text = (input.value || '').trim();
+    if (!text) {
+      showToast('Cô hãy nhập nội dung lời nhắn trước khi gửi nhé!', 'error');
+      return;
+    }
+    const btn = $('btn-tc-send-msg');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang gửi...';
+    const tag = state.tcMsgTag || '';
+    const fullNote = tag ? `[${tag}] ${text}` : text;
+    const nowStr = formatDisplayVnDateTime(new Date().toISOString());
+
+    try {
+      const res = await apiPost({
+        action: 'save_feedback',
+        key: state.teacher.key,
+        classCode: st.classCode,
+        studentName: st.studentName,
+        note: fullNote
+      });
+      if (res && res.ok) {
+        if (!Array.isArray(st.feedbacks)) st.feedbacks = [];
+        st.feedbacks.unshift({
+          id: res.id || ('fb_' + Date.now()),
+          studentKey: st.studentKey,
+          classCode: st.classCode,
+          studentName: st.studentName,
+          note: fullNote,
+          createdAt: res.createdAt || nowStr,
+          tsMs: Date.now()
+        });
+        input.value = '';
+        if ($('tc-msg-char-count')) $('tc-msg-char-count').textContent = '0 / 1400';
+        renderTeacherMessages();
+        showToast(`Đã gửi lời nhắn tới ${st.studentName} (${st.classCode})! 💌`, 'success');
+      } else {
+        showToast((res && res.error) || 'Chưa gửi được lời nhắn.', 'error');
+      }
+    } catch (err) {
+      showToast('Lỗi kết nối: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Gửi lời nhắn cho học viên';
+    }
   }
 
   function init() {
