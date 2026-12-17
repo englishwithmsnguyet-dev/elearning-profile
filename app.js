@@ -282,6 +282,14 @@
     return `${days[d.getDay()]}, ${months[d.getMonth()]} ${dn}${suf}, ${d.getFullYear()}`;
   }
 
+  function formatZaloField(prefix, val, fallback) {
+    const lines = String(val || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (!lines.length) return `${prefix}: ${fallback}\n`;
+    if (lines.length === 1) return `${prefix}: ${lines[0]}\n`;
+    const bulletRe = /^([-•*+–—]|\d+[.)]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}])/u;
+    return `${prefix}:\n` + lines.map(l => (bulletRe.test(l) ? l : `- ${l}`)).join('\n') + '\n';
+  }
+
   function formatLessonZaloText(lp) {
     const engDate = lp.dateIso ? formatEnglishDateStr(lp.dateIso) : (lp.dateDisplay || '');
     const displayTopic = lp.topic ? ` - ${lp.topic}` : '';
@@ -293,9 +301,9 @@
     out += `🍄 Vắng: ${abs.length ? abs.join(', ') : 'Không có'}\n`;
     if (noHw.length) out += `🍄 Không làm bài: ${noHw.join(', ')}\n`;
     if (noLs.length) out += `🍄 Không thuộc bài: ${noLs.join(', ')}\n`;
-    out += `🍄 Nội dung buổi học: ${lp.content || 'Không có'}\n`;
-    out += `🍄 Bài tập: ${lp.homework || 'Không.'}\n`;
-    out += `🍄 Lưu ý chung: ${lp.note || 'Không có.'}\n`;
+    out += formatZaloField('🍄 Nội dung buổi học', lp.content, 'Không có');
+    out += formatZaloField('🍄 Bài tập', lp.homework, 'Không.');
+    out += formatZaloField('🍄 Lưu ý chung', lp.note, 'Không có.');
     if (lp.next) out += `🌱 Tiết tới chúng ta sẽ học ${lp.next}.\n`;
     out += `👉 Xem lại tiến độ & làm bài tại E-Learning Profile: ${CFG.PORTAL_URL}`;
     return out;
@@ -4237,6 +4245,15 @@
       </div>
     ` : '';
 
+    const renderField = (labelHtml, raw) => {
+      const lines = String(raw || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!lines.length) return '';
+      if (lines.length === 1) return `<div class="lp-field"><strong>${labelHtml}</strong> ${esc(lines[0])}</div>`;
+      const bulletRe = /^([-•*+–—]|\d+[.)]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}])/u;
+      const items = lines.map(l => `<li${bulletRe.test(l) ? ' class="has-bullet"' : ''}>${esc(l)}</li>`).join('');
+      return `<div class="lp-field"><strong>${labelHtml}</strong><ul class="lp-lines">${items}</ul></div>`;
+    };
+
     return `
       <div class="lp-card">
         <div class="lp-card-head">
@@ -4266,9 +4283,9 @@
           ` : ''}
         </div>
         <div class="lp-body">
-          ${lp.content ? `<div class="lp-field"><strong>📝 Nội dung:</strong> ${esc(lp.content).replace(/\n/g, '<br>')}</div>` : ''}
-          ${lp.homework ? `<div class="lp-field"><strong>📚 Bài tập:</strong> ${esc(lp.homework).replace(/\n/g, '<br>')}</div>` : ''}
-          ${lp.note ? `<div class="lp-field"><strong>💡 Lưu ý:</strong> ${esc(lp.note).replace(/\n/g, '<br>')}</div>` : ''}
+          ${renderField('📝 Nội dung:', lp.content)}
+          ${renderField('📚 Bài tập:', lp.homework)}
+          ${renderField('💡 Lưu ý:', lp.note)}
           ${lp.next ? `<div class="lp-next-tag"><i class="fa-solid fa-seedling"></i> Tiết tới học: ${esc(lp.next)}</div>` : ''}
           ${teacherAttHtml}
         </div>

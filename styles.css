@@ -2860,6 +2860,17 @@ html, body {
 .lp-topic { font-size: 0.96rem; font-weight: 800; color: var(--text-main); }
 .lp-body { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 0.84rem; color: var(--text-sub); line-height: 1.5; }
 .lp-field strong { color: var(--text-main); }
+.lp-lines {
+  list-style: none; margin: 4px 0 0 0; padding: 0 0 0 12px;
+  display: flex; flex-direction: column; gap: 5px;
+}
+.lp-lines li { position: relative; padding-left: 13px; line-height: 1.5; }
+.lp-lines li::before {
+  content: "•"; position: absolute; left: 0; top: 0;
+  color: var(--indigo-600); font-weight: 800;
+}
+.lp-lines li.has-bullet { padding-left: 0; }
+.lp-lines li.has-bullet::before { content: none; }
 .lp-next-tag {
   display: inline-flex; align-items: center; gap: 5px; margin-top: 2px;
   padding: 4px 10px; border-radius: 8px; background: #ecfdf5; border: 1px solid #a7f3d0;
