@@ -105,6 +105,8 @@
     'CB210|vo hung sanh'
   ]);
   // Lịch tự động khóa lớp sau khi hết thời hạn mở truy cập (giờ Việt Nam GMT+7)
+  // 4 lớp này đã kết khóa giảng dạy (ẩn khỏi thanh chọn lớp điểm danh/giao bài chính), vẫn mở web ôn tập đến hết 31/12/2026
+  const FINISHED_TEACHING_CLASSES = new Set(['CB210', 'CB211', 'CB213', 'ONB103']);
   const CLASS_AUTO_LOCK_AFTER = {
     'CB210':  { lockAtIso: '2027-01-01T00:00:00+07:00', displayUntil: '31/12/2026' },
     'CB211':  { lockAtIso: '2027-01-01T00:00:00+07:00', displayUntil: '31/12/2026' },
@@ -2542,21 +2544,21 @@
     }
     if ($('lp-class-select')) {
       const prevLpCls = $('lp-class-select').value;
-      const activeCodes = codes.filter(c => !state.classMeta[c] || state.classMeta[c].active !== false);
-      const inactiveCodes = codes.filter(c => state.classMeta[c] && state.classMeta[c].active === false);
+      const activeCodes = codes.filter(c => !FINISHED_TEACHING_CLASSES.has(c) && (!state.classMeta[c] || state.classMeta[c].active !== false));
+      const inactiveCodes = codes.filter(c => FINISHED_TEACHING_CLASSES.has(c) || (state.classMeta[c] && state.classMeta[c].active === false));
       $('lp-class-select').innerHTML =
         `<optgroup label="Lớp đang giảng dạy">${activeCodes.map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (${inferClassLevel(c)})</option>`).join('')}</optgroup>` +
-        (inactiveCodes.length ? `<optgroup label="Lớp đã kết thúc">${inactiveCodes.map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (${inferClassLevel(c)})</option>`).join('')}</optgroup>` : '');
-      const selectedCls = (prevLpCls && codes.includes(prevLpCls)) ? prevLpCls : (activeCodes[0] || codes[0] || '');
+        (inactiveCodes.length ? `<optgroup label="Lớp đã kết khóa">${inactiveCodes.map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (${inferClassLevel(c)})</option>`).join('')}</optgroup>` : '');
+      const selectedCls = (prevLpCls && activeCodes.includes(prevLpCls)) ? prevLpCls : (activeCodes[0] || codes[0] || '');
       if (selectedCls) $('lp-class-select').value = selectedCls;
-      renderLessonClassPills(codes, selectedCls);
+      renderLessonClassPills(activeCodes, selectedCls);
       if (!$('lp-edit-id').value && selectedCls) syncLessonFormDefaultsForClass(selectedCls);
     }
 
     // Dropdown giao bài tập
     $('hw-class-select').innerHTML = `
       <optgroup label="Lớp đang giảng dạy">
-        ${codes.filter(c => !state.classMeta[c] || state.classMeta[c].active !== false).map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (Khóa ${inferClassLevel(c)})</option>`).join('')}
+        ${codes.filter(c => !FINISHED_TEACHING_CLASSES.has(c) && (!state.classMeta[c] || state.classMeta[c].active !== false)).map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (Khóa ${inferClassLevel(c)})</option>`).join('')}
       </optgroup>
       <optgroup label="Giao hàng loạt theo Khóa">
         <option value="ALL_B1">Tất cả các lớp Khóa B1</option>
@@ -2564,8 +2566,8 @@
         <option value="ALL_TOEIC">Tất cả các lớp Khóa TOEIC</option>
         <option value="ALL">Tất cả các lớp (VSTEP B1 - B2)</option>
       </optgroup>
-      <optgroup label="Lớp đã kết thúc">
-        ${codes.filter(c => state.classMeta[c] && state.classMeta[c].active === false).map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (Khóa ${inferClassLevel(c)})</option>`).join('')}
+      <optgroup label="Lớp đã kết khóa">
+        ${codes.filter(c => FINISHED_TEACHING_CLASSES.has(c) || (state.classMeta[c] && state.classMeta[c].active === false)).map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (Khóa ${inferClassLevel(c)})</option>`).join('')}
       </optgroup>
     `;
     populateHomeworkSiteSelect();
@@ -3541,8 +3543,13 @@
     const wrap = $('lp-class-pills');
     if (!wrap) return;
     const list = (codes && codes.length) ? codes : Object.keys(state.rosters || {});
-    const activeOnly = list.filter(c => !state.classMeta[c] || state.classMeta[c].active !== false);
-    const ordered = activeOnly.length ? activeOnly : list;
+    const activeOnly = list.filter(c => !FINISHED_TEACHING_CLASSES.has(c) && (!state.classMeta[c] || state.classMeta[c].active !== false));
+    const preferredOrder = ['CB219', 'CB220', 'B212', 'TOEIC'];
+    const ordered = (activeOnly.length ? activeOnly : list).slice().sort((a, b) => {
+      const ia = preferredOrder.indexOf(a), ib = preferredOrder.indexOf(b);
+      if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      return a.localeCompare(b);
+    });
     wrap.innerHTML = ordered.map((c) => `
       <button type="button" class="lp-cls-pill ${c === activeCls ? 'active' : ''}" data-lp-pick-cls="${esc(c)}">
         ${esc(c)} <span class="lp-cls-lvl">${inferClassLevel(c)}</span>
