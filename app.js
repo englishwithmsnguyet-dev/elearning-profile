@@ -229,6 +229,7 @@
       return out;
     };
     const build = (insLen, maxDone, maxPend) => JSON.stringify({
+      oId: String(snap.origId || '').slice(0, 60),
       sId: String(snap.siteId || '').slice(0, 48),
       sNm: String(snap.siteName || '').slice(0, 60),
       ins: clip(snap.instructions, insLen),
@@ -265,6 +266,7 @@
     const archivedAt = String(p.at || formatDisplayVnDateTime(raw.createdAt || '') || '').trim();
     return {
       id: raw.id,
+      origId: String(p.oId || '').trim(),
       classCode: String(raw.classCode || '').toUpperCase().trim(),
       level: raw.level || inferClassLevel(raw.classCode),
       title: String(raw.title || '').trim(),
@@ -3341,7 +3343,38 @@
         .filter(Boolean);
       res.submissions = normalizeAndDedupeSubmissions(cleanedSubs, 'B1');
     }
-    // 3. Tách riêng Tiến độ bài học (__LESSON_LOG__), Kho lưu trữ bài tập (__HW_ARCHIVE__) & tính tiến độ bài tập từ nguồn 30 ngày
+    // 3. Tách riêng Tiến độ bài học (__LESSON_LOG__), Kho lưu trữ bài tập (__HW_ARCHIVE__ + các bài ARCHIVED cũ) & tính tiến độ bài tập
+    const hwStudents = (effectiveDays > 0 && effectiveDays < 30 && Array.isArray(state.homeworkSourceStudents) && state.homeworkSourceStudents.length)
+      ? state.homeworkSourceStudents
+      : (res.students || []);
+    const legacyArchived = Array.isArray(res.legacyArchivedAssignments)
+      ? res.legacyArchivedAssignments.filter(a => a && !isLessonLogRecord(a) && !isHomeworkArchiveRecord(a))
+      : [];
+    if (legacyArchived.length && !skipAssignments) {
+      recomputeAssignmentsWithSource(legacyArchived, hwStudents);
+    }
+    const mappedLegacy = legacyArchived.map((a) => ({
+      id: a.id,
+      origId: a.id,
+      classCode: String(a.classCode || '').toUpperCase().trim(),
+      level: a.level || inferClassLevel(a.classCode),
+      title: String(a.title || '').trim(),
+      siteId: a.siteId,
+      siteName: a.siteName,
+      instructions: String(a.instructions || '').trim(),
+      dueDate: formatCleanDueDate(a.dueDate || ''),
+      archivedAt: formatDisplayVnDateTime(a.createdAt || '') || formatCleanDueDate(a.dueDate || '') || 'Đã lưu trữ trước đó',
+      archivedMs: parseFlexibleTsMs(a.createdAt) || parseFlexibleTsMs(a.dueDate) || 0,
+      doneCount: Number(a.doneCount) || 0,
+      inProgressCount: Number(a.inProgressCount) || 0,
+      pendingCount: Number(a.pendingCount) || 0,
+      totalTargets: Number(a.totalTargets) || 0,
+      doneList: a.doneList || [],
+      inProgressList: a.inProgressList || [],
+      pendingList: a.pendingList || [],
+      isLegacyArchived: true
+    }));
+
     if (Array.isArray(res.assignments)) {
       const lessonRows = [];
       const archivedRows = [];
@@ -3353,17 +3386,20 @@
         else realAssigns.push(a);
       });
       res.lessonProgress = sortLessonProgressList(lessonRows);
-      res.archivedAssignments = mergeHomeworkArchiveLists(archivedRows, readLocalHomeworkArchive());
+      const snapArchived = mergeHomeworkArchiveLists(archivedRows, readLocalHomeworkArchive());
+      const coveredOrigIds = new Set(snapArchived.map(x => x.origId).filter(Boolean));
+      const coveredSigs = new Set(snapArchived.map(x => `${x.classCode}|${slugKey(x.title)}|${x.dueDate || ''}`));
+      const extraLegacy = mappedLegacy.filter(x =>
+        !coveredOrigIds.has(x.id) && !coveredSigs.has(`${x.classCode}|${slugKey(x.title)}|${x.dueDate || ''}`)
+      );
+      res.archivedAssignments = snapArchived.concat(extraLegacy).sort((a, b) => (b.archivedMs || 0) - (a.archivedMs || 0));
       res.assignments = realAssigns;
       if (!skipAssignments) {
-        const hwStudents = (effectiveDays > 0 && effectiveDays < 30 && Array.isArray(state.homeworkSourceStudents) && state.homeworkSourceStudents.length)
-          ? state.homeworkSourceStudents
-          : (res.students || []);
         recomputeAssignmentsWithSource(res.assignments, hwStudents);
       }
     } else {
       res.lessonProgress = [];
-      res.archivedAssignments = mergeHomeworkArchiveLists([], readLocalHomeworkArchive());
+      res.archivedAssignments = mergeHomeworkArchiveLists(mappedLegacy, readLocalHomeworkArchive());
     }
   }
 
@@ -4920,8 +4956,8 @@
             dueDate: a.dueDate || ''
           });
 
-          // 3. Đóng bài tập đang mở khỏi danh sách học viên
-          const res = await apiGet({ action: 'delete_assignment', key: state.teacher.key, id: a.id });
+          // 3. Đóng bài tập đang mở khỏi danh sách học viên (đặt permanent=1 vì bản snapshot đầy đủ đã lưu riêng ở __HW_ARCHIVE__)
+          const res = await apiGet({ action: 'delete_assignment', key: state.teacher.key, id: a.id, permanent: '1' });
           if (res && res.ok) {
             if (state.teacherData) {
               state.teacherData.assignments = (state.teacherData.assignments || []).filter(x => x.id !== a.id);
@@ -4983,7 +5019,7 @@
         if (!confirm('Xóa vĩnh viễn bản ghi này khỏi Kho lưu trữ? (Không thể hoàn tác trừ khi cô có file Sao lưu JSON)')) return;
         const localNext = readLocalHomeworkArchive().filter(x => x.id !== id);
         saveLocalHomeworkArchive(localNext);
-        await apiGet({ action: 'delete_assignment', key: state.teacher.key, id }).catch(() => {});
+        await apiGet({ action: 'delete_assignment', key: state.teacher.key, id, permanent: '1' }).catch(() => {});
         if (state.teacherData && Array.isArray(state.teacherData.archivedAssignments)) {
           state.teacherData.archivedAssignments = state.teacherData.archivedAssignments.filter(x => x.id !== id);
         }
