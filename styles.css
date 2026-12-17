@@ -3142,6 +3142,65 @@ html, body {
   display: flex; flex-direction: column; gap: 10px;
 }
 
+/* Quick Heart Encouragement Button & Glowing Heart Card */
+.btn-send-heart {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 15px; border-radius: 999px;
+  border: 1.5px solid #fda4af; background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+  color: #be123c; font-size: 0.82rem; font-weight: 800; cursor: pointer; flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(244, 63, 94, 0.16); transition: all 0.16s ease;
+}
+.btn-send-heart:hover:not(:disabled) {
+  transform: translateY(-1px) scale(1.03); border-color: #f43f5e;
+  background: linear-gradient(135deg, #ffe4e6 0%, #fecdd3 100%);
+  box-shadow: 0 8px 18px rgba(225, 29, 72, 0.24);
+}
+.btn-send-heart:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-heart-mini {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 28px; border-radius: 9px; border: 1.5px solid #fecdd3;
+  background: #fff1f2; font-size: 0.88rem; cursor: pointer; vertical-align: middle;
+  transition: all 0.15s ease;
+}
+.btn-heart-mini:hover:not(:disabled) {
+  transform: scale(1.1); border-color: #f43f5e; background: #ffe4e6;
+  box-shadow: 0 4px 10px rgba(244, 63, 94, 0.2);
+}
+.btn-heart-mini:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.msg-bubble.is-heart-card {
+  background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 55%, #fdf2f8 100%);
+  border: 1.5px solid #fda4af; box-shadow: 0 6px 18px rgba(244, 63, 94, 0.14);
+}
+.heart-msg-banner {
+  display: flex; align-items: center; gap: 10px; margin: 4px 0 2px;
+}
+.heart-pulse-big {
+  font-size: 1.65rem; line-height: 1; display: inline-block;
+  animation: heartBeatSoft 1.8s ease-in-out infinite;
+}
+.heart-msg-phrase {
+  font-size: 1rem; font-weight: 800; color: #be123c; letter-spacing: 0.01em;
+}
+.fb-item.fb-heart-item {
+  background: linear-gradient(135deg, #fff1f2 0%, #fdf2f8 100%);
+  border-color: #fda4af;
+}
+@keyframes heartBeatSoft {
+  0%, 100% { transform: scale(1); }
+  25% { transform: scale(1.16); }
+  45% { transform: scale(1); }
+  65% { transform: scale(1.1); }
+}
+.floating-heart-burst {
+  position: fixed; pointer-events: none; z-index: 9999; font-size: 1.5rem;
+  animation: floatHeartUp 0.9s ease-out forwards;
+}
+@keyframes floatHeartUp {
+  0% { opacity: 1; transform: translate(-50%, 0) scale(0.7); }
+  50% { opacity: 1; transform: translate(-50%, -26px) scale(1.25); }
+  100% { opacity: 0; transform: translate(-50%, -56px) scale(1); }
+}
+
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 1024px) {
   .login-shell { grid-template-columns: 1fr; max-width: 560px; }

@@ -135,6 +135,8 @@
   const HW_ARCHIVE_STORAGE_KEY = 'elearning_hw_archive_v1';
   const STUDENT_MSG_SITE_ID = 'hop_thu_loi_nhan';
   const STUDENT_MSG_SITE_NAME = '__STUDENT_MSG__';
+  const QUICK_HEART_TAG = '❤️ Khích lệ';
+  const QUICK_HEART_TEXT = 'Keep trying!';
   const LESSON_SKILLS_ROTATION = ['SPEAKING', 'LISTENING', 'WRITING', 'READING'];
   const LESSON_SKILL_TEMPLATES = {
     SPEAKING: {
@@ -213,6 +215,12 @@
     const m = s.match(/^\[([^\]]{1,40})\]\s*([\s\S]*)$/);
     if (m) return { tag: m[1].trim(), text: m[2].trim() };
     return { tag: '', text: s };
+  }
+
+  function isHeartEncouragementMsg(tag, text) {
+    const t = String(tag || '').trim();
+    const body = String(text || '').trim();
+    return t === QUICK_HEART_TAG || (t.includes('❤️') && /keep trying/i.test(body));
   }
 
   function formatStudentMsgObject(sub) {
@@ -2332,10 +2340,18 @@
     } else {
       fbWrap.innerHTML = fbs.slice(0, 4).map((fb) => {
         const parsed = parseTaggedMessageNote(fb.note);
+        const isHeart = isHeartEncouragementMsg(parsed.tag, parsed.text);
         return `
-        <div class="fb-item">
-          ${parsed.tag ? `<span class="msg-bubble-tag" style="margin-bottom:5px; display:inline-block;">${esc(parsed.tag)}</span>` : ''}
-          <p class="fb-note" style="white-space:pre-line;">“${esc(parsed.text)}”</p>
+        <div class="fb-item${isHeart ? ' fb-heart-item' : ''}">
+          ${isHeart ? `
+            <div class="heart-msg-banner">
+              <span class="heart-pulse-big">❤️</span>
+              <span class="heart-msg-phrase">${esc(parsed.text || QUICK_HEART_TEXT)}</span>
+            </div>
+          ` : `
+            ${parsed.tag ? `<span class="msg-bubble-tag" style="margin-bottom:5px; display:inline-block;">${esc(parsed.tag)}</span>` : ''}
+            <p class="fb-note" style="white-space:pre-line;">“${esc(parsed.text)}”</p>
+          `}
           <span class="fb-time"><i class="fa-solid fa-heart"></i> Miss Nguyệt • ${esc(fb.createdAt)}</span>
         </div>
       `;
@@ -3914,9 +3930,12 @@
           <td style="min-width:250px; max-width:340px;">${renderWebsitesChipsHtml(s.websites)}</td>
           <td style="white-space:nowrap; font-size:0.8rem; color:var(--text-muted);">${esc(s.latestSeen || '—')}</td>
           <td style="white-space:nowrap;">
-            <button type="button" class="btn btn-soft btn-xs" data-inspect-student="${esc(s.studentKey)}">
-              <i class="fa-solid fa-magnifying-glass-chart"></i> Hồ sơ 360°
-            </button>
+            <div style="display:inline-flex; align-items:center; gap:6px;">
+              <button type="button" class="btn-heart-mini" data-send-heart="${esc(s.studentKey)}" title="Gửi 1 trái tim khích lệ: Keep trying!">❤️</button>
+              <button type="button" class="btn btn-soft btn-xs" data-inspect-student="${esc(s.studentKey)}">
+                <i class="fa-solid fa-magnifying-glass-chart"></i> Hồ sơ 360°
+              </button>
+            </div>
           </td>
         </tr>
       `;
@@ -3924,6 +3943,13 @@
 
     tbody.querySelectorAll('[data-inspect-student]').forEach((btn) => {
       btn.addEventListener('click', () => openTeacherStudent360(btn.getAttribute('data-inspect-student')));
+    });
+    tbody.querySelectorAll('[data-send-heart]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const stKey = btn.getAttribute('data-send-heart');
+        const stObj = ((state.teacherData && state.teacherData.students) || []).find(x => x.studentKey === stKey);
+        if (stObj) sendQuickHeartToStudent(stObj, btn);
+      });
     });
   }
 
@@ -6277,6 +6303,12 @@
     }
     if ($('tc-msg-form')) {
       $('tc-msg-form').addEventListener('submit', handleSendTeacherMessage);
+      if ($('btn-tc-send-heart')) {
+        $('btn-tc-send-heart').addEventListener('click', () => {
+          const stObj = ((state.teacherData && state.teacherData.students) || []).find(s => s.studentKey === state.tcMsgSelectedKey);
+          if (stObj) sendQuickHeartToStudent(stObj, $('btn-tc-send-heart'));
+        });
+      }
       document.querySelectorAll('#tc-msg-tag-chips [data-tc-msg-tag]').forEach((chip) => {
         chip.addEventListener('click', () => {
           state.tcMsgTag = chip.getAttribute('data-tc-msg-tag') || '';
@@ -6343,15 +6375,21 @@
         ? `<img src="miss_nguyet.jpg" alt="Miss Nguyệt" class="msg-bubble-avatar" />`
         : `<span class="msg-bubble-avatar student-init">${esc(initials)}</span>`;
       const senderLabel = isTeacherMsg ? 'Miss Nguyệt' : (m.studentName || studentName || 'Học viên');
+      const isHeart = isTeacherMsg && isHeartEncouragementMsg(m.tag, m.text);
       return `
         <div class="msg-bubble-row ${isMe ? 'from-me' : 'from-other'}">
           ${!isMe ? avatarHtml : ''}
-          <div class="msg-bubble ${isTeacherMsg ? 'from-teacher' : 'from-student'}">
+          <div class="msg-bubble ${isTeacherMsg ? 'from-teacher' : 'from-student'}${isHeart ? ' is-heart-card' : ''}">
             <div class="msg-bubble-top">
               <span class="msg-sender-name">${esc(senderLabel)}</span>
               ${m.tag ? `<span class="msg-bubble-tag">${esc(m.tag)}</span>` : ''}
             </div>
-            <div class="msg-bubble-text">${esc(m.text)}</div>
+            ${isHeart ? `
+              <div class="heart-msg-banner">
+                <span class="heart-pulse-big">❤️</span>
+                <span class="heart-msg-phrase">${esc(m.text || QUICK_HEART_TEXT)}</span>
+              </div>
+            ` : `<div class="msg-bubble-text">${esc(m.text)}</div>`}
             <div class="msg-bubble-time">${esc(m.time || 'Vừa xong')}</div>
           </div>
           ${isMe ? avatarHtml : ''}
@@ -6518,18 +6556,80 @@
     }
 
     const activeItem = enriched.find(x => x.st.studentKey === state.tcMsgSelectedKey);
+    const heartBtn = $('btn-tc-send-heart');
     if (!activeItem) {
+      if (heartBtn) heartBtn.classList.add('hidden');
       $('tc-msg-active-name').textContent = 'Chọn học viên để xem & gửi lời nhắn';
       $('tc-msg-active-meta').textContent = 'Mọi lời nhắn cô gửi sẽ xuất hiện ngay trong Hộp thư & Trang chủ của học viên đó.';
       threadWrap.innerHTML = `<div class="empty-box" style="padding:36px 16px;">Chọn một học viên bên cột trái để bắt đầu trao đổi.</div>`;
       return;
     }
 
+    if (heartBtn) heartBtn.classList.remove('hidden');
     const st = activeItem.st;
     $('tc-msg-active-name').innerHTML = `${esc(st.studentName)} <span class="lvl-tag ${st.level === 'TOEIC' ? 'TOEIC' : (st.level === 'B2' ? 'B2' : 'B1')}" style="vertical-align:middle; margin-left:6px;">Lớp ${esc(st.classCode)}</span>`;
     $('tc-msg-active-meta').textContent = `${st.email ? `Email: ${st.email} • ` : ''}${activeItem.conv.length} tin nhắn trao đổi`;
     threadWrap.innerHTML = renderMessageBubblesHtml(activeItem.conv, 'teacher', st.studentName);
     threadWrap.scrollTop = threadWrap.scrollHeight;
+  }
+
+  function spawnFloatingHeart(anchorEl) {
+    try {
+      const el = document.createElement('span');
+      el.className = 'floating-heart-burst';
+      el.textContent = '❤️';
+      const rect = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : null;
+      el.style.left = rect ? `${rect.left + rect.width / 2}px` : '50%';
+      el.style.top = rect ? `${rect.top}px` : '45%';
+      document.body.appendChild(el);
+      setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 950);
+    } catch (_) {}
+  }
+
+  async function sendQuickHeartToStudent(st, triggerBtn) {
+    if (!state.teacher || !st) return;
+    const prevHtml = triggerBtn ? triggerBtn.innerHTML : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.innerHTML = triggerBtn.classList.contains('btn-heart-mini')
+        ? '<i class="fa-solid fa-spinner fa-spin" style="color:#e11d48; font-size:0.75rem;"></i>'
+        : '<i class="fa-solid fa-spinner fa-spin"></i> Đang gửi...';
+    }
+    const fullNote = `[${QUICK_HEART_TAG}] ${QUICK_HEART_TEXT}`;
+    const nowStr = formatDisplayVnDateTime(new Date().toISOString());
+    try {
+      const res = await apiPost({
+        action: 'save_feedback',
+        key: state.teacher.key,
+        classCode: st.classCode,
+        studentName: st.studentName,
+        note: fullNote
+      });
+      if (res && res.ok) {
+        if (!Array.isArray(st.feedbacks)) st.feedbacks = [];
+        st.feedbacks.unshift({
+          id: res.id || ('fb_' + Date.now()),
+          studentKey: st.studentKey,
+          classCode: st.classCode,
+          studentName: st.studentName,
+          note: fullNote,
+          createdAt: res.createdAt || nowStr,
+          tsMs: Date.now()
+        });
+        spawnFloatingHeart(triggerBtn);
+        if (state.teacherTab === 'tc-messages') renderTeacherMessages();
+        showToast(`❤️ Đã gửi 1 trái tim "Keep trying!" khích lệ ${st.studentName} (${st.classCode})!`, 'success');
+      } else {
+        showToast((res && res.error) || 'Chưa gửi được trái tim khích lệ.', 'error');
+      }
+    } catch (err) {
+      showToast('Lỗi kết nối: ' + err.message, 'error');
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.innerHTML = prevHtml;
+      }
+    }
   }
 
   async function handleSendTeacherMessage(evt) {
