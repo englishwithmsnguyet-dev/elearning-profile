@@ -2679,6 +2679,71 @@ html, body {
   text-align: left;
 }
 
+/* ==================== LESSON PROGRESS (TIẾN ĐỘ BÀI HỌC) ==================== */
+.lp-form-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.lp-skill-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+.lp-pill-hint { font-size: 0.74rem; font-weight: 700; color: var(--text-muted); }
+.lp-pill {
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  color: var(--text-sub);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.15s ease;
+}
+.lp-pill:hover { transform: translateY(-1px); }
+.lp-pill-speaking { color: #6d28d9; background: #f5f3ff; border-color: #ddd6fe; }
+.lp-pill-listening { color: #0369a1; background: #f0f9ff; border-color: #bae6fd; }
+.lp-pill-writing { color: #b45309; background: #fffbeb; border-color: #fde68a; }
+.lp-pill-reading { color: #047857; background: #ecfdf5; border-color: #a7f3d0; }
+.lp-suggest-btn {
+  background: none; border: none; color: var(--indigo); font-size: 0.78rem; font-weight: 700; cursor: pointer;
+}
+.lp-suggestions {
+  margin-top: 6px; padding: 8px; border-radius: 10px; background: #f8fafc; border: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 5px;
+}
+.lp-suggest-item {
+  text-align: left; background: #fff; border: 1px solid var(--border); border-radius: 8px;
+  padding: 6px 10px; font-size: 0.78rem; color: var(--text-main); cursor: pointer; font-weight: 600;
+}
+.lp-suggest-item:hover { border-color: var(--indigo); background: #eef2ff; }
+.lp-summary-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: 12px; margin-bottom: 12px;
+  background: linear-gradient(135deg, #eef2ff, #f0f9ff); border: 1px solid #c7d2fe;
+  font-size: 0.84rem; font-weight: 700; color: #312e81;
+}
+.lp-list { display: flex; flex-direction: column; gap: 12px; }
+.lp-card {
+  border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.lp-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.lp-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 5px; }
+.lp-num-badge {
+  display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px;
+  background: #4338ca; color: #fff; font-size: 0.74rem; font-weight: 800;
+}
+.lp-date-badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
+  background: #f1f5f9; color: #334155; font-size: 0.74rem; font-weight: 700;
+}
+.lp-topic { font-size: 0.96rem; font-weight: 800; color: var(--text-main); }
+.lp-body { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 0.84rem; color: var(--text-sub); line-height: 1.5; }
+.lp-field strong { color: var(--text-main); }
+.lp-next-tag {
+  display: inline-flex; align-items: center; gap: 5px; margin-top: 2px;
+  padding: 4px 10px; border-radius: 8px; background: #ecfdf5; border: 1px solid #a7f3d0;
+  color: #065f46; font-size: 0.8rem; font-weight: 700; width: fit-content;
+}
+
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 1024px) {
   .login-shell { grid-template-columns: 1fr; max-width: 560px; }

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="styles.css?v=20261209_v55" />
+  <link rel="stylesheet" href="styles.css?v=20261217_v56" />
   <link rel="stylesheet" href="flower_garden.css?v=20261206_v26" />
 </head>
 <body>
@@ -422,7 +422,22 @@
           </div>
         </div>
 
-        <!-- TAB 4: CHĂM HOA CHĂM HỌC (STUDENT GARDEN) -->
+        <!-- TAB 4: TIẾN ĐỘ BÀI HỌC CỦA LỚP (STUDENT READ-ONLY) -->
+        <div id="st-view-lessons" class="tab-view hidden">
+          <div class="panel-card">
+            <div class="panel-head compact">
+              <div>
+                <h2><i class="fa-solid fa-book-open-reader text-indigo"></i> Tiến độ bài học của lớp</h2>
+                <p>Nội dung từng buổi học, bài tập về nhà và lịch kỹ năng buổi tới do Miss Nguyệt cập nhật sau mỗi buổi học.</p>
+              </div>
+              <span id="st-lessons-count" class="count-pill">0 buổi</span>
+            </div>
+            <div id="st-lessons-summary" class="lp-summary-bar hidden"></div>
+            <div id="st-lessons-list" class="lp-list"></div>
+          </div>
+        </div>
+
+        <!-- TAB 5: CHĂM HOA CHĂM HỌC (STUDENT GARDEN) -->
         <div id="st-view-garden" class="tab-view hidden">
           <div id="st-garden-host" class="elearning-garden-host"></div>
         </div>
@@ -560,6 +575,111 @@
                 </div>
               </div>
               <div id="tc-homework-list" class="tc-homework-stack"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2B: TIẾN ĐỘ BÀI HỌC THEO LỚP (NHƯ CLASS MANAGEMENT) -->
+        <div id="tc-view-lessons" class="tab-view hidden">
+          <div class="homework-layout">
+            <!-- Form cập nhật tiến độ buổi học -->
+            <div class="panel-card">
+              <div class="panel-head compact">
+                <div>
+                  <h2 id="lp-form-heading"><i class="fa-solid fa-book-open-reader text-indigo"></i> Cập nhật Tiến độ buổi học</h2>
+                  <p>Ghi nhanh nội dung buổi học sau khi dạy xong — tự đồng bộ lên Google Sheet cho cô và học viên lớp xem lại.</p>
+                </div>
+              </div>
+              <form id="tc-lesson-form" class="hw-form">
+                <input type="hidden" id="lp-edit-id" value="" />
+                <div class="lp-form-row">
+                  <div class="form-step-block" style="flex:1.2;">
+                    <label class="form-label">Lớp học <span class="req">*</span></label>
+                    <select id="lp-class-select" class="form-control" required></select>
+                  </div>
+                  <div class="form-step-block" style="flex:1;">
+                    <label class="form-label">Ngày học <span class="req">*</span></label>
+                    <input type="date" id="lp-date-input" class="form-control" required />
+                  </div>
+                  <div class="form-step-block" style="width:92px;">
+                    <label class="form-label">Buổi số <span class="req">*</span></label>
+                    <input type="number" id="lp-num-input" class="form-control" min="1" max="200" value="1" required />
+                  </div>
+                </div>
+
+                <div class="form-step-block">
+                  <label class="form-label">Chủ đề bài học <span class="req">*</span></label>
+                  <input type="text" id="lp-topic-input" class="form-control" placeholder="VD: SPEAKING LESSON 01" required />
+                  <div class="lp-skill-pills">
+                    <span class="lp-pill-hint"><i class="fa-solid fa-wand-magic-sparkles"></i> Gợi ý:</span>
+                    <button type="button" class="lp-pill lp-pill-speaking" data-lp-topic-skill="SPEAKING"><i class="fa-solid fa-comments"></i> Speaking</button>
+                    <button type="button" class="lp-pill lp-pill-listening" data-lp-topic-skill="LISTENING"><i class="fa-solid fa-headphones"></i> Listening</button>
+                    <button type="button" class="lp-pill lp-pill-writing" data-lp-topic-skill="WRITING"><i class="fa-solid fa-pen-fancy"></i> Writing</button>
+                    <button type="button" class="lp-pill lp-pill-reading" data-lp-topic-skill="READING"><i class="fa-solid fa-book-open"></i> Reading</button>
+                  </div>
+                </div>
+
+                <div class="form-step-block">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+                    <label class="form-label" style="margin:0;">Nội dung buổi học</label>
+                    <button type="button" id="btn-lp-toggle-suggest" class="lp-suggest-btn">
+                      <i class="fa-solid fa-lightbulb"></i> Mẫu nội dung gợi ý
+                    </button>
+                  </div>
+                  <textarea id="lp-content-input" class="form-control" rows="2" placeholder="VD: PART 01: SOCIAL INTERACTION - CÔNG THỨC ANSWER + REASON + EXAMPLE"></textarea>
+                  <div id="lp-suggestions-box" class="lp-suggestions hidden"></div>
+                </div>
+
+                <div class="form-step-block">
+                  <label class="form-label">Bài tập về nhà</label>
+                  <textarea id="lp-homework-input" class="form-control" rows="2" placeholder="VD: Làm bài trên web kỹ năng..."></textarea>
+                </div>
+
+                <div class="form-step-block">
+                  <label class="form-label">Lưu ý chung</label>
+                  <textarea id="lp-note-input" class="form-control" rows="2" placeholder="VD: Các bạn nhớ xem lại bài đã học nhé!"></textarea>
+                </div>
+
+                <div class="form-step-block">
+                  <label class="form-label">Tiết tới học gì (Xoay vòng Speaking ➔ Listening ➔ Writing ➔ Reading)</label>
+                  <input type="text" id="lp-next-input" class="form-control" placeholder="VD: LISTENING" />
+                  <div class="lp-skill-pills">
+                    <span class="lp-pill-hint"><i class="fa-solid fa-arrows-rotate"></i> Xoay vòng:</span>
+                    <button type="button" class="lp-pill lp-pill-speaking" data-lp-next-skill="SPEAKING">Speaking</button>
+                    <button type="button" class="lp-pill lp-pill-listening" data-lp-next-skill="LISTENING">Listening</button>
+                    <button type="button" class="lp-pill lp-pill-writing" data-lp-next-skill="WRITING">Writing</button>
+                    <button type="button" class="lp-pill lp-pill-reading" data-lp-next-skill="READING">Reading</button>
+                  </div>
+                </div>
+
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="submit" class="btn btn-primary" style="flex:1;" id="btn-save-lesson">
+                    <i class="fa-solid fa-floppy-disk"></i> Lưu Tiến Độ
+                  </button>
+                  <button type="button" class="btn btn-emerald" style="flex:1;" id="btn-save-copy-lesson">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Lưu & Copy Zalo
+                  </button>
+                  <button type="button" class="btn btn-soft hidden" id="btn-cancel-edit-lesson">
+                    Hủy sửa
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Danh sách tiến độ bài học theo lớp -->
+            <div class="panel-card">
+              <div class="panel-head compact">
+                <div>
+                  <h2><i class="fa-solid fa-clock-rotate-left text-emerald"></i> Nhật ký Tiến độ bài học theo lớp</h2>
+                  <p>Theo dõi lớp đã học tới buổi nào, kỹ năng nào và tiết tới học gì.</p>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <select id="lp-filter-class" class="form-control sm" style="min-width:140px;"></select>
+                  <span id="tc-lp-count" class="count-pill">0 buổi</span>
+                </div>
+              </div>
+              <div id="tc-lp-class-summary" class="lp-summary-bar hidden"></div>
+              <div id="tc-lessons-list" class="lp-list"></div>
             </div>
           </div>
         </div>
@@ -723,6 +843,6 @@
   <script src="flower_garden.js?v=20261206_v26"></script>
   <script src="cat_manager.js?v=20261206_v36"></script>
   <script src="live_monitor.js?v=20261210_v50"></script>
-  <script src="app.js?v=20261216_v69"></script>
+  <script src="app.js?v=20261217_v70"></script>
 </body>
 </html>

@@ -53,6 +53,7 @@
     tcLibLevel: 'ALL',
     tcLibSkill: 'all',
     tcLibSearch: '',
+    tcLpClass: 'ALL',
     tcLastSyncedAt: '',
     tcSyncInFlight: false,
     homeworkSourceStudents: null,
@@ -119,6 +120,156 @@
   const STUDENT_NAME_ALIASES = {
     'B212|nguyen tan trung': 'Nguyễn Tiến Trung'
   };
+
+  const LESSON_LOG_SITE_ID = '__LESSON_LOG__';
+  const LESSON_SKILLS_ROTATION = ['SPEAKING', 'LISTENING', 'WRITING', 'READING'];
+  const LESSON_SKILL_TEMPLATES = {
+    SPEAKING: {
+      label: 'Speaking',
+      cls: 'lp-pill-speaking',
+      icon: 'fa-comments',
+      contents: [
+        'GETTING TO KNOW EACH OTHER & SPEAKING PART 01',
+        'SPEAKING PART 01: SOCIAL INTERACTION (CÔNG THỨC ANSWER + REASON + EXAMPLE)',
+        'SPEAKING PART 02: SOLUTION DISCUSSION (3 BƯỚC PHÂN TÍCH & QUY TẮC VÀNG)',
+        'SPEAKING PART 03: TOPIC DEVELOPMENT (TRIỂN KHAI SƠ ĐỒ TƯ DUY 3 BƯỚC)'
+      ],
+      homework: 'Thực hành luyện nói & ghi âm trên web kỹ năng.',
+      note: 'Các bạn nhớ xem lại nội dung bài đã học và vào web luyện nói nhé!'
+    },
+    LISTENING: {
+      label: 'Listening',
+      cls: 'lp-pill-listening',
+      icon: 'fa-headphones',
+      contents: [
+        'PART 01: SHORT TALKS/CONVERSATIONS - DẠNG 01: MỤC ĐÍCH GIAO TIẾP',
+        'PART 01: SHORT TALKS/CONVERSATIONS - DẠNG 02: CÂU HỎI Ý CHÍNH',
+        'PART 01: SHORT TALKS/CONVERSATIONS - DẠNG 03: CÂU HỎI CHI TIẾT',
+        'PART 02: CONVERSATIONS - BẮT TỪ KHÓA & NHẬN DIỆN MỐI QUAN HỆ',
+        'PART 03: TALKS/LECTURES - KỸ THUẬT NOTE-TAKING THEO TỪ NỐI'
+      ],
+      homework: 'Nghe lại các ví dụ và làm bài tập Practice trên web Listening.',
+      note: 'Các bạn nhớ nghe lại ví dụ, ghi chú câu chứa đáp án vào tài liệu và làm bài trên web nhé.'
+    },
+    WRITING: {
+      label: 'Writing',
+      cls: 'lp-pill-writing',
+      icon: 'fa-pen-fancy',
+      contents: [
+        'CÁC THÀNH PHẦN CÂU CƠ BẢN (S-V-O-C-A) & CẤU TRÚC CÂU',
+        'TASK 01: HƯỚNG DẪN 7 DẠNG THƯ & CÔNG THỨC MỞ BÀI / KẾT THƯ',
+        'TASK 02: HƯỚNG DẪN 4 DẠNG BÀI LUẬN & DÀN BÀI 3 PHÚT',
+        'CHỮA BÀI VIẾT & NÂNG CẤP TỪ VỰNG / CẤU TRÚC BAND B1-B2'
+      ],
+      homework: 'Làm bài luyện viết trên web Phòng Viết Thư / Phòng Viết Luận.',
+      note: 'Các bạn vào web ôn lý thuyết và nộp bài viết đầy đủ trước buổi sau nhé.'
+    },
+    READING: {
+      label: 'Reading',
+      cls: 'lp-pill-reading',
+      icon: 'fa-book-open',
+      contents: [
+        'TỔNG QUAN READING & CHIẾN LƯỢC QUẢN LÝ THỜI GIAN 15 PHÚT/BÀI',
+        'SKIMMING (ĐỌC LƯỚT Ý CHÍNH) & SCANNING (TÌM TỪ KHÓA)',
+        'DẠNG 01: CÂU HỎI TÌM Ý CHÍNH (MAIN IDEA / TITLE)',
+        'DẠNG 02: CÂU HỎI TÌM CHI TIẾT (FACTS & DETAILS / EXCEPT)',
+        'DẠNG 03: TỪ VỰNG NGỮ CẢNH & SUY LUẬN (VOCABULARY / INFERENCE)'
+      ],
+      homework: 'Làm bài tập đọc hiểu trên web Reading Skills & học từ vựng.',
+      note: 'Các bạn nhớ xem lại lý thuyết, làm bài tập và ôn từ vựng nhé!'
+    }
+  };
+
+  function isLessonLogRecord(raw) {
+    return !!(raw && String(raw.siteId || '').trim() === LESSON_LOG_SITE_ID);
+  }
+
+  function detectLessonSkill(text) {
+    const t = stripTones(text).toUpperCase();
+    if (t.includes('SPEAKING') || t.includes('NOI')) return 'SPEAKING';
+    if (t.includes('LISTENING') || t.includes('NGHE')) return 'LISTENING';
+    if (t.includes('WRITING') || t.includes('VIET') || t.includes('LUAN') || t.includes('THU')) return 'WRITING';
+    if (t.includes('READING') || t.includes('DOC')) return 'READING';
+    return '';
+  }
+
+  function getNextRotationSkill(currSkill) {
+    const idx = LESSON_SKILLS_ROTATION.indexOf(currSkill);
+    return idx >= 0 ? LESSON_SKILLS_ROTATION[(idx + 1) % LESSON_SKILLS_ROTATION.length] : 'SPEAKING';
+  }
+
+  // shortcut: packs into BaiTapGiao.instructions (1000-char limit in Apps Script cleanText_), move to dedicated sheet if notes exceed ~900 chars
+  function serializeLessonProgressInstructions(fields) {
+    const clip = (s, n) => String(s || '').trim().slice(0, n);
+    let c = clip(fields.content, 380);
+    let h = clip(fields.homework, 220);
+    let nt = clip(fields.note, 220);
+    const nx = clip(fields.next, 80);
+    const num = Math.max(1, parseInt(fields.lessonNum, 10) || 1);
+    const sk = String(fields.skill || detectLessonSkill(fields.topic || c) || '').toUpperCase();
+    let json = JSON.stringify({ n: num, sk, c, h, nt, nx });
+    if (json.length > 950) {
+      c = clip(c, 240);
+      h = clip(h, 150);
+      nt = clip(nt, 150);
+      json = JSON.stringify({ n: num, sk, c, h, nt, nx });
+    }
+    return json;
+  }
+
+  function parseLessonProgressRecord(raw) {
+    let payload = {};
+    const inst = String(raw.instructions || '').trim();
+    if (inst.startsWith('{')) {
+      try { payload = JSON.parse(inst); } catch (_) { payload = { c: inst }; }
+    } else if (inst) {
+      payload = { c: inst };
+    }
+    const metaMatch = String(raw.siteName || '').match(/Buổi\s*(\d+)/i);
+    const lessonNum = Number(payload.n) || (metaMatch ? Number(metaMatch[1]) : 1);
+    const dateDisplay = formatCleanDueDate(raw.dueDate) || String(raw.createdAt || '').slice(0, 10);
+    let dateIso = '';
+    const mVn = dateDisplay.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (mVn) dateIso = `${mVn[3]}-${mVn[2]}-${mVn[1]}`;
+    const skill = String(payload.sk || detectLessonSkill(raw.title || payload.c || '') || '').toUpperCase();
+    return {
+      id: raw.id,
+      classCode: String(raw.classCode || '').toUpperCase().trim(),
+      level: raw.level || inferClassLevel(raw.classCode),
+      lessonNum,
+      dateDisplay,
+      dateIso,
+      dateMs: parseFlexibleTsMs(dateDisplay) || parseFlexibleTsMs(raw.createdAt),
+      topic: String(raw.title || '').trim(),
+      skill,
+      content: String(payload.c || '').trim(),
+      homework: String(payload.h || '').trim(),
+      note: String(payload.nt || '').trim(),
+      next: String(payload.nx || '').trim(),
+      createdAt: formatDisplayVnDateTime(raw.createdAt || '')
+    };
+  }
+
+  function sortLessonProgressList(list) {
+    return (list || []).slice().sort((a, b) => {
+      if ((b.dateMs || 0) !== (a.dateMs || 0)) return (b.dateMs || 0) - (a.dateMs || 0);
+      return (b.lessonNum || 0) - (a.lessonNum || 0);
+    });
+  }
+
+  function formatLessonZaloText(lp) {
+    const lines = [
+      `📘 CẬP NHẬT TIẾN ĐỘ BUỔI HỌC – LỚP ${lp.classCode}`,
+      `📅 Buổi ${lp.lessonNum}${lp.dateDisplay ? ` (${lp.dateDisplay})` : ''}`,
+      `🎯 Chủ đề: ${lp.topic}`
+    ];
+    if (lp.content) lines.push(`📝 Nội dung buổi học:\n${lp.content}`);
+    if (lp.homework) lines.push(`📚 Bài tập về nhà:\n${lp.homework}`);
+    if (lp.note) lines.push(`💡 Lưu ý chung:\n${lp.note}`);
+    if (lp.next) lines.push(`➡️ Buổi tới học: ${lp.next}`);
+    lines.push(`👉 Xem lại bài & làm bài tập tại E-Learning Profile: ${CFG.PORTAL_URL}`);
+    return lines.join('\n\n');
+  }
 
   // ==========================================================================
   // UTILITIES
@@ -1317,6 +1468,9 @@
         <i class="fa-solid fa-house-user"></i> Hồ sơ & Bài tập
         ${pendingHw > 0 ? `<span class="nav-badge">${pendingHw}</span>` : ''}
       </button>
+      <button type="button" class="nav-tab ${state.studentTab === 'st-lessons' ? 'active' : ''}" data-sttab="st-lessons">
+        <i class="fa-solid fa-book-open-reader"></i> Tiến độ bài học
+      </button>
       <button type="button" class="nav-tab ${state.studentTab === 'st-skills' ? 'active' : ''}" data-sttab="st-skills">
         <i class="fa-solid fa-compass"></i> Chọn Kỹ Năng & Nội Dung (${esc(state.student.level)})
       </button>
@@ -1337,6 +1491,7 @@
     document.querySelectorAll('#student-workspace .tab-view').forEach(v => v.classList.add('hidden'));
     const map = {
       'st-overview': 'st-view-overview',
+      'st-lessons': 'st-view-lessons',
       'st-skills': 'st-view-skills',
       'st-portfolio': 'st-view-portfolio',
       'st-garden': 'st-view-garden'
@@ -1433,18 +1588,29 @@
           });
         }
         if (Array.isArray(res.assignments)) {
+          const lessonRows = [];
+          const realAssigns = [];
           let recomputedDone = 0;
           res.assignments.forEach((a) => {
             if (!a) return;
+            if (isLessonLogRecord(a)) {
+              lessonRows.push(parseLessonProgressRecord(a));
+              return;
+            }
             if (a.dueDate) a.dueDate = formatCleanDueDate(a.dueDate);
             const recomputed = evaluateAssignmentProgressLocal(a, studentLogs, res.submissions || [], a.progress);
             a.progress = Object.assign({}, a.progress || {}, recomputed);
             if (a.progress.status === 'done') recomputedDone++;
+            realAssigns.push(a);
           });
+          res.assignments = realAssigns;
+          res.lessonProgress = sortLessonProgressList(lessonRows);
           if (res.summary) {
-            res.summary.assignmentsTotal = res.assignments.length;
+            res.summary.assignmentsTotal = realAssigns.length;
             res.summary.assignmentsDone = recomputedDone;
           }
+        } else {
+          res.lessonProgress = [];
         }
         state.studentProfile = res;
         if (res.student) {
@@ -1617,7 +1783,8 @@
     // 6. Recently Studied Modules
     renderStudentRecentModules();
 
-    // 7. Re-render Catalog (with live studied stats & assigned badges) & Portfolio
+    // 7. Re-render Catalog (with live studied stats & assigned badges), Lesson Progress & Portfolio
+    renderStudentLessons();
     renderStudentCatalog();
     renderStudentPortfolio();
     renderStudentNav();
@@ -2097,6 +2264,7 @@
         skillStats,
         websites: realSt ? (realSt.websites || []) : [],
         assignments: mappedAssigns,
+        lessonProgress: sortLessonProgressList(((state.teacherData && state.teacherData.lessonProgress) || []).filter(lp => lp.classCode === cls)),
         feedbacks: realSt ? (realSt.feedbacks || []) : [],
         recentLogs: realSt ? (realSt.logs || []) : [],
         submissions: realSt ? (realSt.submissions || []) : []
@@ -2192,6 +2360,9 @@
       <button type="button" class="nav-tab ${state.teacherTab === 'tc-homework' ? 'active' : ''}" data-tctab="tc-homework">
         <i class="fa-solid fa-clipboard-list"></i> Giao bài tập ${activeHwCount ? `<span class="nav-badge" style="background:var(--indigo-600);">${activeHwCount}</span>` : ''}
       </button>
+      <button type="button" class="nav-tab ${state.teacherTab === 'tc-lessons' ? 'active' : ''}" data-tctab="tc-lessons">
+        <i class="fa-solid fa-book-open-reader"></i> Tiến độ bài học
+      </button>
       <button type="button" class="nav-tab ${state.teacherTab === 'tc-submissions' ? 'active' : ''}" data-tctab="tc-submissions">
         <i class="fa-solid fa-inbox"></i> Bài nộp học viên
       </button>
@@ -2217,6 +2388,7 @@
       'tc-radar': 'tc-view-radar',
       'tc-live': 'tc-view-live',
       'tc-homework': 'tc-view-homework',
+      'tc-lessons': 'tc-view-lessons',
       'tc-submissions': 'tc-view-submissions',
       'tc-accounts': 'tc-view-accounts',
       'tc-library': 'tc-view-library',
@@ -2250,6 +2422,21 @@
     $('tc-class-filter').innerHTML = optsAll;
     $('tc-sub-class-filter').innerHTML = optsAll;
     $('tc-acc-class-filter').innerHTML = optsAll;
+    if ($('lp-filter-class')) {
+      const prevLpFilter = state.tcLpClass || 'ALL';
+      $('lp-filter-class').innerHTML = optsAll;
+      $('lp-filter-class').value = codes.includes(prevLpFilter) ? prevLpFilter : 'ALL';
+    }
+    if ($('lp-class-select')) {
+      const prevLpCls = $('lp-class-select').value;
+      const activeCodes = codes.filter(c => !state.classMeta[c] || state.classMeta[c].active !== false);
+      const inactiveCodes = codes.filter(c => state.classMeta[c] && state.classMeta[c].active === false);
+      $('lp-class-select').innerHTML =
+        `<optgroup label="Lớp đang giảng dạy">${activeCodes.map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (${inferClassLevel(c)})</option>`).join('')}</optgroup>` +
+        (inactiveCodes.length ? `<optgroup label="Lớp đã kết thúc">${inactiveCodes.map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (${inferClassLevel(c)})</option>`).join('')}</optgroup>` : '');
+      if (prevLpCls && codes.includes(prevLpCls)) $('lp-class-select').value = prevLpCls;
+      if (!$('lp-edit-id').value) syncLessonFormDefaultsForClass($('lp-class-select').value);
+    }
 
     // Dropdown giao bài tập
     $('hw-class-select').innerHTML = `
@@ -2407,6 +2594,7 @@
         }
         renderTeacherRadar();
         renderTeacherHomeworks();
+        renderTeacherLessons();
         renderTeacherSubmissions();
         if (!silent) {
           renderTeacherClassPasswords();
@@ -2898,12 +3086,25 @@
         .filter(Boolean);
       res.submissions = normalizeAndDedupeSubmissions(cleanedSubs, 'B1');
     }
-    // 3. Tính lại tiến độ bài tập chính xác từ nguồn dữ liệu 30 ngày (tách biệt bộ lọc Radar)
-    if (!skipAssignments && Array.isArray(res.assignments)) {
-      const hwStudents = (effectiveDays > 0 && effectiveDays < 30 && Array.isArray(state.homeworkSourceStudents) && state.homeworkSourceStudents.length)
-        ? state.homeworkSourceStudents
-        : (res.students || []);
-      recomputeAssignmentsWithSource(res.assignments, hwStudents);
+    // 3. Tách riêng Tiến độ bài học (__LESSON_LOG__) & tính tiến độ bài tập từ nguồn 30 ngày
+    if (Array.isArray(res.assignments)) {
+      const lessonRows = [];
+      const realAssigns = [];
+      res.assignments.forEach((a) => {
+        if (!a) return;
+        if (isLessonLogRecord(a)) lessonRows.push(parseLessonProgressRecord(a));
+        else realAssigns.push(a);
+      });
+      res.lessonProgress = sortLessonProgressList(lessonRows);
+      res.assignments = realAssigns;
+      if (!skipAssignments) {
+        const hwStudents = (effectiveDays > 0 && effectiveDays < 30 && Array.isArray(state.homeworkSourceStudents) && state.homeworkSourceStudents.length)
+          ? state.homeworkSourceStudents
+          : (res.students || []);
+        recomputeAssignmentsWithSource(res.assignments, hwStudents);
+      }
+    } else {
+      res.lessonProgress = [];
     }
   }
 
@@ -3186,6 +3387,314 @@
     navigator.clipboard.writeText(text)
       .then(() => showToast('Đã copy Báo cáo Zalo! Cô chỉ cần dán (Ctrl+V / Cmd+V) vào nhóm lớp.', 'success'))
       .catch(() => openModal('Báo cáo Zalo (Copy thủ công)', 'Bôi đen và sao chép đoạn dưới đây', `<textarea class="form-control" rows="14">${esc(text)}</textarea>`));
+  }
+
+  // ---------- TEACHER & STUDENT LESSON PROGRESS (TIẾN ĐỘ BÀI HỌC) ----------
+  function getTodayIsoLocal() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  function syncLessonFormDefaultsForClass(classCode) {
+    const all = (state.teacherData && state.teacherData.lessonProgress) || [];
+    const clsLessons = all.filter(x => x.classCode === classCode);
+    const maxNum = clsLessons.reduce((m, x) => Math.max(m, Number(x.lessonNum) || 0), 0);
+    if ($('lp-num-input')) $('lp-num-input').value = maxNum + 1;
+    if ($('lp-date-input') && !$('lp-date-input').value) $('lp-date-input').value = getTodayIsoLocal();
+    if (clsLessons.length && $('lp-next-input') && !$('lp-next-input').value.trim()) {
+      const latest = clsLessons[0];
+      const suggestedCurr = detectLessonSkill(latest.next) || getNextRotationSkill(latest.skill);
+      $('lp-next-input').value = getNextRotationSkill(suggestedCurr);
+    }
+  }
+
+  function applyLessonTopicSkill(skill) {
+    const tpl = LESSON_SKILL_TEMPLATES[skill];
+    if (!tpl) return;
+    const topicEl = $('lp-topic-input');
+    const cur = (topicEl.value || '').trim();
+    if (!cur || /^(SPEAKING|LISTENING|WRITING|READING)\b/i.test(cur)) {
+      const cls = $('lp-class-select').value;
+      const all = (state.teacherData && state.teacherData.lessonProgress) || [];
+      const skillCount = all.filter(x => x.classCode === cls && x.skill === skill).length;
+      topicEl.value = `${skill} LESSON ${String(skillCount + 1).padStart(2, '0')}`;
+    } else {
+      topicEl.value = `${skill} - ${cur}`;
+    }
+    if ($('lp-next-input')) $('lp-next-input').value = getNextRotationSkill(skill);
+    if ($('lp-homework-input') && !$('lp-homework-input').value.trim()) $('lp-homework-input').value = tpl.homework;
+    if ($('lp-note-input') && !$('lp-note-input').value.trim()) $('lp-note-input').value = tpl.note;
+    const box = $('lp-suggestions-box');
+    if (box && !box.classList.contains('hidden')) renderLessonSuggestionsBox(skill);
+  }
+
+  function renderLessonSuggestionsBox(skillOverride) {
+    const box = $('lp-suggestions-box');
+    if (!box) return;
+    const sk = skillOverride || detectLessonSkill($('lp-topic-input').value) || 'SPEAKING';
+    const tpl = LESSON_SKILL_TEMPLATES[sk] || LESSON_SKILL_TEMPLATES.SPEAKING;
+    box.innerHTML = tpl.contents.map((txt) => `
+      <button type="button" class="lp-suggest-item" data-lp-pick="${esc(txt)}">${esc(txt)}</button>
+    `).join('');
+    box.querySelectorAll('[data-lp-pick]').forEach((b) => {
+      b.addEventListener('click', () => {
+        $('lp-content-input').value = b.getAttribute('data-lp-pick');
+        box.classList.add('hidden');
+      });
+    });
+  }
+
+  function toggleLessonSuggestions() {
+    const box = $('lp-suggestions-box');
+    if (!box) return;
+    if (box.classList.contains('hidden')) {
+      renderLessonSuggestionsBox();
+      box.classList.remove('hidden');
+    } else {
+      box.classList.add('hidden');
+    }
+  }
+
+  function resetLessonForm() {
+    if (!$('tc-lesson-form')) return;
+    $('lp-edit-id').value = '';
+    $('lp-form-heading').innerHTML = '<i class="fa-solid fa-book-open-reader text-indigo"></i> Cập nhật Tiến độ buổi học';
+    $('btn-save-lesson').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Lưu Tiến Độ';
+    $('btn-cancel-edit-lesson').classList.add('hidden');
+    $('lp-date-input').value = getTodayIsoLocal();
+    $('lp-topic-input').value = '';
+    $('lp-content-input').value = '';
+    $('lp-homework-input').value = '';
+    $('lp-note-input').value = '';
+    $('lp-next-input').value = '';
+    if ($('lp-suggestions-box')) $('lp-suggestions-box').classList.add('hidden');
+    syncLessonFormDefaultsForClass($('lp-class-select').value);
+  }
+
+  async function handleSaveLessonProgress(copyZaloAfter) {
+    if (!state.teacher) return;
+    const editId = ($('lp-edit-id').value || '').trim();
+    const classCode = $('lp-class-select').value;
+    const dateIso = $('lp-date-input').value || getTodayIsoLocal();
+    const lessonNum = Math.max(1, parseInt($('lp-num-input').value, 10) || 1);
+    const topic = ($('lp-topic-input').value || '').trim();
+    const content = ($('lp-content-input').value || '').trim();
+    const homework = ($('lp-homework-input').value || '').trim();
+    const note = ($('lp-note-input').value || '').trim();
+    const next = ($('lp-next-input').value || '').trim();
+
+    if (!classCode || !topic) {
+      showToast('Vui lòng chọn Lớp học và nhập Chủ đề bài học.', 'error');
+      return;
+    }
+
+    const skill = detectLessonSkill(topic) || detectLessonSkill(content);
+    const instructions = serializeLessonProgressInstructions({ lessonNum, skill, content, homework, note, next, topic });
+    const siteName = `Buổi ${lessonNum}${skill ? ` | ${skill}` : ''}`;
+
+    const btnSave = $('btn-save-lesson');
+    const btnCopy = $('btn-save-copy-lesson');
+    btnSave.disabled = true;
+    btnCopy.disabled = true;
+    btnSave.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu...';
+
+    try {
+      const payload = {
+        action: 'save_assignment',
+        key: state.teacher.key,
+        classCode,
+        level: inferClassLevel(classCode),
+        title: topic,
+        siteId: LESSON_LOG_SITE_ID,
+        siteName,
+        instructions,
+        dueDate: dateIso
+      };
+      if (editId) payload.id = editId;
+      else payload.id = 'lp_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+
+      const res = await apiGet(payload);
+      if (res && res.ok) {
+        if (copyZaloAfter) {
+          const previewObj = {
+            classCode,
+            lessonNum,
+            dateDisplay: formatCleanDueDate(dateIso),
+            topic,
+            content,
+            homework,
+            note,
+            next
+          };
+          const zaloText = formatLessonZaloText(previewObj);
+          navigator.clipboard.writeText(zaloText)
+            .then(() => showToast('Đã lưu tiến độ & copy thông báo Zalo!', 'success'))
+            .catch(() => openModal('Thông báo buổi học (Copy thủ công)', 'Bôi đen và sao chép gửi Zalo lớp', `<textarea class="form-control" rows="12">${esc(zaloText)}</textarea>`));
+        } else {
+          showToast(editId ? 'Đã cập nhật tiến độ buổi học!' : 'Đã lưu tiến độ buổi học lên Google Sheet!', 'success');
+        }
+        state.tcLpClass = classCode;
+        resetLessonForm();
+        await loadTeacherDashboardData();
+      } else {
+        showToast((res && res.error) || 'Không lưu được tiến độ buổi học.', 'error');
+      }
+    } catch (err) {
+      showToast('Lỗi kết nối: ' + err.message, 'error');
+    } finally {
+      btnSave.disabled = false;
+      btnCopy.disabled = false;
+      btnSave.innerHTML = editId
+        ? '<i class="fa-solid fa-floppy-disk"></i> Cập nhật Buổi Học'
+        : '<i class="fa-solid fa-floppy-disk"></i> Lưu Tiến Độ';
+    }
+  }
+
+  function renderLessonCardHtml(lp, isTeacher) {
+    const tpl = LESSON_SKILL_TEMPLATES[lp.skill];
+    const skillBadge = tpl
+      ? `<span class="lp-pill ${tpl.cls}" style="cursor:default;"><i class="fa-solid ${tpl.icon}"></i> ${tpl.label}</span>`
+      : '';
+    return `
+      <div class="lp-card">
+        <div class="lp-card-head">
+          <div>
+            <div class="lp-badges">
+              <span class="lp-num-badge">Buổi ${lp.lessonNum}</span>
+              ${lp.dateDisplay ? `<span class="lp-date-badge"><i class="fa-regular fa-calendar"></i> ${esc(lp.dateDisplay)}</span>` : ''}
+              ${isTeacher ? `<span class="lvl-tag ${lp.level === 'TOEIC' ? 'TOEIC' : (lp.level === 'B2' ? 'B2' : 'B1')}">Lớp ${esc(lp.classCode)}</span>` : ''}
+              ${skillBadge}
+            </div>
+            <div class="lp-topic">${esc(lp.topic)}</div>
+          </div>
+          ${isTeacher ? `
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-soft btn-xs" data-lp-copy="${esc(lp.id)}" title="Copy thông báo gửi nhóm Zalo lớp">
+                <i class="fa-solid fa-copy"></i> Zalo
+              </button>
+              <button type="button" class="btn btn-soft btn-xs" data-lp-edit="${esc(lp.id)}" title="Chỉnh sửa buổi học này">
+                <i class="fa-solid fa-pen"></i> Sửa
+              </button>
+              <button type="button" class="btn btn-outline-danger btn-xs" data-lp-del="${esc(lp.id)}" title="Xóa buổi học này">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          ` : ''}
+        </div>
+        <div class="lp-body">
+          ${lp.content ? `<div class="lp-field"><strong>📝 Nội dung:</strong> ${esc(lp.content).replace(/\n/g, '<br>')}</div>` : ''}
+          ${lp.homework ? `<div class="lp-field"><strong>📚 Bài tập:</strong> ${esc(lp.homework).replace(/\n/g, '<br>')}</div>` : ''}
+          ${lp.note ? `<div class="lp-field"><strong>💡 Lưu ý:</strong> ${esc(lp.note).replace(/\n/g, '<br>')}</div>` : ''}
+          ${lp.next ? `<div class="lp-next-tag"><i class="fa-solid fa-arrow-right"></i> Buổi tới: ${esc(lp.next)}</div>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderTeacherLessons() {
+    const wrap = $('tc-lessons-list');
+    if (!wrap) return;
+    const all = (state.teacherData && state.teacherData.lessonProgress) || [];
+    const clsFilter = state.tcLpClass || 'ALL';
+    if ($('lp-filter-class') && $('lp-filter-class').value !== clsFilter) {
+      $('lp-filter-class').value = clsFilter;
+    }
+    const filtered = clsFilter === 'ALL' ? all : all.filter(x => x.classCode === clsFilter);
+    $('tc-lp-count').textContent = `${filtered.length} buổi`;
+
+    const summaryEl = $('tc-lp-class-summary');
+    if (summaryEl) {
+      if (clsFilter !== 'ALL' && filtered.length) {
+        const latest = filtered[0];
+        const nextPlan = latest.next || getNextRotationSkill(latest.skill);
+        summaryEl.classList.remove('hidden');
+        summaryEl.innerHTML = `
+          <span><i class="fa-solid fa-flag-checkered"></i> Lớp ${esc(clsFilter)}: Đã ghi <strong>${filtered.length} buổi</strong> (Gần nhất: Buổi ${latest.lessonNum} – ${esc(latest.dateDisplay)})</span>
+          <span>➡️ Tiết tới dự kiến: <strong>${esc(nextPlan)}</strong></span>
+        `;
+      } else {
+        summaryEl.classList.add('hidden');
+      }
+    }
+
+    if (!filtered.length) {
+      wrap.innerHTML = `<div class="empty-box"><i class="fa-solid fa-book-open-reader"></i>Chưa có nhật ký buổi học nào${clsFilter !== 'ALL' ? ` cho lớp ${esc(clsFilter)}` : ''}. Sau khi dạy xong, cô điền nhanh ở cột bên trái để lưu tiến độ nhé!</div>`;
+      return;
+    }
+
+    wrap.innerHTML = filtered.map(lp => renderLessonCardHtml(lp, true)).join('');
+
+    wrap.querySelectorAll('[data-lp-copy]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const lp = all.find(x => x.id === btn.getAttribute('data-lp-copy'));
+        if (!lp) return;
+        const txt = formatLessonZaloText(lp);
+        navigator.clipboard.writeText(txt)
+          .then(() => showToast('Đã copy thông báo buổi học gửi Zalo!', 'success'))
+          .catch(() => openModal('Thông báo buổi học', 'Copy gửi nhóm Zalo', `<textarea class="form-control" rows="12">${esc(txt)}</textarea>`));
+      });
+    });
+
+    wrap.querySelectorAll('[data-lp-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const lp = all.find(x => x.id === btn.getAttribute('data-lp-edit'));
+        if (!lp) return;
+        $('lp-edit-id').value = lp.id;
+        $('lp-class-select').value = lp.classCode;
+        $('lp-date-input').value = lp.dateIso || getTodayIsoLocal();
+        $('lp-num-input').value = lp.lessonNum || 1;
+        $('lp-topic-input').value = lp.topic || '';
+        $('lp-content-input').value = lp.content || '';
+        $('lp-homework-input').value = lp.homework || '';
+        $('lp-note-input').value = lp.note || '';
+        $('lp-next-input').value = lp.next || '';
+        $('lp-form-heading').innerHTML = `<i class="fa-solid fa-pen text-indigo"></i> Đang sửa Buổi ${lp.lessonNum} – Lớp ${esc(lp.classCode)}`;
+        $('btn-save-lesson').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Cập nhật Buổi Học';
+        $('btn-cancel-edit-lesson').classList.remove('hidden');
+        $('tc-lesson-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    wrap.querySelectorAll('[data-lp-del]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-lp-del');
+        if (!confirm('Xóa nhật ký buổi học này?')) return;
+        const res = await apiGet({ action: 'delete_assignment', key: state.teacher.key, id });
+        if (res && res.ok) {
+          showToast('Đã xóa buổi học.', 'success');
+          if ($('lp-edit-id').value === id) resetLessonForm();
+          loadTeacherDashboardData();
+        } else {
+          showToast((res && res.error) || 'Không xóa được buổi học.', 'error');
+        }
+      });
+    });
+  }
+
+  function renderStudentLessons() {
+    const wrap = $('st-lessons-list');
+    if (!wrap) return;
+    const list = (state.studentProfile && state.studentProfile.lessonProgress) || [];
+    if ($('st-lessons-count')) $('st-lessons-count').textContent = `${list.length} buổi`;
+    const sumEl = $('st-lessons-summary');
+    if (sumEl) {
+      if (list.length) {
+        const latest = list[0];
+        sumEl.classList.remove('hidden');
+        sumEl.innerHTML = `
+          <span><i class="fa-solid fa-flag-checkered"></i> Lớp ${esc(state.student.classCode)}: Đã học <strong>${list.length} buổi</strong> (Mới nhất: Buổi ${latest.lessonNum} – ${esc(latest.dateDisplay)})</span>
+          ${latest.next ? `<span>➡️ Buổi tới học: <strong>${esc(latest.next)}</strong></span>` : ''}
+        `;
+      } else {
+        sumEl.classList.add('hidden');
+      }
+    }
+    if (!list.length) {
+      wrap.innerHTML = `<div class="empty-box"><i class="fa-solid fa-book-open-reader"></i>Miss Nguyệt chưa cập nhật nhật ký buổi học nào cho lớp ${esc(state.student ? state.student.classCode : '')}. Khi cô cập nhật sau buổi học, bạn sẽ xem được ngay tại đây!</div>`;
+      return;
+    }
+    wrap.innerHTML = list.map(lp => renderLessonCardHtml(lp, false)).join('');
   }
 
   // ---------- TEACHER HOMEWORK MANAGER ----------
@@ -3946,6 +4455,33 @@
     // Teacher homework form
     $('hw-class-select').addEventListener('change', populateHomeworkSiteSelect);
     $('tc-homework-form').addEventListener('submit', handleCreateHomework);
+
+    // Teacher lesson progress (Tiến độ bài học)
+    if ($('tc-lesson-form')) {
+      $('lp-date-input').value = getTodayIsoLocal();
+      $('lp-class-select').addEventListener('change', (e) => {
+        if (!$('lp-edit-id').value) syncLessonFormDefaultsForClass(e.target.value);
+      });
+      $('lp-filter-class').addEventListener('change', (e) => {
+        state.tcLpClass = e.target.value;
+        renderTeacherLessons();
+      });
+      $('tc-lesson-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        handleSaveLessonProgress(false);
+      });
+      $('btn-save-copy-lesson').addEventListener('click', () => handleSaveLessonProgress(true));
+      $('btn-cancel-edit-lesson').addEventListener('click', resetLessonForm);
+      $('btn-lp-toggle-suggest').addEventListener('click', toggleLessonSuggestions);
+      document.querySelectorAll('[data-lp-topic-skill]').forEach((btn) => {
+        btn.addEventListener('click', () => applyLessonTopicSkill(btn.getAttribute('data-lp-topic-skill')));
+      });
+      document.querySelectorAll('[data-lp-next-skill]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          $('lp-next-input').value = btn.getAttribute('data-lp-next-skill');
+        });
+      });
+    }
 
     // Teacher submissions filters
     $('tc-sub-class-filter').addEventListener('change', (e) => { state.tcSubClass = e.target.value; renderTeacherSubmissions(); });
