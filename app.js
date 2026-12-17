@@ -211,8 +211,9 @@
     const b = cleanArr(fields.noHw);
     const t = cleanArr(fields.noLesson);
     const pc = Math.max(0, parseInt(fields.photoCount, 10) || 0);
+    const u = Number(fields.updatedAt) || Date.now();
     const build = (cLen, hLen, ntLen) => {
-      const obj = { n: num, sk, c: clip(fields.content, cLen), h: clip(fields.homework, hLen), nt: clip(fields.note, ntLen), nx };
+      const obj = { n: num, sk, c: clip(fields.content, cLen), h: clip(fields.homework, hLen), nt: clip(fields.note, ntLen), nx, u };
       if (v.length) obj.v = v;
       if (b.length) obj.b = b;
       if (t.length) obj.t = t;
@@ -260,6 +261,7 @@
       noHw: Array.isArray(payload.b) ? payload.b : [],
       noLesson: Array.isArray(payload.t) ? payload.t : [],
       photoCount: Math.max(0, Number(payload.pc) || 0),
+      updatedAt: Number(payload.u) || parseFlexibleTsMs(raw.createdAt) || 0,
       createdAt: formatDisplayVnDateTime(raw.createdAt || '')
     };
   }
@@ -370,7 +372,8 @@
           noLesson,
           photos: Array.isArray(rec.images) ? rec.images : [],
           oldPhotoKey: cls.id ? `${cls.id}_${dateIso}` : '',
-          photoCountHint: Number(rec.photoCount) || (Array.isArray(rec.images) ? rec.images.length : 0)
+          photoCountHint: Number(rec.photoCount) || (Array.isArray(rec.images) ? rec.images.length : 0),
+          updatedAt: Number(rec.updatedAt) || 0
         });
       });
     });
@@ -2727,6 +2730,7 @@
           renderTeacherAccounts();
         }
         renderTeacherNav();
+        autoSyncFromClassManagementLocal();
 
         // Tách riêng tiến độ bài tập khỏi bộ lọc Radar (Hôm nay / 7 ngày): luôn đồng bộ nguồn 30 ngày ở chế độ nền
         if (state.tcDays > 0 && state.tcDays < 30 && Array.isArray(res.assignments) && res.assignments.length > 0) {
@@ -4099,9 +4103,10 @@
 
     const skill = detectLessonSkill(topic) || detectLessonSkill(content);
     const photoCount = lpEditingPhotos.length;
+    const nowTs = Date.now();
     const instructions = serializeLessonProgressInstructions({
       lessonNum, skill, content, homework, note, next, topic,
-      absent: att.absent, noHw: att.noHw, noLesson: att.noLesson, photoCount
+      absent: att.absent, noHw: att.noHw, noLesson: att.noLesson, photoCount, updatedAt: nowTs
     });
     const siteName = `Buổi ${lessonNum}${skill ? ` | ${skill}` : ''}`;
 
@@ -4113,6 +4118,9 @@
 
     try {
       await saveLessonPhotos(makeLessonPhotoKey(classCode, dateIso), lpEditingPhotos.slice());
+      const existingSameDay = !editId
+        ? (((state.teacherData && state.teacherData.lessonProgress) || []).find(x => x.classCode === classCode && x.dateIso === dateIso) || null)
+        : null;
       const payload = {
         action: 'save_assignment',
         key: state.teacher.key,
@@ -4125,7 +4133,8 @@
         dueDate: dateIso
       };
       if (editId) payload.id = editId;
-      else payload.id = 'lp_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+      else if (existingSameDay && existingSameDay.id) payload.id = existingSameDay.id;
+      else payload.id = 'lp_' + nowTs + '_' + Math.floor(Math.random() * 1000);
 
       const res = await apiPost(payload);
       if (res && res.ok) {
@@ -4136,7 +4145,7 @@
           lessonNum,
           dateIso,
           dateDisplay: formatCleanDueDate(dateIso),
-          dateMs: parseFlexibleTsMs(formatCleanDueDate(dateIso)) || Date.now(),
+          dateMs: parseFlexibleTsMs(formatCleanDueDate(dateIso)) || nowTs,
           topic,
           skill,
           content,
@@ -4147,8 +4156,11 @@
           noHw: att.noHw,
           noLesson: att.noLesson,
           photoCount,
+          updatedAt: nowTs,
           createdAt: res.createdAt || formatDisplayVnDateTime(new Date().toISOString())
         };
+        // Đồng bộ 2 chiều tức thì sang CLASS MANAGEMENT (localStorage + IndexedDB ảnh + Cloud nếu đã bật)
+        syncLessonToClassManagementLocal(savedObj, lpEditingPhotos.slice(), false);
         // Cập nhật NGAY LẬP TỨC vào danh sách Nhật ký bên dưới (không phải đợi 30–40 giây tải lại toàn bộ Dashboard)
         if (!state.teacherData) state.teacherData = { lessonProgress: [] };
         const curList = Array.isArray(state.teacherData.lessonProgress) ? state.teacherData.lessonProgress : [];
@@ -4375,8 +4387,10 @@
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-lp-del');
         if (!confirm('Xóa nhật ký buổi học này?')) return;
+        const targetLp = ((state.teacherData && state.teacherData.lessonProgress) || []).find(x => x.id === id);
         const res = await apiGet({ action: 'delete_assignment', key: state.teacher.key, id });
         if (res && res.ok) {
+          if (targetLp) syncLessonToClassManagementLocal(targetLp, [], true);
           if (state.teacherData && Array.isArray(state.teacherData.lessonProgress)) {
             state.teacherData.lessonProgress = state.teacherData.lessonProgress.filter(x => x.id !== id);
           }
@@ -4389,6 +4403,151 @@
         }
       });
     });
+  }
+
+  // ---------- 2-WAY AUTO SYNC: E-LEARNING PROFILE <-> CLASS MANAGEMENT ----------
+  function syncLessonToClassManagementLocal(lp, photos, isDelete) {
+    if (!lp || !lp.classCode || !lp.dateIso) return;
+    try {
+      const raw = localStorage.getItem('attendance_app_v2');
+      if (!raw) return;
+      const cmState = JSON.parse(raw);
+      if (!cmState || !Array.isArray(cmState.classes)) return;
+      const clsObj = cmState.classes.find(c =>
+        c && String(c.name || '').replace(/^(LỚP|LOP|CLASS)\s*/i, '').replace(/\s+/g, '').toUpperCase().trim() === lp.classCode
+      );
+      if (!clsObj) return;
+      if (!clsObj.attendance || typeof clsObj.attendance !== 'object') clsObj.attendance = {};
+
+      if (isDelete) {
+        delete clsObj.attendance[lp.dateIso];
+        if (clsObj.id) saveLessonPhotos(`${clsObj.id}_${lp.dateIso}`, []);
+      } else {
+        const mapNamesToIds = (names) => {
+          const wanted = new Set((names || []).map(slugKey).filter(Boolean));
+          return (clsObj.students || []).filter(s => s && wanted.has(slugKey(s.name))).map(s => s.id);
+        };
+        const prev = clsObj.attendance[lp.dateIso] || {};
+        clsObj.attendance[lp.dateIso] = {
+          absentIds: mapNamesToIds(lp.absent),
+          noHomeworkIds: mapNamesToIds(lp.noHw),
+          noLessonIds: mapNamesToIds(lp.noLesson),
+          details: {
+            topic: lp.topic || '',
+            content: lp.content || '',
+            homework: lp.homework || '',
+            note: lp.note || '',
+            next: lp.next || ''
+          },
+          photoCount: Array.isArray(photos) ? photos.length : (lp.photoCount || prev.photoCount || 0),
+          updatedAt: lp.updatedAt || Date.now(),
+          elearningId: lp.id
+        };
+        if (clsObj.id && Array.isArray(photos)) {
+          saveLessonPhotos(`${clsObj.id}_${lp.dateIso}`, photos);
+        }
+      }
+      cmState.lastModified = Date.now();
+      localStorage.setItem('attendance_app_v2', JSON.stringify(cmState));
+
+      const cmCloudUrl = localStorage.getItem('googleAppsScriptUrl');
+      if (cmCloudUrl && /^https?:\/\//i.test(cmCloudUrl)) {
+        fetch(cmCloudUrl, { method: 'POST', body: JSON.stringify(cmState) }).catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  async function autoSyncFromClassManagementLocal() {
+    if (!state.teacher || !state.teacherData || state.cmAutoSyncRunning) return;
+    state.cmAutoSyncRunning = true;
+    try {
+      const raw = localStorage.getItem('attendance_app_v2');
+      if (!raw) return;
+      const cmState = JSON.parse(raw);
+      const sessions = extractSessionsFromClassManagementData(cmState);
+      if (!sessions.length) return;
+
+      const existing = state.teacherData.lessonProgress || [];
+      const byDay = {};
+      existing.forEach((lp) => {
+        if (lp && lp.classCode && lp.dateIso) byDay[`${lp.classCode}|${lp.dateIso}`] = lp;
+      });
+
+      // Chỉ tự động kéo các buổi còn thiếu / mới hơn thuộc lớp đang dạy (không tràn 100+ buổi lớp đã kết khóa)
+      const toPush = sessions.filter((s) => {
+        if (!s.classCode || !s.dateIso || FINISHED_TEACHING_CLASSES.has(s.classCode)) return false;
+        const hit = byDay[`${s.classCode}|${s.dateIso}`];
+        if (!hit) return true;
+        return s.updatedAt > 0 && s.updatedAt > (hit.updatedAt || 0) + 500;
+      });
+      if (!toPush.length) return;
+
+      let pushed = 0;
+      for (let i = 0; i < toPush.length; i++) {
+        const s = toPush[i];
+        const hit = byDay[`${s.classCode}|${s.dateIso}`];
+        let photos = Array.isArray(s.photos) ? s.photos : [];
+        if (!photos.length && s.oldPhotoKey) {
+          photos = await loadLessonPhotosByKey(s.oldPhotoKey);
+        }
+        if (photos.length) {
+          await saveLessonPhotos(makeLessonPhotoKey(s.classCode, s.dateIso), photos);
+        }
+        const photoCount = Math.max(photos.length, Number(s.photoCountHint) || 0);
+        const nowTs = s.updatedAt || Date.now();
+        const id = (hit && hit.id) || `lp_cm_${s.classCode}_${s.dateIso}`;
+        const instructions = serializeLessonProgressInstructions({
+          lessonNum: s.lessonNum, skill: s.skill, content: s.content, homework: s.homework,
+          note: s.note, next: s.next, topic: s.topic,
+          absent: s.absent, noHw: s.noHw, noLesson: s.noLesson, photoCount, updatedAt: nowTs
+        });
+        const res = await apiPost({
+          action: 'save_assignment',
+          key: state.teacher.key,
+          id,
+          classCode: s.classCode,
+          level: inferClassLevel(s.classCode),
+          title: s.topic,
+          siteId: LESSON_LOG_SITE_ID,
+          siteName: `Buổi ${s.lessonNum}${s.skill ? ` | ${s.skill}` : ''}`,
+          instructions,
+          dueDate: s.dateIso
+        });
+        if (res && res.ok) {
+          pushed++;
+          const savedObj = {
+            id,
+            classCode: s.classCode,
+            level: inferClassLevel(s.classCode),
+            lessonNum: s.lessonNum,
+            dateIso: s.dateIso,
+            dateDisplay: formatCleanDueDate(s.dateIso),
+            dateMs: parseFlexibleTsMs(formatCleanDueDate(s.dateIso)) || nowTs,
+            topic: s.topic,
+            skill: s.skill,
+            content: s.content,
+            homework: s.homework,
+            note: s.note,
+            next: s.next,
+            absent: s.absent,
+            noHw: s.noHw,
+            noLesson: s.noLesson,
+            photoCount,
+            updatedAt: nowTs,
+            createdAt: res.createdAt || formatDisplayVnDateTime(new Date().toISOString())
+          };
+          const list = Array.isArray(state.teacherData.lessonProgress) ? state.teacherData.lessonProgress : [];
+          state.teacherData.lessonProgress = sortLessonProgressList([savedObj].concat(list.filter(x => x.id !== id)));
+        }
+      }
+      if (pushed > 0) {
+        renderTeacherLessons();
+        showToast(`Đã tự động đồng bộ ${pushed} buổi học từ CLASS MANAGEMENT!`, 'success');
+      }
+    } catch (_) {
+    } finally {
+      state.cmAutoSyncRunning = false;
+    }
   }
 
   function renderStudentLessons() {
