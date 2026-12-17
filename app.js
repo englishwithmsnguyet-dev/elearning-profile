@@ -2378,10 +2378,10 @@
     const liveCount = (window.VstepLiveMonitor && window.VstepLiveMonitor.getOnlineCount()) || state.liveOnlineCount || 0;
     nav.innerHTML = `
       <button type="button" class="nav-tab ${state.teacherTab === 'tc-radar' ? 'active' : ''}" data-tctab="tc-radar">
-        <i class="fa-solid fa-chart-line"></i> Theo dõi sát sao
+        <i class="fa-solid fa-chart-line"></i> Theo dõi lớp
       </button>
       <button type="button" class="nav-tab nav-tab-live ${state.teacherTab === 'tc-live' ? 'active' : ''}" data-tctab="tc-live">
-        <span class="nav-live-dot"></span> Xem LIVE
+        <span class="nav-live-dot"></span> LIVE
         <span id="tc-live-nav-badge" class="nav-badge nav-badge-live ${liveCount > 0 ? '' : 'hidden'}">${liveCount > 0 ? liveCount : ''}</span>
       </button>
       <button type="button" class="nav-tab ${state.teacherTab === 'tc-homework' ? 'active' : ''}" data-tctab="tc-homework">
@@ -2391,16 +2391,16 @@
         <i class="fa-solid fa-clipboard-user"></i> Điểm danh & Tiến độ
       </button>
       <button type="button" class="nav-tab ${state.teacherTab === 'tc-submissions' ? 'active' : ''}" data-tctab="tc-submissions">
-        <i class="fa-solid fa-inbox"></i> Bài nộp học viên
+        <i class="fa-solid fa-inbox"></i> Bài nộp
       </button>
       <button type="button" class="nav-tab ${state.teacherTab === 'tc-accounts' ? 'active' : ''}" data-tctab="tc-accounts">
-        <i class="fa-solid fa-key"></i> Mật khẩu lớp & Email
+        <i class="fa-solid fa-key"></i> Mật khẩu & Email
       </button>
       <button type="button" class="nav-tab ${state.teacherTab === 'tc-library' ? 'active' : ''}" data-tctab="tc-library">
-        <i class="fa-solid fa-grid-2"></i> Đủ ${CATALOG.length} Web (B1 & B2)
+        <i class="fa-solid fa-grid-2"></i> Kho ${CATALOG.length} Web
       </button>
       <button type="button" class="nav-tab nav-tab-garden ${state.teacherTab === 'tc-garden' ? 'active' : ''}" data-tctab="tc-garden">
-        <span>🌱</span> Chăm Hoa Chăm Học
+        <span>🌱</span> Chăm Hoa
       </button>
     `;
     nav.querySelectorAll('[data-tctab]').forEach((btn) => {
@@ -2461,8 +2461,10 @@
       $('lp-class-select').innerHTML =
         `<optgroup label="Lớp đang giảng dạy">${activeCodes.map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (${inferClassLevel(c)})</option>`).join('')}</optgroup>` +
         (inactiveCodes.length ? `<optgroup label="Lớp đã kết thúc">${inactiveCodes.map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (${inferClassLevel(c)})</option>`).join('')}</optgroup>` : '');
-      if (prevLpCls && codes.includes(prevLpCls)) $('lp-class-select').value = prevLpCls;
-      if (!$('lp-edit-id').value) syncLessonFormDefaultsForClass($('lp-class-select').value);
+      const selectedCls = (prevLpCls && codes.includes(prevLpCls)) ? prevLpCls : (activeCodes[0] || codes[0] || '');
+      if (selectedCls) $('lp-class-select').value = selectedCls;
+      renderLessonClassPills(codes, selectedCls);
+      if (!$('lp-edit-id').value && selectedCls) syncLessonFormDefaultsForClass(selectedCls);
     }
 
     // Dropdown giao bài tập
@@ -3449,6 +3451,33 @@
     });
   }
 
+  function renderLessonClassPills(codes, activeCls) {
+    const wrap = $('lp-class-pills');
+    if (!wrap) return;
+    const list = (codes && codes.length) ? codes : Object.keys(state.rosters || {});
+    const activeOnly = list.filter(c => !state.classMeta[c] || state.classMeta[c].active !== false);
+    const ordered = activeOnly.length ? activeOnly : list;
+    wrap.innerHTML = ordered.map((c) => `
+      <button type="button" class="lp-cls-pill ${c === activeCls ? 'active' : ''}" data-lp-pick-cls="${esc(c)}">
+        ${esc(c)} <span class="lp-cls-lvl">${inferClassLevel(c)}</span>
+      </button>
+    `).join('');
+    wrap.querySelectorAll('[data-lp-pick-cls]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cls = btn.getAttribute('data-lp-pick-cls');
+        if ($('lp-class-select')) $('lp-class-select').value = cls;
+        wrap.querySelectorAll('.lp-cls-pill').forEach(b => b.classList.toggle('active', b === btn));
+        if (!$('lp-edit-id').value) {
+          syncLessonFormDefaultsForClass(cls);
+        } else {
+          renderLessonAttendanceChecklist(cls, null);
+        }
+        state.tcLpClass = cls;
+        renderTeacherLessons();
+      });
+    });
+  }
+
   function updateLessonAttendanceSummary() {
     const listEl = $('lp-att-list');
     const sumEl = $('lp-att-summary');
@@ -3458,32 +3487,50 @@
     const bCount = listEl.querySelectorAll('.lp-cb.b.checked').length;
     const tCount = listEl.querySelectorAll('.lp-cb.t.checked').length;
     const present = Math.max(0, total - vCount);
-    sumEl.innerHTML = `✅ Có mặt: <strong>${present}/${total}</strong> • 🔴 Vắng: <strong>${vCount}</strong> • 🟠 Không làm bài: <strong>${bCount}</strong> • 🟣 Không thuộc bài: <strong>${tCount}</strong>`;
+    sumEl.innerHTML = `
+      <div class="lp-att-kpi ok"><span class="num">${present}/${total}</span><span class="lbl">Có mặt</span></div>
+      <div class="lp-att-kpi v"><span class="num">${vCount}</span><span class="lbl">Vắng (V)</span></div>
+      <div class="lp-att-kpi b"><span class="num">${bCount}</span><span class="lbl">Chưa làm bài (B)</span></div>
+      <div class="lp-att-kpi t"><span class="num">${tCount}</span><span class="lbl">Chưa thuộc bài (T)</span></div>
+    `;
+  }
+
+  function syncAttendanceRowStyle(row) {
+    if (!row) return;
+    const hasV = !!row.querySelector('.lp-cb.v.checked');
+    const hasWarn = !!(row.querySelector('.lp-cb.b.checked') || row.querySelector('.lp-cb.t.checked'));
+    row.classList.toggle('is-absent', hasV);
+    row.classList.toggle('is-warn', !hasV && hasWarn);
   }
 
   function renderLessonAttendanceChecklist(classCode, preset) {
     const listEl = $('lp-att-list');
     if (!listEl) return;
+    if ($('lp-att-heading')) {
+      $('lp-att-heading').innerHTML = `<i class="fa-solid fa-user-check text-indigo"></i> Điểm danh lớp ${esc(classCode)}`;
+    }
     const names = getActiveStudentsForAttendance(classCode);
     const vSet = new Set(((preset && preset.absent) || []).map(slugKey));
     const bSet = new Set(((preset && preset.noHw) || []).map(slugKey));
     const tSet = new Set(((preset && preset.noLesson) || []).map(slugKey));
 
     if (!names.length) {
-      listEl.innerHTML = `<div style="padding:12px; text-align:center; font-size:0.8rem; color:var(--text-muted);">Chưa có danh sách học viên cho lớp ${esc(classCode)}.</div>`;
+      listEl.innerHTML = `<div style="padding:18px; text-align:center; font-size:0.82rem; color:var(--text-muted);">Chưa có danh sách học viên cho lớp ${esc(classCode)}.</div>`;
       updateLessonAttendanceSummary();
       return;
     }
 
     listEl.innerHTML = names.map((name, i) => {
       const sk = slugKey(name);
+      const isV = vSet.has(sk), isB = bSet.has(sk), isT = tSet.has(sk);
+      const rowCls = isV ? ' is-absent' : ((isB || isT) ? ' is-warn' : '');
       return `
-        <div class="lp-att-row" data-att-name="${esc(name)}">
+        <div class="lp-att-row${rowCls}" data-att-name="${esc(name)}">
           <div class="lp-att-name"><span class="lp-att-idx">${i + 1}.</span>${esc(name)}</div>
           <div class="lp-att-btns">
-            <button type="button" class="lp-cb v ${vSet.has(sk) ? 'checked' : ''}" data-att-type="v" title="Vắng">V</button>
-            <button type="button" class="lp-cb b ${bSet.has(sk) ? 'checked' : ''}" data-att-type="b" title="Không làm bài">B</button>
-            <button type="button" class="lp-cb t ${tSet.has(sk) ? 'checked' : ''}" data-att-type="t" title="Không thuộc bài">T</button>
+            <button type="button" class="lp-cb v ${isV ? 'checked' : ''}" data-att-type="v" title="Vắng">V</button>
+            <button type="button" class="lp-cb b ${isB ? 'checked' : ''}" data-att-type="b" title="Không làm bài">B</button>
+            <button type="button" class="lp-cb t ${isT ? 'checked' : ''}" data-att-type="t" title="Không thuộc bài">T</button>
           </div>
         </div>
       `;
@@ -3492,6 +3539,7 @@
     listEl.querySelectorAll('.lp-cb').forEach((btn) => {
       btn.addEventListener('click', () => {
         btn.classList.toggle('checked');
+        syncAttendanceRowStyle(btn.closest('.lp-att-row'));
         updateLessonAttendanceSummary();
       });
     });
@@ -3823,7 +3871,7 @@
     }
 
     if (!filtered.length) {
-      wrap.innerHTML = `<div class="empty-box"><i class="fa-solid fa-clipboard-user"></i>Chưa có nhật ký điểm danh & buổi học nào${clsFilter !== 'ALL' ? ` cho lớp ${esc(clsFilter)}` : ''}. Cô tích điểm danh và ghi nội dung ở cột bên trái để lưu nhé!</div>`;
+      wrap.innerHTML = `<div class="empty-box" style="grid-column:1 / -1;"><i class="fa-solid fa-clipboard-user"></i>Chưa có nhật ký điểm danh & buổi học nào${clsFilter !== 'ALL' ? ` cho lớp ${esc(clsFilter)}` : ''}. Cô tích điểm danh và ghi nội dung ở phía trên rồi bấm Lưu nhé!</div>`;
       return;
     }
 
@@ -3842,6 +3890,7 @@
         if (!lp) return;
         $('lp-edit-id').value = lp.id;
         $('lp-class-select').value = lp.classCode;
+        renderLessonClassPills(null, lp.classCode);
         $('lp-date-input').value = lp.dateIso || getTodayIsoLocal();
         $('lp-num-input').value = lp.lessonNum || 1;
         $('lp-topic-input').value = lp.topic || '';

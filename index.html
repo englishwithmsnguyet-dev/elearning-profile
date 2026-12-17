@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="styles.css?v=20261217_v57" />
+  <link rel="stylesheet" href="styles.css?v=20261217_v58" />
   <link rel="stylesheet" href="flower_garden.css?v=20261206_v26" />
 </head>
 <body>
@@ -593,125 +593,141 @@
           </div>
         </div>
 
-        <!-- TAB 2B: TIẾN ĐỘ BÀI HỌC THEO LỚP (NHƯ CLASS MANAGEMENT) -->
+        <!-- TAB 2B: ĐIỂM DANH & TIẾN ĐỘ BÀI HỌC (LAYOUT RỘNG RÃI, GỌN GÀNG) -->
         <div id="tc-view-lessons" class="tab-view hidden">
-          <div class="homework-layout">
-            <!-- Form điểm danh & cập nhật tiến độ buổi học -->
-            <div class="panel-card">
-              <div class="panel-head compact">
-                <div>
-                  <h2 id="lp-form-heading"><i class="fa-solid fa-clipboard-user text-indigo"></i> Điểm danh & Tiến độ buổi học</h2>
-                  <p>Tích điểm danh (V / B / T) & ghi nội dung buổi học — tự đồng bộ Google Sheet và hiện ngay bên mode Học viên.</p>
+          <form id="tc-lesson-form">
+            <input type="hidden" id="lp-edit-id" value="" />
+            <select id="lp-class-select" class="hidden" aria-hidden="true"></select>
+
+            <!-- Thanh chọn lớp + ngày + buổi số -->
+            <div class="lp-topbar">
+              <div class="lp-topbar-left">
+                <span class="lp-topbar-label"><i class="fa-solid fa-layer-group"></i> Chọn lớp:</span>
+                <div id="lp-class-pills" class="lp-class-pills"></div>
+              </div>
+              <div class="lp-topbar-right">
+                <div class="lp-inline-field">
+                  <label for="lp-date-input">Ngày học</label>
+                  <input type="date" id="lp-date-input" class="form-control sm" required />
+                </div>
+                <div class="lp-inline-field" style="width:92px;">
+                  <label for="lp-num-input">Buổi số</label>
+                  <input type="number" id="lp-num-input" class="form-control sm" min="1" max="200" value="1" required />
                 </div>
               </div>
-              <form id="tc-lesson-form" class="hw-form">
-                <input type="hidden" id="lp-edit-id" value="" />
-                <div class="lp-form-row">
-                  <div class="form-step-block" style="flex:1.2;">
-                    <label class="form-label">Lớp học <span class="req">*</span></label>
-                    <select id="lp-class-select" class="form-control" required></select>
-                  </div>
-                  <div class="form-step-block" style="flex:1;">
-                    <label class="form-label">Ngày học <span class="req">*</span></label>
-                    <input type="date" id="lp-date-input" class="form-control" required />
-                  </div>
-                  <div class="form-step-block" style="width:92px;">
-                    <label class="form-label">Buổi số <span class="req">*</span></label>
-                    <input type="number" id="lp-num-input" class="form-control" min="1" max="200" value="1" required />
+            </div>
+
+            <!-- 2 Cột cân đối: Trái = Điểm danh | Phải = Nội dung buổi học -->
+            <div class="lp-workspace-grid">
+              <!-- Cột trái: Điểm danh lớp -->
+              <div class="panel-card lp-panel">
+                <div class="panel-head compact" style="margin-bottom:10px;">
+                  <div>
+                    <h2 id="lp-att-heading"><i class="fa-solid fa-user-check text-indigo"></i> Điểm danh lớp</h2>
+                    <p>Bấm V (Vắng), B (Không làm bài), T (Không thuộc bài) cho học viên cần ghi chú.</p>
                   </div>
                 </div>
+                <div id="lp-att-summary" class="lp-att-kpis"></div>
+                <div class="lp-att-table-head">
+                  <span>Học viên</span>
+                  <div class="lp-att-col-labels">
+                    <span class="lp-att-tag v" title="Vắng">V</span>
+                    <span class="lp-att-tag b" title="Không làm bài">B</span>
+                    <span class="lp-att-tag t" title="Không thuộc bài">T</span>
+                  </div>
+                </div>
+                <div id="lp-att-list" class="lp-att-list"></div>
+              </div>
 
-                <!-- Bảng Điểm danh tích hợp từ CLASS MANAGEMENT -->
-                <div class="form-step-block">
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-                    <label class="form-label" style="margin:0;"><i class="fa-solid fa-user-check text-indigo"></i> Điểm danh lớp học</label>
-                    <div class="lp-att-legend">
-                      <span class="lp-att-tag v">V: Vắng</span>
-                      <span class="lp-att-tag b">B: Không làm bài</span>
-                      <span class="lp-att-tag t">T: Không thuộc bài</span>
+              <!-- Cột phải: Nội dung buổi học & Thông báo -->
+              <div class="panel-card lp-panel">
+                <div class="panel-head compact" style="margin-bottom:12px;">
+                  <div>
+                    <h2 id="lp-form-heading"><i class="fa-solid fa-pen-to-square text-indigo"></i> Nội dung buổi học & Thông báo</h2>
+                    <p>Lưu lên Google Sheet — bài đăng sẽ hiện ngay bên tài khoản Học viên của lớp.</p>
+                  </div>
+                  <button type="button" class="btn btn-soft btn-xs hidden" id="btn-cancel-edit-lesson">
+                    <i class="fa-solid fa-xmark"></i> Hủy sửa
+                  </button>
+                </div>
+
+                <div class="hw-form">
+                  <div class="form-step-block">
+                    <label class="form-label">Chủ đề bài học <span class="req">*</span></label>
+                    <input type="text" id="lp-topic-input" class="form-control" placeholder="VD: SPEAKING LESSON 01" required />
+                    <div class="lp-skill-pills">
+                      <span class="lp-pill-hint"><i class="fa-solid fa-wand-magic-sparkles"></i> Kỹ năng:</span>
+                      <button type="button" class="lp-pill lp-pill-speaking" data-lp-topic-skill="SPEAKING"><i class="fa-solid fa-comments"></i> Speaking</button>
+                      <button type="button" class="lp-pill lp-pill-listening" data-lp-topic-skill="LISTENING"><i class="fa-solid fa-headphones"></i> Listening</button>
+                      <button type="button" class="lp-pill lp-pill-writing" data-lp-topic-skill="WRITING"><i class="fa-solid fa-pen-fancy"></i> Writing</button>
+                      <button type="button" class="lp-pill lp-pill-reading" data-lp-topic-skill="READING"><i class="fa-solid fa-book-open"></i> Reading</button>
                     </div>
                   </div>
-                  <div id="lp-att-summary" class="lp-att-summary">Đang tải danh sách lớp...</div>
-                  <div id="lp-att-list" class="lp-att-list"></div>
-                </div>
 
-                <div class="form-step-block">
-                  <label class="form-label">Chủ đề bài học <span class="req">*</span></label>
-                  <input type="text" id="lp-topic-input" class="form-control" placeholder="VD: SPEAKING LESSON 01" required />
-                  <div class="lp-skill-pills">
-                    <span class="lp-pill-hint"><i class="fa-solid fa-wand-magic-sparkles"></i> Gợi ý:</span>
-                    <button type="button" class="lp-pill lp-pill-speaking" data-lp-topic-skill="SPEAKING"><i class="fa-solid fa-comments"></i> Speaking</button>
-                    <button type="button" class="lp-pill lp-pill-listening" data-lp-topic-skill="LISTENING"><i class="fa-solid fa-headphones"></i> Listening</button>
-                    <button type="button" class="lp-pill lp-pill-writing" data-lp-topic-skill="WRITING"><i class="fa-solid fa-pen-fancy"></i> Writing</button>
-                    <button type="button" class="lp-pill lp-pill-reading" data-lp-topic-skill="READING"><i class="fa-solid fa-book-open"></i> Reading</button>
+                  <div class="form-step-block">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+                      <label class="form-label" style="margin:0;">Nội dung buổi học</label>
+                      <button type="button" id="btn-lp-toggle-suggest" class="lp-suggest-btn">
+                        <i class="fa-solid fa-lightbulb"></i> Mẫu nội dung gợi ý
+                      </button>
+                    </div>
+                    <textarea id="lp-content-input" class="form-control" rows="2" placeholder="VD: PART 01: SOCIAL INTERACTION - CÔNG THỨC ANSWER + REASON + EXAMPLE"></textarea>
+                    <div id="lp-suggestions-box" class="lp-suggestions hidden"></div>
                   </div>
-                </div>
 
-                <div class="form-step-block">
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
-                    <label class="form-label" style="margin:0;">Nội dung buổi học</label>
-                    <button type="button" id="btn-lp-toggle-suggest" class="lp-suggest-btn">
-                      <i class="fa-solid fa-lightbulb"></i> Mẫu nội dung gợi ý
+                  <div class="lp-two-inputs">
+                    <div class="form-step-block" style="flex:1;">
+                      <label class="form-label">Bài tập về nhà</label>
+                      <textarea id="lp-homework-input" class="form-control" rows="2" placeholder="VD: Làm bài trên web kỹ năng..."></textarea>
+                    </div>
+                    <div class="form-step-block" style="flex:1;">
+                      <label class="form-label">Lưu ý chung</label>
+                      <textarea id="lp-note-input" class="form-control" rows="2" placeholder="VD: Các bạn nhớ xem lại bài nhé!"></textarea>
+                    </div>
+                  </div>
+
+                  <div class="form-step-block">
+                    <label class="form-label">Tiết tới học gì</label>
+                    <input type="text" id="lp-next-input" class="form-control" placeholder="VD: LISTENING" />
+                    <div class="lp-skill-pills">
+                      <span class="lp-pill-hint"><i class="fa-solid fa-arrows-rotate"></i> Xoay vòng:</span>
+                      <button type="button" class="lp-pill lp-pill-speaking" data-lp-next-skill="SPEAKING">Speaking</button>
+                      <button type="button" class="lp-pill lp-pill-listening" data-lp-next-skill="LISTENING">Listening</button>
+                      <button type="button" class="lp-pill lp-pill-writing" data-lp-next-skill="WRITING">Writing</button>
+                      <button type="button" class="lp-pill lp-pill-reading" data-lp-next-skill="READING">Reading</button>
+                    </div>
+                  </div>
+
+                  <div class="lp-actions-row">
+                    <button type="submit" class="btn btn-primary" id="btn-save-lesson">
+                      <i class="fa-solid fa-floppy-disk"></i> Lưu Điểm Danh & Tiến Độ
+                    </button>
+                    <button type="button" class="btn btn-emerald" id="btn-save-copy-lesson">
+                      <i class="fa-solid fa-wand-magic-sparkles"></i> Lưu & Tạo Thông Báo Zalo
                     </button>
                   </div>
-                  <textarea id="lp-content-input" class="form-control" rows="2" placeholder="VD: PART 01: SOCIAL INTERACTION - CÔNG THỨC ANSWER + REASON + EXAMPLE"></textarea>
-                  <div id="lp-suggestions-box" class="lp-suggestions hidden"></div>
-                </div>
-
-                <div class="form-step-block">
-                  <label class="form-label">Bài tập về nhà</label>
-                  <textarea id="lp-homework-input" class="form-control" rows="2" placeholder="VD: Làm bài trên web kỹ năng..."></textarea>
-                </div>
-
-                <div class="form-step-block">
-                  <label class="form-label">Lưu ý chung</label>
-                  <textarea id="lp-note-input" class="form-control" rows="2" placeholder="VD: Các bạn nhớ xem lại bài đã học nhé!"></textarea>
-                </div>
-
-                <div class="form-step-block">
-                  <label class="form-label">Tiết tới học gì (Xoay vòng Speaking ➔ Listening ➔ Writing ➔ Reading)</label>
-                  <input type="text" id="lp-next-input" class="form-control" placeholder="VD: LISTENING" />
-                  <div class="lp-skill-pills">
-                    <span class="lp-pill-hint"><i class="fa-solid fa-arrows-rotate"></i> Xoay vòng:</span>
-                    <button type="button" class="lp-pill lp-pill-speaking" data-lp-next-skill="SPEAKING">Speaking</button>
-                    <button type="button" class="lp-pill lp-pill-listening" data-lp-next-skill="LISTENING">Listening</button>
-                    <button type="button" class="lp-pill lp-pill-writing" data-lp-next-skill="WRITING">Writing</button>
-                    <button type="button" class="lp-pill lp-pill-reading" data-lp-next-skill="READING">Reading</button>
-                  </div>
-                </div>
-
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  <button type="submit" class="btn btn-primary" style="flex:1;" id="btn-save-lesson">
-                    <i class="fa-solid fa-floppy-disk"></i> Lưu Điểm Danh & Tiến Độ
-                  </button>
-                  <button type="button" class="btn btn-emerald" style="flex:1;" id="btn-save-copy-lesson">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> Lưu & Tạo Thông Báo
-                  </button>
-                  <button type="button" class="btn btn-soft hidden" id="btn-cancel-edit-lesson">
-                    Hủy sửa
-                  </button>
-                </div>
-              </form>
-            </div>
-
-            <!-- Danh sách điểm danh & tiến độ bài học theo lớp -->
-            <div class="panel-card">
-              <div class="panel-head compact">
-                <div>
-                  <h2><i class="fa-solid fa-clock-rotate-left text-emerald"></i> Nhật ký Điểm danh & Tiến độ bài học</h2>
-                  <p>Theo dõi sĩ số, vắng / không làm bài / không thuộc bài và tiến độ từng buổi học.</p>
-                </div>
-                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                  <select id="lp-filter-class" class="form-control sm" style="min-width:140px;"></select>
-                  <button type="button" class="btn btn-soft btn-xs" id="btn-export-lp-csv" title="Xuất file Excel/CSV điểm danh & tiến độ">
-                    <i class="fa-solid fa-file-excel"></i> Xuất CSV
-                  </button>
-                  <span id="tc-lp-count" class="count-pill">0 buổi</span>
                 </div>
               </div>
-              <div id="tc-lp-class-summary" class="lp-summary-bar hidden"></div>
-              <div id="tc-lessons-list" class="lp-list"></div>
             </div>
+          </form>
+
+          <!-- Toàn chiều ngang bên dưới: Nhật ký các buổi đã học -->
+          <div class="panel-card" style="margin-top:20px;">
+            <div class="panel-head compact">
+              <div>
+                <h2><i class="fa-solid fa-clock-rotate-left text-emerald"></i> Nhật ký Điểm danh & Tiến độ đã lưu</h2>
+                <p>Xem lại toàn bộ các buổi học đã dạy, sửa điểm danh hoặc tạo lại thông báo gửi nhóm Zalo.</p>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <select id="lp-filter-class" class="form-control sm" style="min-width:150px;"></select>
+                <button type="button" class="btn btn-soft btn-xs" id="btn-export-lp-csv" title="Xuất file Excel/CSV điểm danh & tiến độ">
+                  <i class="fa-solid fa-file-excel"></i> Xuất CSV
+                </button>
+                <span id="tc-lp-count" class="count-pill">0 buổi</span>
+              </div>
+            </div>
+            <div id="tc-lp-class-summary" class="lp-summary-bar hidden"></div>
+            <div id="tc-lessons-list" class="lp-history-grid"></div>
           </div>
         </div>
 
@@ -874,6 +890,6 @@
   <script src="flower_garden.js?v=20261206_v26"></script>
   <script src="cat_manager.js?v=20261206_v36"></script>
   <script src="live_monitor.js?v=20261210_v50"></script>
-  <script src="app.js?v=20261217_v71"></script>
+  <script src="app.js?v=20261217_v72"></script>
 </body>
 </html>
