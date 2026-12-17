@@ -2860,6 +2860,30 @@ html, body {
 .lp-topic { font-size: 0.96rem; font-weight: 800; color: var(--text-main); }
 .lp-body { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 0.84rem; color: var(--text-sub); line-height: 1.5; }
 .lp-field strong { color: var(--text-main); }
+.hw-view-tabs {
+  display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px 0; padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.hw-view-tab {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 999px;
+  border: 1.5px solid var(--border); background: #fff; color: var(--text-sub);
+  font-size: 0.82rem; font-weight: 700; cursor: pointer; transition: all 0.15s ease;
+}
+.hw-view-tab:hover { border-color: #c7d2fe; color: var(--indigo); background: #f8faff; }
+.hw-view-tab.active {
+  background: var(--indigo); border-color: var(--indigo); color: #fff;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.22);
+}
+.hw-tab-num {
+  padding: 1px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 800;
+  background: rgba(15, 23, 42, 0.08); color: inherit;
+}
+.hw-view-tab.active .hw-tab-num { background: rgba(255, 255, 255, 0.22); color: #fff; }
+.tc-hw-item.is-archived { background: #fafbff; border-color: #dbeafe; }
+.hw-archived-ribbon {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px;
+  background: #ede9fe; color: #5b21b6; font-size: 0.72rem; font-weight: 700;
+}
 .lp-lines {
   list-style: none; margin: 4px 0 0 0; padding: 0 0 0 12px;
   display: flex; flex-direction: column; gap: 5px;

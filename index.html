@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="styles.css?v=20261217_v60" />
+  <link rel="stylesheet" href="styles.css?v=20261217_v61" />
   <link rel="stylesheet" href="flower_garden.css?v=20261206_v26" />
 </head>
 <body>
@@ -576,17 +576,35 @@
               </form>
             </div>
 
-            <!-- Active Homework Progress List -->
+            <!-- Active & Archived Homework Progress List -->
             <div class="panel-card">
               <div class="panel-head compact">
                 <div>
                   <h2><i class="fa-solid fa-list-check text-emerald"></i> Theo dõi tiến độ bài tập đã giao</h2>
                   <p>Hệ thống tự động đối chiếu nhật ký học & bài nộp để báo ai đã làm / ai chưa làm.</p>
                 </div>
-                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                   <span id="tc-hw-sync-badge" class="count-pill" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-size:0.75rem;">🟢 Tự động cập nhật</span>
                   <span id="tc-hw-count" class="count-pill">0 bài đang mở</span>
+                  <button type="button" class="btn btn-soft btn-xs" id="btn-backup-hw-json" title="Tải bản sao lưu đầy đủ (.json gồm cả bài đang mở & kho lưu trữ)">
+                    <i class="fa-solid fa-download"></i> Sao lưu JSON
+                  </button>
+                  <button type="button" class="btn btn-soft btn-xs" id="btn-import-hw-json" title="Mở / khôi phục bản sao lưu bài tập (.json)">
+                    <i class="fa-solid fa-upload"></i> Nhập JSON
+                  </button>
+                  <input type="file" id="hw-import-file" accept=".json,application/json" class="hidden" />
+                  <button type="button" class="btn btn-soft btn-xs" id="btn-export-hw-csv" title="Xuất báo cáo tiến độ bài tập ra Excel/CSV">
+                    <i class="fa-solid fa-file-excel"></i> Xuất CSV
+                  </button>
                 </div>
+              </div>
+              <div class="hw-view-tabs" id="tc-hw-view-tabs">
+                <button type="button" class="hw-view-tab active" data-hw-view="active">
+                  <i class="fa-solid fa-bolt"></i> Đang mở <span id="tc-hw-active-badge" class="hw-tab-num">0</span>
+                </button>
+                <button type="button" class="hw-view-tab" data-hw-view="archived">
+                  <i class="fa-solid fa-box-archive"></i> Kho lưu trữ <span id="tc-hw-archive-badge" class="hw-tab-num">0</span>
+                </button>
               </div>
               <div id="tc-homework-list" class="tc-homework-stack"></div>
             </div>
@@ -911,6 +929,6 @@
   <script src="flower_garden.js?v=20261206_v26"></script>
   <script src="cat_manager.js?v=20261206_v36"></script>
   <script src="live_monitor.js?v=20261210_v50"></script>
-  <script src="app.js?v=20261217_v79"></script>
+  <script src="app.js?v=20261217_v80"></script>
 </body>
 </html>

@@ -54,6 +54,7 @@
     tcLibSkill: 'all',
     tcLibSearch: '',
     tcLpClass: 'ALL',
+    tcHwView: 'active', // 'active' | 'archived'
     tcLastSyncedAt: '',
     tcSyncInFlight: false,
     homeworkSourceStudents: null,
@@ -124,6 +125,8 @@
   };
 
   const LESSON_LOG_SITE_ID = '__LESSON_LOG__';
+  const HW_ARCHIVE_SITE_ID = '__HW_ARCHIVE__';
+  const HW_ARCHIVE_STORAGE_KEY = 'elearning_hw_archive_v1';
   const LESSON_SKILLS_ROTATION = ['SPEAKING', 'LISTENING', 'WRITING', 'READING'];
   const LESSON_SKILL_TEMPLATES = {
     SPEAKING: {
@@ -184,6 +187,127 @@
 
   function isLessonLogRecord(raw) {
     return !!(raw && String(raw.siteId || '').trim() === LESSON_LOG_SITE_ID);
+  }
+
+  function isHomeworkArchiveRecord(raw) {
+    return !!(raw && String(raw.siteId || '').trim() === HW_ARCHIVE_SITE_ID);
+  }
+
+  function readLocalHomeworkArchive() {
+    try {
+      const raw = localStorage.getItem(HW_ARCHIVE_STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveLocalHomeworkArchive(list) {
+    try {
+      localStorage.setItem(HW_ARCHIVE_STORAGE_KEY, JSON.stringify(Array.isArray(list) ? list : []));
+    } catch (_) {}
+  }
+
+  // Đóng gói snapshot tiến độ bài tập vào BaiTapGiao.instructions (<= 950 ký tự) để đồng bộ mọi thiết bị
+  function serializeHomeworkArchiveInstructions(snap) {
+    const clip = (s, n) => String(s || '').trim().slice(0, n);
+    const fmtDone = (arr, maxN) => {
+      const list = Array.isArray(arr) ? arr : [];
+      const out = list.slice(0, maxN).map(x => {
+        const nm = String(x.studentName || x || '').trim();
+        const m = Number(x.minutes) || 0;
+        return m > 0 ? `${nm} (${m}p)` : nm;
+      }).filter(Boolean);
+      if (list.length > maxN) out.push(`+${list.length - maxN} bạn`);
+      return out;
+    };
+    const fmtNames = (arr, maxN) => {
+      const list = Array.isArray(arr) ? arr : [];
+      const out = list.slice(0, maxN).map(x => String(x.studentName || x || '').trim()).filter(Boolean);
+      if (list.length > maxN) out.push(`+${list.length - maxN} bạn`);
+      return out;
+    };
+    const build = (insLen, maxDone, maxPend) => JSON.stringify({
+      sId: String(snap.siteId || '').slice(0, 48),
+      sNm: String(snap.siteName || '').slice(0, 60),
+      ins: clip(snap.instructions, insLen),
+      at: String(snap.archivedAt || ''),
+      dc: Number(snap.doneCount) || 0,
+      ic: Number(snap.inProgressCount) || 0,
+      pc: Number(snap.pendingCount) || 0,
+      tt: Number(snap.totalTargets) || 0,
+      d: fmtDone(snap.doneList, maxDone),
+      i: fmtDone(snap.inProgressList, 8),
+      p: fmtNames(snap.pendingList, maxPend)
+    });
+    const plans = [[140, 35, 35], [80, 22, 22], [40, 14, 14], [0, 8, 8], [0, 4, 4]];
+    for (let k = 0; k < plans.length; k++) {
+      const j = build(plans[k][0], plans[k][1], plans[k][2]);
+      if (j.length <= 950) return j;
+    }
+    return build(0, 0, 0);
+  }
+
+  function parseHomeworkArchiveRecord(raw) {
+    let p = {};
+    const inst = String(raw.instructions || '').trim();
+    if (inst.startsWith('{')) { try { p = JSON.parse(inst); } catch (_) { p = {}; } }
+    const unpackEntry = (x) => {
+      if (x && typeof x === 'object') return x;
+      const s = String(x || '').trim();
+      const m = s.match(/^(.+?)\s*\((\d+(?:\.\d+)?)p\)$/);
+      return m ? { studentName: m[1].trim(), minutes: Number(m[2]) || 0 } : { studentName: s, minutes: 0 };
+    };
+    const doneList = Array.isArray(p.d) ? p.d.map(unpackEntry).filter(x => x.studentName) : [];
+    const inProgressList = Array.isArray(p.i) ? p.i.map(unpackEntry).filter(x => x.studentName) : [];
+    const pendingList = Array.isArray(p.p) ? p.p.map(unpackEntry).filter(x => x.studentName) : [];
+    const archivedAt = String(p.at || formatDisplayVnDateTime(raw.createdAt || '') || '').trim();
+    return {
+      id: raw.id,
+      classCode: String(raw.classCode || '').toUpperCase().trim(),
+      level: raw.level || inferClassLevel(raw.classCode),
+      title: String(raw.title || '').trim(),
+      siteId: String(p.sId || '').trim(),
+      siteName: String(p.sNm || raw.siteName || '').trim(),
+      instructions: String(p.ins || '').trim(),
+      dueDate: formatCleanDueDate(raw.dueDate || ''),
+      archivedAt,
+      archivedMs: parseFlexibleTsMs(archivedAt) || parseFlexibleTsMs(raw.createdAt) || 0,
+      doneCount: Number(p.dc) || doneList.length,
+      inProgressCount: Number(p.ic) || inProgressList.length,
+      pendingCount: Number(p.pc) || pendingList.length,
+      totalTargets: Number(p.tt) || (doneList.length + inProgressList.length + pendingList.length),
+      doneList,
+      inProgressList,
+      pendingList,
+      source: 'cloud'
+    };
+  }
+
+  function mergeHomeworkArchiveLists(cloudList, localList) {
+    const byId = {};
+    (cloudList || []).forEach((item) => {
+      if (item && item.id) byId[item.id] = item;
+    });
+    (localList || []).forEach((loc) => {
+      if (!loc || !loc.id) return;
+      const prev = byId[loc.id];
+      if (!prev) {
+        byId[loc.id] = loc;
+      } else {
+        // Bản cục bộ giữ đầy đủ danh sách học viên không bị cắt ngắn nếu lớp quá đông
+        const locTotal = (loc.doneList || []).length + (loc.pendingList || []).length;
+        const prevTotal = (prev.doneList || []).length + (prev.pendingList || []).length;
+        byId[loc.id] = Object.assign({}, prev, locTotal >= prevTotal ? {
+          instructions: loc.instructions || prev.instructions,
+          doneList: loc.doneList || prev.doneList,
+          inProgressList: loc.inProgressList || prev.inProgressList,
+          pendingList: loc.pendingList || prev.pendingList
+        } : {});
+      }
+    });
+    return Object.values(byId).sort((a, b) => (b.archivedMs || 0) - (a.archivedMs || 0));
   }
 
   function detectLessonSkill(text) {
@@ -1723,6 +1847,7 @@
               lessonRows.push(parseLessonProgressRecord(a));
               return;
             }
+            if (isHomeworkArchiveRecord(a)) return;
             if (a.dueDate) a.dueDate = formatCleanDueDate(a.dueDate);
             const recomputed = evaluateAssignmentProgressLocal(a, studentLogs, res.submissions || [], a.progress);
             a.progress = Object.assign({}, a.progress || {}, recomputed);
@@ -3216,16 +3341,19 @@
         .filter(Boolean);
       res.submissions = normalizeAndDedupeSubmissions(cleanedSubs, 'B1');
     }
-    // 3. Tách riêng Tiến độ bài học (__LESSON_LOG__) & tính tiến độ bài tập từ nguồn 30 ngày
+    // 3. Tách riêng Tiến độ bài học (__LESSON_LOG__), Kho lưu trữ bài tập (__HW_ARCHIVE__) & tính tiến độ bài tập từ nguồn 30 ngày
     if (Array.isArray(res.assignments)) {
       const lessonRows = [];
+      const archivedRows = [];
       const realAssigns = [];
       res.assignments.forEach((a) => {
         if (!a) return;
         if (isLessonLogRecord(a)) lessonRows.push(parseLessonProgressRecord(a));
+        else if (isHomeworkArchiveRecord(a)) archivedRows.push(parseHomeworkArchiveRecord(a));
         else realAssigns.push(a);
       });
       res.lessonProgress = sortLessonProgressList(lessonRows);
+      res.archivedAssignments = mergeHomeworkArchiveLists(archivedRows, readLocalHomeworkArchive());
       res.assignments = realAssigns;
       if (!skipAssignments) {
         const hwStudents = (effectiveDays > 0 && effectiveDays < 30 && Array.isArray(state.homeworkSourceStudents) && state.homeworkSourceStudents.length)
@@ -3235,6 +3363,7 @@
       }
     } else {
       res.lessonProgress = [];
+      res.archivedAssignments = mergeHomeworkArchiveLists([], readLocalHomeworkArchive());
     }
   }
 
@@ -4646,7 +4775,14 @@
 
   function renderTeacherHomeworks() {
     const assigns = (state.teacherData && state.teacherData.assignments) || [];
+    const archived = (state.teacherData && state.teacherData.archivedAssignments) || mergeHomeworkArchiveLists([], readLocalHomeworkArchive());
+    const view = state.tcHwView === 'archived' ? 'archived' : 'active';
     $('tc-hw-count').textContent = `${assigns.length} bài đang mở`;
+    if ($('tc-hw-active-badge')) $('tc-hw-active-badge').textContent = String(assigns.length);
+    if ($('tc-hw-archive-badge')) $('tc-hw-archive-badge').textContent = String(archived.length);
+    document.querySelectorAll('#tc-hw-view-tabs [data-hw-view]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-hw-view') === view);
+    });
     updateTeacherSyncBadge();
     const wrap = $('tc-homework-list');
 
@@ -4656,17 +4792,40 @@
       openDetailsIds.add(el.getAttribute('data-hw-details'));
     });
 
-    if (!assigns.length) {
-      wrap.innerHTML = `<div class="empty-box"><i class="fa-solid fa-clipboard-list"></i>Chưa có bài tập nào đang giao. Cô hãy tạo bài tập đầu tiên ở cột bên trái nhé!</div>`;
+    const list = view === 'archived' ? archived : assigns;
+    if (!list.length) {
+      wrap.innerHTML = view === 'archived'
+        ? `<div class="empty-box"><i class="fa-solid fa-box-archive"></i>Chưa có bài tập nào trong Kho lưu trữ. Khi cô bấm <strong>Lưu trữ</strong> ở một bài tập đã giao, toàn bộ kết quả ai đã làm / chưa làm sẽ được bảo lưu tại đây để cô tra cứu lại bất cứ lúc nào!</div>`
+        : `<div class="empty-box"><i class="fa-solid fa-clipboard-list"></i>Chưa có bài tập nào đang giao. Cô hãy tạo bài tập đầu tiên ở cột bên trái nhé!</div>`;
       return;
     }
 
-    wrap.innerHTML = assigns.map((a) => {
+    const renderStudentChips = (a, isOpen) => {
+      const dList = a.doneList || [];
+      const iList = a.inProgressList || [];
+      const pList = a.pendingList || [];
+      return `
+        <details data-hw-details="${esc(a.id)}" style="margin-top:10px;"${isOpen}>
+          <summary style="cursor:pointer; font-size:0.82rem; font-weight:700; color:var(--indigo);">
+            Xem chi tiết ai đã làm / chưa làm
+          </summary>
+          ${dList.length ? `<div style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#065f46;">✅ Đã hoàn thành (${a.doneCount}):</div>
+            <div class="tc-hw-student-chips">${dList.map(x => `<span class="st-chip done">${esc(x.studentName)}${x.minutes > 0 ? ` (${x.minutes}p)` : (String(x.studentName || '').startsWith('+') ? '' : ' (Đã nộp)')}</span>`).join('')}</div>` : ''}
+          ${iList.length ? `<div style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#92400e;">⏳ Đang làm (${a.inProgressCount}):</div>
+            <div class="tc-hw-student-chips">${iList.map(x => `<span class="st-chip in_progress">${esc(x.studentName)}${x.minutes > 0 ? ` (${x.minutes}p)` : ''}</span>`).join('')}</div>` : ''}
+          ${pList.length ? `<div style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#9f1239;">🔴 Chưa làm (${a.pendingCount}):</div>
+            <div class="tc-hw-student-chips">${pList.map(x => `<span class="st-chip pending">${esc(x.studentName)}</span>`).join('')}</div>` : ''}
+        </details>
+      `;
+    };
+
+    wrap.innerHTML = list.map((a) => {
       const pct = a.totalTargets ? Math.round((a.doneCount / a.totalTargets) * 100) : 0;
       const clsLabel = a.classCode === 'ALL' ? 'Tất cả lớp' : (a.classCode === 'ALL_B1' ? 'Tất cả B1' : (a.classCode === 'ALL_B2' ? 'Tất cả B2' : (a.classCode === 'ALL_TOEIC' ? 'Tất cả TOEIC' : `Lớp ${a.classCode}`)));
       const isOpen = openDetailsIds.has(a.id) ? ' open' : '';
+      const isArch = view === 'archived';
       return `
-        <div class="tc-hw-item">
+        <div class="tc-hw-item${isArch ? ' is-archived' : ''}">
           <div class="hw-card-top">
             <div>
               <div class="hw-title">${esc(a.title)}</div>
@@ -4674,15 +4833,25 @@
                 <span class="lvl-tag ${a.level === 'TOEIC' ? 'TOEIC' : (a.level === 'B2' ? 'B2' : (a.level === 'B1' ? 'B1' : 'BOTH'))}">${esc(clsLabel)}</span>
                 <span class="hw-site-tag">${esc(getDisplaySiteTitle(a.siteId, a.siteName))}</span>
                 ${a.dueDate ? `<span class="hw-ribbon">Hạn: ${esc(a.dueDate)}</span>` : ''}
+                ${isArch && a.archivedAt ? `<span class="hw-archived-ribbon"><i class="fa-solid fa-box-archive"></i> Lưu trữ: ${esc(a.archivedAt)}</span>` : ''}
               </div>
             </div>
-            <div style="display:flex; gap:6px;">
-              <button type="button" class="btn btn-soft btn-xs" data-copy-hw="${esc(a.id)}" title="Copy nhắc bài gửi Zalo">
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-soft btn-xs" data-copy-hw="${esc(a.id)}" title="Copy báo cáo gửi Zalo">
                 <i class="fa-solid fa-copy"></i> Zalo
               </button>
-              <button type="button" class="btn btn-outline-danger btn-xs" data-del-hw="${esc(a.id)}" title="Lưu trữ / Đóng bài tập">
-                <i class="fa-solid fa-trash"></i>
-              </button>
+              ${isArch ? `
+                <button type="button" class="btn btn-soft btn-xs" data-reopen-hw="${esc(a.id)}" title="Mở lại bài tập này cho học viên làm tiếp">
+                  <i class="fa-solid fa-rotate-left"></i> Mở lại
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-xs" data-purge-hw="${esc(a.id)}" title="Xóa vĩnh viễn khỏi Kho lưu trữ">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              ` : `
+                <button type="button" class="btn btn-soft btn-xs" data-archive-hw="${esc(a.id)}" title="Đóng bài tập khỏi trang học viên và lưu toàn bộ kết quả vào Kho lưu trữ" style="color:#92400e; background:#fef3c7; border-color:#fde68a;">
+                  <i class="fa-solid fa-box-archive"></i> Lưu trữ
+                </button>
+              `}
             </div>
           </div>
 
@@ -4694,53 +4863,252 @@
             <span>⏳ Đang làm: ${a.inProgressCount} • 🔴 Chưa làm: ${a.pendingCount}</span>
           </div>
 
-          <details data-hw-details="${esc(a.id)}" style="margin-top:10px;"${isOpen}>
-            <summary style="cursor:pointer; font-size:0.82rem; font-weight:700; color:var(--indigo);">
-              Xem chi tiết ai đã làm / chưa làm
-            </summary>
-            ${a.doneList.length ? `<div style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#065f46;">✅ Đã hoàn thành (${a.doneList.length}):</div>
-              <div class="tc-hw-student-chips">${a.doneList.map(x => `<span class="st-chip done">${esc(x.studentName)} (${x.minutes > 0 ? `${x.minutes}p` : 'Đã nộp'})</span>`).join('')}</div>` : ''}
-            ${a.inProgressList.length ? `<div style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#92400e;">⏳ Đang làm (${a.inProgressList.length}):</div>
-              <div class="tc-hw-student-chips">${a.inProgressList.map(x => `<span class="st-chip in_progress">${esc(x.studentName)} (${x.minutes}p)</span>`).join('')}</div>` : ''}
-            ${a.pendingList.length ? `<div style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#9f1239;">🔴 Chưa làm (${a.pendingList.length}):</div>
-              <div class="tc-hw-student-chips">${a.pendingList.map(x => `<span class="st-chip pending">${esc(x.studentName)}</span>`).join('')}</div>` : ''}
-          </details>
+          ${renderStudentChips(a, isOpen)}
         </div>
       `;
     }).join('');
 
-    wrap.querySelectorAll('[data-del-hw]').forEach((btn) => {
+    // Lưu trữ bài tập (chụp snapshot đầy đủ lên Google Sheet + localStorage rồi mới đóng bài tập đang mở)
+    wrap.querySelectorAll('[data-archive-hw]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-del-hw');
-        if (!confirm('Đóng (lưu trữ) bài tập này?')) return;
-        const res = await apiGet({ action: 'delete_assignment', key: state.teacher.key, id });
-        if (res && res.ok) {
-          showToast('Đã đóng bài tập.', 'success');
-          loadTeacherDashboardData();
-        } else {
-          showToast((res && res.error) || 'Không xóa được bài tập.', 'error');
+        const id = btn.getAttribute('data-archive-hw');
+        const a = assigns.find(x => x.id === id);
+        if (!a) return;
+        if (!confirm(`Lưu trữ bài tập "${a.title}"?\n\n• Bài tập sẽ đóng khỏi màn hình học viên.\n• Toàn bộ kết quả (${a.doneCount}/${a.totalTargets} đã xong, danh sách ai đã làm / chưa làm) sẽ được lưu an toàn trong Kho lưu trữ để cô tra cứu lại khi cần.`)) return;
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu...';
+        try {
+          const nowStr = formatDisplayVnDateTime(new Date().toISOString());
+          const archId = 'hwa_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+          const snap = {
+            id: archId,
+            origId: a.id,
+            classCode: a.classCode,
+            level: a.level,
+            title: a.title,
+            siteId: a.siteId,
+            siteName: a.siteName,
+            instructions: a.instructions || '',
+            dueDate: a.dueDate || '',
+            archivedAt: nowStr,
+            archivedMs: Date.now(),
+            doneCount: a.doneCount || 0,
+            inProgressCount: a.inProgressCount || 0,
+            pendingCount: a.pendingCount || 0,
+            totalTargets: a.totalTargets || 0,
+            doneList: (a.doneList || []).map(x => ({ studentName: x.studentName, minutes: x.minutes || 0, submissionsCount: x.submissionsCount || 0 })),
+            inProgressList: (a.inProgressList || []).map(x => ({ studentName: x.studentName, minutes: x.minutes || 0, submissionsCount: x.submissionsCount || 0 })),
+            pendingList: (a.pendingList || []).map(x => ({ studentName: x.studentName, minutes: 0, submissionsCount: 0 }))
+          };
+
+          // 1. Lưu bản sao lưu cục bộ đầy đủ (không cắt ngắn)
+          const localArch = mergeHomeworkArchiveLists([snap], readLocalHomeworkArchive());
+          saveLocalHomeworkArchive(localArch);
+
+          // 2. Đồng bộ snapshot lên Google Sheet (siteId = '__HW_ARCHIVE__') để xem trên mọi máy
+          await apiPost({
+            action: 'save_assignment',
+            key: state.teacher.key,
+            id: archId,
+            classCode: a.classCode,
+            level: a.level || inferClassLevel(a.classCode),
+            title: a.title,
+            siteId: HW_ARCHIVE_SITE_ID,
+            siteName: getDisplaySiteTitle(a.siteId, a.siteName),
+            instructions: serializeHomeworkArchiveInstructions(snap),
+            dueDate: a.dueDate || ''
+          });
+
+          // 3. Đóng bài tập đang mở khỏi danh sách học viên
+          const res = await apiGet({ action: 'delete_assignment', key: state.teacher.key, id: a.id });
+          if (res && res.ok) {
+            if (state.teacherData) {
+              state.teacherData.assignments = (state.teacherData.assignments || []).filter(x => x.id !== a.id);
+              state.teacherData.archivedAssignments = mergeHomeworkArchiveLists([snap], state.teacherData.archivedAssignments || localArch);
+            }
+            renderTeacherHomeworks();
+            renderTeacherNav();
+            showToast(`Đã lưu trữ "${a.title}"! Xem lại bất cứ lúc nào trong Kho lưu trữ.`, 'success');
+            loadTeacherDashboardData({ silent: true });
+          } else {
+            showToast((res && res.error) || 'Không đóng được bài tập đang mở.', 'error');
+          }
+        } catch (err) {
+          showToast('Lỗi khi lưu trữ bài tập: ' + err.message, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-box-archive"></i> Lưu trữ';
         }
+      });
+    });
+
+    // Mở lại bài tập từ Kho lưu trữ
+    wrap.querySelectorAll('[data-reopen-hw]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const a = archived.find(x => x.id === btn.getAttribute('data-reopen-hw'));
+        if (!a) return;
+        if (!confirm(`Mở lại bài tập "${a.title}" cho lớp ${a.classCode}?`)) return;
+        btn.disabled = true;
+        try {
+          const mod = CATALOG.find(m => m.id === a.siteId || normalizeSiteToken(m.siteName) === normalizeSiteToken(a.siteName));
+          const res = await apiPost({
+            action: 'save_assignment',
+            key: state.teacher.key,
+            classCode: a.classCode,
+            level: a.level || inferClassLevel(a.classCode),
+            title: a.title,
+            siteId: (mod && mod.id) || a.siteId || 'general',
+            siteName: (mod && mod.siteName) || a.siteName || '',
+            instructions: a.instructions || '',
+            dueDate: a.dueDate || ''
+          });
+          if (res && res.ok) {
+            state.tcHwView = 'active';
+            showToast(`Đã mở lại bài tập "${a.title}"!`, 'success');
+            loadTeacherDashboardData();
+          } else {
+            showToast((res && res.error) || 'Không mở lại được bài tập.', 'error');
+          }
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+
+    // Xóa vĩnh viễn một mục khỏi Kho lưu trữ
+    wrap.querySelectorAll('[data-purge-hw]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-purge-hw');
+        if (!confirm('Xóa vĩnh viễn bản ghi này khỏi Kho lưu trữ? (Không thể hoàn tác trừ khi cô có file Sao lưu JSON)')) return;
+        const localNext = readLocalHomeworkArchive().filter(x => x.id !== id);
+        saveLocalHomeworkArchive(localNext);
+        await apiGet({ action: 'delete_assignment', key: state.teacher.key, id }).catch(() => {});
+        if (state.teacherData && Array.isArray(state.teacherData.archivedAssignments)) {
+          state.teacherData.archivedAssignments = state.teacherData.archivedAssignments.filter(x => x.id !== id);
+        }
+        renderTeacherHomeworks();
+        showToast('Đã xóa khỏi Kho lưu trữ.', 'success');
       });
     });
 
     wrap.querySelectorAll('[data-copy-hw]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const a = assigns.find(x => x.id === btn.getAttribute('data-copy-hw'));
+        const a = list.find(x => x.id === btn.getAttribute('data-copy-hw'));
         if (!a) return;
-        let msg = `📌 NHẮC BÀI TẬP – ${a.classCode}\n`;
+        const pList = a.pendingList || [];
+        let msg = view === 'archived'
+          ? `📦 TỔNG KẾT BÀI TẬP (LƯU TRỮ) – ${a.classCode}\n`
+          : `📌 NHẮC BÀI TẬP – ${a.classCode}\n`;
         msg += `📚 Bài tập: ${a.title}\n`;
         if (a.instructions) msg += `📝 Yêu cầu: ${a.instructions}\n`;
         if (a.dueDate) msg += `⏰ Hạn nộp: ${a.dueDate}\n`;
+        if (view === 'archived' && a.archivedAt) msg += `🗂️ Chốt lúc: ${a.archivedAt}\n`;
         msg += `✅ Đã hoàn thành: ${a.doneCount}/${a.totalTargets} bạn.\n`;
-        if (a.pendingList.length) {
-          msg += `⚠️ Các bạn chưa làm (${a.pendingList.length}): ${a.pendingList.map(x => x.studentName).join(', ')}\n`;
+        if (pList.length) {
+          msg += `⚠️ Các bạn chưa làm (${a.pendingCount}): ${pList.map(x => x.studentName).join(', ')}\n`;
         }
-        msg += `👉 Vào làm ngay tại E-Learning Profile: ${CFG.PORTAL_URL}`;
+        if (view !== 'archived') msg += `👉 Vào làm ngay tại E-Learning Profile: ${CFG.PORTAL_URL}`;
         navigator.clipboard.writeText(msg)
-          .then(() => showToast('Đã copy tin nhắc bài tập Zalo!', 'success'))
-          .catch(() => openModal('Tin nhắc bài Zalo', '', `<textarea class="form-control" rows="10">${esc(msg)}</textarea>`));
+          .then(() => showToast('Đã copy tin báo bài tập Zalo!', 'success'))
+          .catch(() => openModal('Tin báo bài Zalo', '', `<textarea class="form-control" rows="10">${esc(msg)}</textarea>`));
       });
     });
+  }
+
+  function exportHomeworkBackupJson() {
+    const active = (state.teacherData && state.teacherData.assignments) || [];
+    const archived = (state.teacherData && state.teacherData.archivedAssignments) || mergeHomeworkArchiveLists([], readLocalHomeworkArchive());
+    const payload = {
+      format: 'elearning_homework_backup_v1',
+      exportedAt: new Date().toISOString(),
+      activeCount: active.length,
+      archivedCount: archived.length,
+      activeAssignments: active.map(a => ({
+        id: a.id, classCode: a.classCode, level: a.level, title: a.title,
+        siteId: a.siteId, siteName: a.siteName, instructions: a.instructions, dueDate: a.dueDate,
+        doneCount: a.doneCount, inProgressCount: a.inProgressCount, pendingCount: a.pendingCount, totalTargets: a.totalTargets,
+        doneList: a.doneList || [], inProgressList: a.inProgressList || [], pendingList: a.pendingList || []
+      })),
+      archivedAssignments: archived
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `SaoLuu_BaiTap_${getTodayIsoLocal()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`Đã tải bản sao lưu ${active.length} bài đang mở + ${archived.length} bài lưu trữ!`, 'success');
+  }
+
+  async function importHomeworkBackupJson(file) {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const imported = [];
+      if (Array.isArray(parsed.archivedAssignments)) imported.push(...parsed.archivedAssignments);
+      if (Array.isArray(parsed.activeAssignments)) {
+        parsed.activeAssignments.forEach((a) => {
+          imported.push(Object.assign({}, a, {
+            id: a.id && String(a.id).startsWith('hwa_') ? a.id : ('hwa_imp_' + (a.id || Date.now())),
+            archivedAt: a.archivedAt || formatDisplayVnDateTime(parsed.exportedAt || new Date().toISOString()),
+            archivedMs: a.archivedMs || Date.now()
+          }));
+        });
+      }
+      if (!imported.length) {
+        showToast('File JSON không chứa dữ liệu bài tập hợp lệ.', 'error');
+        return;
+      }
+      const merged = mergeHomeworkArchiveLists(imported, readLocalHomeworkArchive());
+      saveLocalHomeworkArchive(merged);
+      if (state.teacherData) {
+        state.teacherData.archivedAssignments = mergeHomeworkArchiveLists(state.teacherData.archivedAssignments || [], merged);
+      }
+      state.tcHwView = 'archived';
+      renderTeacherHomeworks();
+      showToast(`Đã nạp ${imported.length} bài tập từ file sao lưu vào Kho lưu trữ!`, 'success');
+    } catch (err) {
+      showToast('Không đọc được file JSON: ' + err.message, 'error');
+    }
+  }
+
+  function exportHomeworkReportCsv() {
+    const active = (state.teacherData && state.teacherData.assignments) || [];
+    const archived = (state.teacherData && state.teacherData.archivedAssignments) || mergeHomeworkArchiveLists([], readLocalHomeworkArchive());
+    const all = [
+      ...active.map(a => Object.assign({ _status: 'Đang mở', _archivedAt: '' }, a)),
+      ...archived.map(a => Object.assign({ _status: 'Đã lưu trữ', _archivedAt: a.archivedAt || '' }, a))
+    ];
+    if (!all.length) {
+      showToast('Chưa có bài tập nào để xuất.', 'error');
+      return;
+    }
+    const cell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const header = ['Trạng thái', 'Lớp', 'Bài tập', 'Web kỹ năng', 'Hạn nộp', 'Thời điểm lưu trữ', 'Đã xong', 'Đang làm', 'Chưa làm', 'Tổng sĩ số', 'Danh sách đã làm', 'Danh sách chưa làm'];
+    const lines = [header.map(cell).join(',')];
+    all.forEach((a) => {
+      lines.push([
+        a._status, a.classCode, a.title, getDisplaySiteTitle(a.siteId, a.siteName), a.dueDate || '', a._archivedAt,
+        a.doneCount || 0, a.inProgressCount || 0, a.pendingCount || 0, a.totalTargets || 0,
+        (a.doneList || []).map(x => `${x.studentName}${x.minutes > 0 ? ` (${x.minutes}p)` : ''}`).join('; '),
+        (a.pendingList || []).map(x => x.studentName).join('; ')
+      ].map(cell).join(','));
+    });
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `BaoCao_BaiTap_${getTodayIsoLocal()}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast(`Đã xuất báo cáo ${all.length} bài tập ra Excel/CSV!`, 'success');
   }
 
   // ---------- TEACHER SUBMISSIONS INBOX ----------
@@ -5353,9 +5721,25 @@
     });
     $('btn-copy-zalo-report').addEventListener('click', copyZaloWeeklyReport);
 
-    // Teacher homework form
+    // Teacher homework form & archive/backup controls
     $('hw-class-select').addEventListener('change', populateHomeworkSiteSelect);
     $('tc-homework-form').addEventListener('submit', handleCreateHomework);
+    document.querySelectorAll('#tc-hw-view-tabs [data-hw-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.tcHwView = btn.getAttribute('data-hw-view') === 'archived' ? 'archived' : 'active';
+        renderTeacherHomeworks();
+      });
+    });
+    if ($('btn-backup-hw-json')) $('btn-backup-hw-json').addEventListener('click', exportHomeworkBackupJson);
+    if ($('btn-export-hw-csv')) $('btn-export-hw-csv').addEventListener('click', exportHomeworkReportCsv);
+    if ($('btn-import-hw-json') && $('hw-import-file')) {
+      $('btn-import-hw-json').addEventListener('click', () => $('hw-import-file').click());
+      $('hw-import-file').addEventListener('change', async (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (f) await importHomeworkBackupJson(f);
+        $('hw-import-file').value = '';
+      });
+    }
 
     // Teacher lesson progress (Tiến độ bài học)
     if ($('tc-lesson-form')) {
