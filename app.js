@@ -38,6 +38,10 @@
     studentTab: 'st-overview',
     studentSkillFilter: 'all',
     studentSearch: '',
+    stNbTab: 'report', // 'report' | 'journal'
+    stNbWeekOffset: 0,
+    stNbScope: 'week', // 'week' | 'all'
+    stNbSkill: 'all',
 
     // Teacher state
     teacher: null, // { id, key }
@@ -2022,17 +2026,20 @@
         ${lessonCount > 0 ? `<span class="nav-badge" style="background:var(--indigo-600);">${lessonCount}</span>` : ''}
       </button>
       <button type="button" class="nav-tab ${state.studentTab === 'st-skills' ? 'active' : ''}" data-sttab="st-skills">
-        <i class="fa-solid fa-compass"></i> Chọn Kỹ Năng & Nội Dung (${esc(state.student.level)})
+        <i class="fa-solid fa-compass"></i> Kỹ năng (${esc(state.student.level)})
+      </button>
+      <button type="button" class="nav-tab ${state.studentTab === 'st-notebook' ? 'active' : ''}" data-sttab="st-notebook">
+        <i class="fa-solid fa-book-bookmark" style="color:#4f46e5;"></i> Sổ tay học tập
       </button>
       <button type="button" class="nav-tab ${state.studentTab === 'st-portfolio' ? 'active' : ''}" data-sttab="st-portfolio">
-        <i class="fa-solid fa-folder-open"></i> Bài đã nộp & Nhật ký học
+        <i class="fa-solid fa-folder-open"></i> Bài đã nộp
       </button>
       <button type="button" class="nav-tab ${state.studentTab === 'st-messages' ? 'active' : ''}" data-sttab="st-messages">
         <i class="fa-solid fa-envelope-open-text" style="color:#e11d48;"></i> Lời nhắn
         ${unreadMsg > 0 && state.studentTab !== 'st-messages' ? `<span class="nav-badge" style="background:#e11d48;">${unreadMsg}</span>` : ''}
       </button>
       <button type="button" class="nav-tab nav-tab-garden ${state.studentTab === 'st-garden' ? 'active' : ''}" data-sttab="st-garden">
-        <span>🌱</span> Chăm Hoa Chăm Học
+        <span>🌱</span> Chăm Hoa
       </button>
     `;
     nav.querySelectorAll('[data-sttab]').forEach((btn) => {
@@ -2048,6 +2055,7 @@
       'st-overview': 'st-view-overview',
       'st-lessons': 'st-view-lessons',
       'st-skills': 'st-view-skills',
+      'st-notebook': 'st-view-notebook',
       'st-portfolio': 'st-view-portfolio',
       'st-messages': 'st-view-messages',
       'st-garden': 'st-view-garden'
@@ -2057,6 +2065,9 @@
     if (tabId === 'st-messages') {
       markCurrentMessagesSeen();
       renderStudentMessages();
+    }
+    if (tabId === 'st-notebook') {
+      renderStudentNotebook();
     }
     renderStudentNav();
     if (tabId === 'st-garden') {
@@ -2458,8 +2469,9 @@
     // 6. Recently Studied Modules
     renderStudentRecentModules();
 
-    // 7. Re-render Catalog (with live studied stats & assigned badges), Lesson Progress, Messages & Portfolio
+    // 7. Re-render Catalog (with live studied stats & assigned badges), Lesson Progress, Notebook, Messages & Portfolio
     renderStudentLessons();
+    renderStudentNotebook();
     renderStudentMessages();
     renderStudentCatalog();
     renderStudentPortfolio();
@@ -6523,6 +6535,48 @@
       renderTeacherLibrary();
     });
 
+    // Student Learning Notebook & Weekly Report Card bindings
+    if ($('st-nb-mode-tabs')) {
+      document.querySelectorAll('#st-nb-mode-tabs [data-nb-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.stNbTab = btn.getAttribute('data-nb-tab') === 'journal' ? 'journal' : 'report';
+          renderStudentNotebook();
+        });
+      });
+    }
+    if ($('st-nb-week-select')) {
+      $('st-nb-week-select').addEventListener('change', (e) => {
+        state.stNbWeekOffset = Math.max(0, parseInt(e.target.value, 10) || 0);
+        renderStudentNotebook();
+      });
+    }
+    if ($('st-nb-scope-filter')) {
+      $('st-nb-scope-filter').addEventListener('change', (e) => {
+        state.stNbScope = e.target.value === 'all' ? 'all' : 'week';
+        renderStudentNotebook();
+      });
+    }
+    if ($('st-nb-skill-filter')) {
+      $('st-nb-skill-filter').addEventListener('change', (e) => {
+        state.stNbSkill = e.target.value || 'all';
+        renderStudentNotebook();
+      });
+    }
+    if ($('btn-nb-save-reflection')) {
+      $('btn-nb-save-reflection').addEventListener('click', saveWeeklyReflectionNote);
+    }
+    if ($('st-nb-reflection-input')) {
+      $('st-nb-reflection-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          saveWeeklyReflectionNote();
+        }
+      });
+    }
+    if ($('btn-nb-download-png')) $('btn-nb-download-png').addEventListener('click', downloadWeeklyReportPng);
+    if ($('btn-nb-copy-text')) $('btn-nb-copy-text').addEventListener('click', copyWeeklyReportText);
+    if ($('btn-nb-submit-teacher')) $('btn-nb-submit-teacher').addEventListener('click', submitWeeklyReportToTeacher);
+
     // 2-way Messaging Studio (Topbar button + Student & Teacher composers)
     if ($('btn-topbar-messages')) {
       $('btn-topbar-messages').addEventListener('click', () => {
@@ -6591,6 +6645,796 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeModal();
+    });
+  }
+
+  // ==========================================================================
+  // STUDENT LEARNING NOTEBOOK & WEEKLY REPORT CARD (SỔ TAY HỌC TẬP & PHIẾU BÁO CÁO TUẦN)
+  // ==========================================================================
+  function getNotebookWeekRange(weekOffset) {
+    const off = Math.max(0, Number(weekOffset) || 0);
+    const now = new Date();
+    const dayOfWeek = now.getDay(); // 0=CN, 1=T2..6=T7
+    const diffToMon = (dayOfWeek === 0 ? -6 : 1 - dayOfWeek) - off * 7;
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon, 0, 0, 0, 0);
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6, 23, 59, 59, 999);
+    const pad = (n) => String(n).padStart(2, '0');
+    const toIso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const toShort = (d) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+    const toVn = (d) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+    const dayNames = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      days.push({ label: dayNames[i], iso: toIso(d), shortDate: toShort(d), fullDate: toVn(d) });
+    }
+    const jan1 = new Date(start.getFullYear(), 0, 1);
+    const weekNum = Math.ceil((((start - jan1) / 86400000) + jan1.getDay() + 1) / 7);
+    const prefix = off === 0 ? 'Tuần này' : (off === 1 ? 'Tuần trước' : `${off} tuần trước`);
+    return {
+      offset: off,
+      startMs: start.getTime(),
+      endMs: end.getTime(),
+      startIso: toIso(start),
+      endIso: toIso(end),
+      rangeLabel: `T2 ${toVn(start)} – CN ${toVn(end)}`,
+      shortRange: `${toShort(start)} – ${toShort(end)}`,
+      optionLabel: `${prefix} (${toShort(start)} – ${toShort(end)})`,
+      weekCode: `W${pad(weekNum)}`,
+      days
+    };
+  }
+
+  function parseLearnedSteps(rawContent) {
+    const raw = String(rawContent || '').trim();
+    if (!raw) return [];
+    const parts = raw.split(/\s*(?:→|->|»|\n)\s*/).map(s => s.trim()).filter(Boolean);
+    const noiseRe = /^(đang truy cập trang web|home\s*page\b|trang\s*ch[uủ]\b|🌱\s*chăm hoa|chăm hoa chăm học|tiến độ học tập)$/i;
+    const seen = new Set();
+    const out = [];
+    parts.forEach((p) => {
+      const cleaned = p.replace(/^HOME\s*PAGE\s*[-–:]\s*/i, '').trim();
+      if (!cleaned || cleaned.length < 2 || noiseRe.test(cleaned)) return;
+      if (/^IMPROVE YOUR VSTEP LISTENING SKILLS$/i.test(cleaned)) return;
+      const k = stripTones(cleaned);
+      if (seen.has(k)) return;
+      seen.add(k);
+      out.push(cleaned);
+    });
+    return out;
+  }
+
+  function getDateIsoFromTsMs(ms) {
+    if (!ms) return '';
+    const d = new Date(ms);
+    if (isNaN(d.getTime())) return '';
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function getNotebookStorageKey(kind, suffix) {
+    const stKey = (state.student && state.student.studentKey) || 'guest';
+    return `elearning_nb_${kind}_${stKey}_${suffix}`;
+  }
+
+  function buildStudentWeeklyReportData(weekOffset) {
+    const st = state.student || {};
+    const p = state.studentProfile || {};
+    const wk = getNotebookWeekRange(weekOffset);
+    const logs = Array.isArray(p.recentLogs) ? p.recentLogs : [];
+    const subs = Array.isArray(p.submissions) ? p.submissions : [];
+    const assigns = Array.isArray(p.assignments) ? p.assignments : [];
+
+    const dayMinutes = {};
+    wk.days.forEach((d) => { dayMinutes[d.iso] = 0; });
+
+    const weekLogs = [];
+    logs.forEach((l) => {
+      if (!l) return;
+      const ms = parseFlexibleTsMs(l.lastSeen || l.startTime);
+      if (!ms || ms < wk.startMs || ms > wk.endMs) return;
+      const dateIso = getDateIsoFromTsMs(ms);
+      const mins = Math.max(0, Number(l.durationMin) || 0);
+      if (dateIso && dayMinutes[dateIso] !== undefined) {
+        dayMinutes[dateIso] = Math.round((dayMinutes[dateIso] + mins) * 10) / 10;
+      }
+      const info = getFriendlySiteInfo(l.siteName);
+      weekLogs.push({
+        ms,
+        dateIso,
+        dateShort: dateIso ? formatCleanDueDate(dateIso).slice(0, 5) : '',
+        timeStr: formatDisplayVnDateTime(l.startTime || l.lastSeen || ''),
+        durationMin: mins,
+        siteTitle: info.title,
+        skill: info.skill,
+        steps: parseLearnedSteps(l.content),
+        result: String(l.result || '').trim()
+      });
+    });
+
+    const weekSubs = [];
+    subs.forEach((sub) => {
+      if (!sub || /lich su cu tren may/i.test(stripTones(sub.topic))) return;
+      const ms = parseFlexibleTsMs(sub.time);
+      if (!ms || ms < wk.startMs || ms > wk.endMs) return;
+      const dateIso = getDateIsoFromTsMs(ms);
+      if (dateIso && dayMinutes[dateIso] !== undefined && dayMinutes[dateIso] === 0) {
+        dayMinutes[dateIso] = 1; // Đánh dấu ngày có nộp bài
+      }
+      const info = getFriendlySiteInfo(sub.siteName);
+      weekSubs.push({
+        ms,
+        dateIso,
+        dateShort: dateIso ? formatCleanDueDate(dateIso).slice(0, 5) : '',
+        timeStr: formatDisplayVnDateTime(sub.time || ''),
+        siteTitle: info.title,
+        skill: info.skill,
+        topic: String(sub.topic || '').trim(),
+        result: String(sub.result || '').trim(),
+        hasAudio: Array.isArray(sub.audioLinks) && sub.audioLinks.length > 0
+      });
+    });
+
+    const totalMinutes = Math.round(weekLogs.reduce((acc, x) => acc + x.durationMin, 0) * 10) / 10;
+    const activeDays = wk.days.filter(d => dayMinutes[d.iso] > 0).length;
+
+    const skillMinutes = {};
+    weekLogs.forEach((x) => {
+      skillMinutes[x.skill] = Math.round(((skillMinutes[x.skill] || 0) + x.durationMin) * 10) / 10;
+    });
+    weekSubs.forEach((x) => {
+      if (!skillMinutes[x.skill]) skillMinutes[x.skill] = 0;
+    });
+
+    // Gom danh sách nội dung tiêu biểu đã học & đã nộp trong tuần
+    const highlights = [];
+    const seenHl = new Set();
+    weekSubs.slice().sort((a, b) => b.ms - a.ms).forEach((s) => {
+      const label = `${s.siteTitle}${s.topic ? `: ${s.topic}` : ''}`;
+      const k = `${s.dateIso}|${stripTones(label)}`;
+      if (seenHl.has(k)) return;
+      seenHl.add(k);
+      highlights.push({
+        ms: s.ms,
+        dateShort: s.dateShort,
+        title: label,
+        badge: s.result || (s.hasAudio ? '🎙️ Đã ghi âm' : '✅ Đã nộp bài')
+      });
+    });
+    weekLogs.slice().sort((a, b) => b.ms - a.ms).forEach((l) => {
+      const summarySteps = l.steps.length ? l.steps.slice(-2).join(' • ') : 'Ôn luyện trên trang kỹ năng';
+      const label = `${l.siteTitle}: ${summarySteps}`;
+      const k = `${l.dateIso}|${stripTones(l.siteTitle)}|${stripTones(summarySteps)}`;
+      if (seenHl.has(k)) return;
+      seenHl.add(k);
+      highlights.push({
+        ms: l.ms,
+        dateShort: l.dateShort,
+        title: label,
+        badge: l.result || (l.durationMin > 0 ? `${l.durationMin} phút` : 'Đã vào học')
+      });
+    });
+    highlights.sort((a, b) => b.ms - a.ms);
+
+    const hwDone = assigns.filter(a => a.progress && a.progress.status === 'done').length;
+    const hwTotal = assigns.length;
+
+    let rank = { cls: 'low', label: '📌 CẦN CỐ GẮNG THÊM' };
+    if (totalMinutes >= 90 || activeDays >= 4 || (weekSubs.length >= 3 && totalMinutes >= 45)) {
+      rank = { cls: 'excellent', label: '🌟 XUẤT SẮC' };
+    } else if (totalMinutes >= 45 || activeDays >= 3 || weekSubs.length >= 2) {
+      rank = { cls: 'good', label: '✅ CHĂM CHỈ' };
+    } else if (totalMinutes > 0 || weekLogs.length > 0 || weekSubs.length > 0) {
+      rank = { cls: 'trying', label: '🌱 ĐANG CỐ GẮNG' };
+    }
+
+    let reflection = '';
+    try { reflection = String(localStorage.getItem(getNotebookStorageKey('reflect', wk.startIso)) || '').trim(); } catch (_) {}
+
+    const nowVn = formatDisplayVnDateTime(new Date().toISOString());
+    const verifyCode = `MSN-${st.classCode || 'VSTEP'}-${wk.weekCode}-${wk.startIso.slice(8, 10)}${wk.startIso.slice(5, 7)}`;
+
+    return {
+      student: st,
+      week: wk,
+      totalMinutes,
+      totalTimeText: formatMinutesShort(totalMinutes),
+      totalSessions: weekLogs.length,
+      submissionsCount: weekSubs.length,
+      activeDays,
+      dayMinutes,
+      skillMinutes,
+      hwDone,
+      hwTotal,
+      highlights: highlights.slice(0, 8),
+      weekLogs,
+      weekSubs,
+      rank,
+      reflection,
+      verifyCode,
+      generatedAt: nowVn
+    };
+  }
+
+  function populateNotebookWeekSelect() {
+    const sel = $('st-nb-week-select');
+    if (!sel) return;
+    const opts = [0, 1, 2, 3].map((off) => {
+      const wk = getNotebookWeekRange(off);
+      return `<option value="${off}">${esc(wk.optionLabel)}</option>`;
+    }).join('');
+    sel.innerHTML = opts;
+    sel.value = String(state.stNbWeekOffset || 0);
+  }
+
+  function renderStudentNotebook() {
+    if (!state.student || !state.studentProfile) return;
+    populateNotebookWeekSelect();
+
+    const tab = state.stNbTab === 'journal' ? 'journal' : 'report';
+    document.querySelectorAll('#st-nb-mode-tabs [data-nb-tab]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-nb-tab') === tab);
+    });
+    if ($('st-nb-panel-report')) $('st-nb-panel-report').classList.toggle('hidden', tab !== 'report');
+    if ($('st-nb-panel-journal')) $('st-nb-panel-journal').classList.toggle('hidden', tab !== 'journal');
+
+    renderWeeklyReportCard();
+    renderStudentJournal();
+  }
+
+  function renderWeeklyReportCard() {
+    const host = $('st-weekly-report-card');
+    if (!host || !state.student) return;
+    const r = buildStudentWeeklyReportData(state.stNbWeekOffset);
+    const refInput = $('st-nb-reflection-input');
+    if (refInput && document.activeElement !== refInput) {
+      refInput.value = r.reflection || '';
+    }
+
+    const skillChips = SKILL_GROUPS
+      .filter(g => g.id !== 'all' && (r.skillMinutes[g.id] !== undefined))
+      .map((g) => {
+        const m = r.skillMinutes[g.id] || 0;
+        return `<span class="wrc-skill-chip"><i class="${g.icon}" style="color:${g.color};"></i> ${esc(g.short)}: <strong>${esc(formatMinutesShort(m))}</strong></span>`;
+      }).join('');
+
+    const learnedHtml = r.highlights.length
+      ? r.highlights.map((h) => `
+          <div class="wrc-learned-item">
+            <span class="wrc-learned-date">${esc(h.dateShort)}</span>
+            <span style="flex:1;">${esc(h.title)}</span>
+            <span class="wrc-learned-res">${esc(h.badge)}</span>
+          </div>
+        `).join('')
+      : `<div style="text-align:center; padding:12px; color:var(--text-muted); font-size:0.82rem;">Chưa ghi nhận lượt tự học nào trong tuần này. Bạn hãy vào mục <strong>Kỹ năng</strong> để học và cập nhật phiếu ngay nhé!</div>`;
+
+    host.innerHTML = `
+      <div class="wrc-header">
+        <div class="wrc-brand">
+          <img src="miss_nguyet.jpg" alt="Miss Nguyệt" class="wrc-avatar" />
+          <div>
+            <div class="wrc-kicker">ENGLISH WITH MISS NGUYET • E-LEARNING PROFILE</div>
+            <h2 class="wrc-title">PHIẾU BÁO CÁO HỌC TẬP TUẦN</h2>
+            <div class="wrc-week-sub"><i class="fa-regular fa-calendar"></i> ${esc(r.week.rangeLabel)}</div>
+          </div>
+        </div>
+        <div class="wrc-seal">
+          <span class="wrc-rank-pill ${r.rank.cls}">${esc(r.rank.label)}</span>
+          <span class="wrc-code">MÃ MINH CHỨNG: ${esc(r.verifyCode)}</span>
+        </div>
+      </div>
+
+      <div class="wrc-body">
+        <div class="wrc-student-bar">
+          <div>
+            <div class="wrc-st-name"><i class="fa-solid fa-user-graduate text-indigo"></i> ${esc(r.student.studentName)}</div>
+            <div class="wrc-st-meta">Email: <strong>${esc(r.student.email || 'Chưa cập nhật')}</strong></div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <span class="lvl-tag ${r.student.level === 'TOEIC' ? 'TOEIC' : (r.student.level === 'B2' ? 'B2' : 'B1')}">Lớp ${esc(r.student.classCode)}</span>
+            <span class="lvl-tag BOTH">Khóa ${esc(r.student.level)}</span>
+          </div>
+        </div>
+
+        <div class="wrc-kpi-grid">
+          <div class="wrc-kpi indigo">
+            <span class="wrc-kpi-lbl">⏱️ Thời gian học tuần</span>
+            <span class="wrc-kpi-val">${esc(r.totalTimeText)}</span>
+            <span class="wrc-kpi-sub">${r.totalSessions} phiên học</span>
+          </div>
+          <div class="wrc-kpi emerald">
+            <span class="wrc-kpi-lbl">📅 Số ngày tự học</span>
+            <span class="wrc-kpi-val">${r.activeDays} / 7 ngày</span>
+            <span class="wrc-kpi-sub">Duy trì đều đặn</span>
+          </div>
+          <div class="wrc-kpi amber">
+            <span class="wrc-kpi-lbl">📝 Bài đã nộp tuần</span>
+            <span class="wrc-kpi-val">${r.submissionsCount} bài</span>
+            <span class="wrc-kpi-sub">Điểm / Viết / Ghi âm</span>
+          </div>
+          <div class="wrc-kpi rose">
+            <span class="wrc-kpi-lbl">✅ Bài tập cô giao</span>
+            <span class="wrc-kpi-val">${r.hwDone} / ${r.hwTotal}</span>
+            <span class="wrc-kpi-sub">${r.hwTotal ? `${Math.round((r.hwDone / r.hwTotal) * 100)}% hoàn thành` : 'Chưa có bài mới'}</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="wrc-section-title"><i class="fa-solid fa-calendar-check text-emerald"></i> Điểm danh tự học 7 ngày trong tuần</div>
+          <div class="wrc-days-strip">
+            ${r.week.days.map((d) => {
+              const m = r.dayMinutes[d.iso] || 0;
+              const studied = m > 0;
+              return `
+                <div class="wrc-day-pill${studied ? ' studied' : ''}">
+                  <span class="wrc-day-name">${d.label}</span>
+                  <span class="wrc-day-date">${d.shortDate}</span>
+                  <span class="wrc-day-min">${studied ? `✓ ${m >= 60 ? formatMinutesShort(m) : `${Math.round(m)}p`}` : '—'}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        ${skillChips ? `
+          <div>
+            <div class="wrc-section-title"><i class="fa-solid fa-layer-group text-indigo"></i> Kỹ năng đã rèn luyện</div>
+            <div class="wrc-skills-row">${skillChips}</div>
+          </div>
+        ` : ''}
+
+        <div>
+          <div class="wrc-section-title"><i class="fa-solid fa-book-open text-indigo"></i> Nội dung chi tiết đã học &amp; kết quả trong tuần</div>
+          <div class="wrc-learned-list">${learnedHtml}</div>
+        </div>
+
+        ${r.reflection ? `
+          <div class="wrc-reflection-box">
+            <strong>💭 Tự nhận xét của học viên:</strong> “${esc(r.reflection)}”
+          </div>
+        ` : ''}
+      </div>
+
+      <div class="wrc-footer">
+        <span><i class="fa-solid fa-shield-check text-emerald"></i> Xác thực tự động từ hệ thống E-Learning Profile – English with Miss Nguyet</span>
+        <span>Xuất phiếu lúc: ${esc(r.generatedAt)}</span>
+      </div>
+    `;
+  }
+
+  function saveWeeklyReflectionNote() {
+    const input = $('st-nb-reflection-input');
+    if (!input || !state.student) return;
+    const wk = getNotebookWeekRange(state.stNbWeekOffset);
+    try {
+      localStorage.setItem(getNotebookStorageKey('reflect', wk.startIso), (input.value || '').trim());
+    } catch (_) {}
+    renderWeeklyReportCard();
+    showToast('Đã cập nhật tự nhận xét lên Phiếu Báo Cáo Tuần!', 'success');
+  }
+
+  function formatWeeklyReportPlainText(r) {
+    let txt = `🏆 PHIẾU BÁO CÁO HỌC TẬP TUẦN – ENGLISH WITH MISS NGUYET\n`;
+    txt += `👤 Học viên: ${r.student.studentName} | Lớp ${r.student.classCode} (Khóa ${r.student.level})\n`;
+    txt += `📅 Tuần: ${r.week.rangeLabel}\n`;
+    txt += `🎖️ Xếp loại: ${r.rank.label} | Mã: ${r.verifyCode}\n`;
+    txt += `⏱️ Thời gian học: ${r.totalTimeText} (${r.totalSessions} phiên • ${r.activeDays}/7 ngày)\n`;
+    txt += `📝 Bài đã nộp: ${r.submissionsCount} bài | ✅ Bài tập cô giao: ${r.hwDone}/${r.hwTotal}\n`;
+    if (r.highlights.length) {
+      txt += `📚 Nội dung đã học & kết quả:\n`;
+      r.highlights.forEach((h) => {
+        txt += `  • [${h.dateShort}] ${h.title} (${h.badge})\n`;
+      });
+    }
+    if (r.reflection) txt += `💭 Tự nhận xét: ${r.reflection}\n`;
+    txt += `✅ Xác thực tự động lúc ${r.generatedAt}`;
+    return txt;
+  }
+
+  function copyWeeklyReportText() {
+    if (!state.student) return;
+    const r = buildStudentWeeklyReportData(state.stNbWeekOffset);
+    const txt = formatWeeklyReportPlainText(r);
+    navigator.clipboard.writeText(txt)
+      .then(() => showToast('Đã copy Phiếu báo cáo tuần! Bạn có thể dán gửi Zalo cho cô ngay.', 'success'))
+      .catch(() => openModal('Phiếu Báo Cáo Tuần', '', `<textarea class="form-control" rows="12">${esc(txt)}</textarea>`));
+  }
+
+  async function submitWeeklyReportToTeacher() {
+    if (!state.student) return;
+    if (state.teacherPreview || state.student.isDemo) {
+      showToast('Chế độ Xem thử / Demo không gửi báo cáo thật lên Google Sheet.', 'info');
+      return;
+    }
+    const r = buildStudentWeeklyReportData(state.stNbWeekOffset);
+    const btn = $('btn-nb-submit-teacher');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang nộp cho cô...';
+    const tag = '📊 Phiếu báo cáo tuần';
+    const bodyText = formatWeeklyReportPlainText(r);
+    const subId = 'wrc_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    try {
+      const res = await apiPost({
+        action: 'submission',
+        submissionId: subId,
+        studentName: state.student.studentName,
+        classCode: state.student.classCode,
+        siteId: STUDENT_MSG_SITE_ID,
+        siteName: STUDENT_MSG_SITE_NAME,
+        skillType: 'MESSAGE',
+        topic: tag,
+        result: 'STUDENT_MSG',
+        workText: `[${tag}] ${bodyText}`
+      });
+      if (res && res.ok) {
+        if (!state.studentProfile) state.studentProfile = { studentMessages: [], feedbacks: [] };
+        if (!Array.isArray(state.studentProfile.studentMessages)) state.studentProfile.studentMessages = [];
+        state.studentProfile.studentMessages.unshift({
+          id: subId, direction: 'student',
+          studentKey: state.student.studentKey, studentName: state.student.studentName, classCode: state.student.classCode,
+          tag, text: bodyText, time: r.generatedAt, tsMs: Date.now()
+        });
+        showToast('Đã nộp Phiếu Báo Cáo Tuần trực tiếp vào Hộp thư Miss Nguyệt! 🎉', 'success');
+      } else {
+        showToast((res && res.error) || 'Chưa gửi được phiếu báo cáo.', 'error');
+      }
+    } catch (err) {
+      showToast('Lỗi kết nối: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Nộp thẳng cho cô';
+    }
+  }
+
+  function downloadWeeklyReportPng() {
+    if (!state.student) return;
+    try {
+      const r = buildStudentWeeklyReportData(state.stNbWeekOffset);
+      const W = 1080;
+      const items = r.highlights.length ? r.highlights : [{ dateShort: '--/--', title: 'Chưa có lượt tự học nào trong tuần này', badge: '0 phút' }];
+      const extraReflectH = r.reflection ? 82 : 0;
+      const H = 640 + items.length * 46 + extraReflectH;
+
+      const canvas = document.createElement('canvas');
+      const dpr = 2;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const roundRect = (x, y, w, h, rad) => {
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rad);
+        ctx.arcTo(x + w, y + h, x, y + h, rad);
+        ctx.arcTo(x, y + h, x, y, rad);
+        ctx.arcTo(x, y, x + w, y, rad);
+        ctx.closePath();
+      };
+
+      // Background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      // Header gradient
+      const grad = ctx.createLinearGradient(0, 0, W, 160);
+      grad.addColorStop(0, '#312e81');
+      grad.addColorStop(0.55, '#4338ca');
+      grad.addColorStop(1, '#0f766e');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, 152);
+
+      ctx.fillStyle = '#a5f3fc';
+      ctx.font = '700 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText('ENGLISH WITH MISS NGUYET • E-LEARNING PROFILE', 44, 46);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 32px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText('PHIẾU BÁO CÁO HỌC TẬP TUẦN', 44, 90);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.font = '600 19px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(`Tuần: ${r.week.rangeLabel}`, 44, 124);
+
+      // Rank pill
+      const rankColors = {
+        excellent: ['#fef08a', '#854d0e'],
+        good: ['#bbf7d0', '#166534'],
+        trying: ['#e0e7ff', '#3730a3'],
+        low: ['#fee2e2', '#991b1b']
+      };
+      const [rBg, rFg] = rankColors[r.rank.cls] || ['#fff', '#312e81'];
+      ctx.font = '800 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      const rankW = Math.max(210, ctx.measureText(r.rank.label).width + 44);
+      roundRect(W - 44 - rankW, 38, rankW, 44, 22);
+      ctx.fillStyle = rBg;
+      ctx.fill();
+      ctx.fillStyle = rFg;
+      ctx.textAlign = 'center';
+      ctx.fillText(r.rank.label, W - 44 - rankW / 2, 66);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.font = '700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(`MÃ MINH CHỨNG: ${r.verifyCode}`, W - 44, 112);
+      ctx.textAlign = 'left';
+
+      // Student bar
+      roundRect(44, 174, W - 88, 76, 16);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(`${r.student.studentName}  •  Lớp ${r.student.classCode} (Khóa ${r.student.level})`, 66, 208);
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(`Email hồ sơ: ${r.student.email || 'Chưa cập nhật'}`, 66, 234);
+
+      // 4 KPI Cards
+      const kpis = [
+        { bg: '#eef2ff', bd: '#c7d2fe', lbl: 'THỜI GIAN HỌC TUẦN', val: r.totalTimeText, sub: `${r.totalSessions} phiên học` },
+        { bg: '#ecfdf5', bd: '#a7f3d0', lbl: 'SỐ NGÀY TỰ HỌC', val: `${r.activeDays} / 7 ngày`, sub: 'Duy trì đều đặn' },
+        { bg: '#fffbeb', bd: '#fde68a', lbl: 'BÀI ĐÃ NỘP TUẦN', val: `${r.submissionsCount} bài`, sub: 'Điểm / Viết / Ghi âm' },
+        { bg: '#fff1f2', bd: '#fecdd3', lbl: 'BÀI TẬP CÔ GIAO', val: `${r.hwDone} / ${r.hwTotal}`, sub: r.hwTotal ? `${Math.round((r.hwDone / r.hwTotal) * 100)}% hoàn thành` : 'Chưa có bài mới' }
+      ];
+      const kpiW = (W - 88 - 36) / 4;
+      kpis.forEach((k, i) => {
+        const x = 44 + i * (kpiW + 12);
+        roundRect(x, 268, kpiW, 102, 16);
+        ctx.fillStyle = k.bg;
+        ctx.fill();
+        ctx.strokeStyle = k.bd;
+        ctx.stroke();
+        ctx.fillStyle = '#475569';
+        ctx.font = '700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(k.lbl, x + 16, 294);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '800 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(k.val, x + 16, 330);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(k.sub, x + 16, 355);
+      });
+
+      // 7-day strip
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText('ĐIỂM DANH TỰ HỌC 7 NGÀY TRONG TUẦN', 44, 404);
+      const dayW = (W - 88 - 6 * 10) / 7;
+      r.week.days.forEach((d, i) => {
+        const m = r.dayMinutes[d.iso] || 0;
+        const studied = m > 0;
+        const x = 44 + i * (dayW + 10);
+        roundRect(x, 418, dayW, 76, 12);
+        ctx.fillStyle = studied ? '#dcfce7' : '#f8fafc';
+        ctx.fill();
+        ctx.strokeStyle = studied ? '#86efac' : '#e2e8f0';
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = studied ? '#166534' : '#94a3b8';
+        ctx.font = '800 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(d.label, x + dayW / 2, 442);
+        ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(d.shortDate, x + dayW / 2, 461);
+        ctx.font = '800 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(studied ? `✓ ${Math.round(m)}p` : '—', x + dayW / 2, 482);
+      });
+      ctx.textAlign = 'left';
+
+      // Learned items
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText('NỘI DUNG CHI TIẾT ĐÃ HỌC & KẾT QUẢ TRONG TUẦN', 44, 528);
+
+      const listH = items.length * 46 + 18;
+      roundRect(44, 542, W - 88, listH, 16);
+      ctx.fillStyle = '#fafbff';
+      ctx.fill();
+      ctx.strokeStyle = '#e0e7ff';
+      ctx.stroke();
+
+      items.forEach((it, idx) => {
+        const y = 574 + idx * 46;
+        roundRect(62, y - 19, 64, 26, 7);
+        ctx.fillStyle = '#e0e7ff';
+        ctx.fill();
+        ctx.fillStyle = '#3730a3';
+        ctx.font = '800 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(it.dateShort, 94, y - 1);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '600 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        const maxTitle = it.title.length > 68 ? it.title.slice(0, 67) + '…' : it.title;
+        ctx.fillText(maxTitle, 140, y - 1);
+
+        ctx.font = '800 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        const bText = it.badge.length > 24 ? it.badge.slice(0, 23) + '…' : it.badge;
+        const bW = Math.min(200, ctx.measureText(bText).width + 20);
+        roundRect(W - 62 - bW, y - 19, bW, 26, 7);
+        ctx.fillStyle = '#dcfce7';
+        ctx.fill();
+        ctx.fillStyle = '#166534';
+        ctx.textAlign = 'center';
+        ctx.fillText(bText, W - 62 - bW / 2, y - 1);
+        ctx.textAlign = 'left';
+      });
+
+      let footY = 542 + listH + 20;
+      if (r.reflection) {
+        roundRect(44, footY, W - 88, 60, 12);
+        ctx.fillStyle = '#fffbeb';
+        ctx.fill();
+        ctx.strokeStyle = '#fcd34d';
+        ctx.stroke();
+        ctx.fillStyle = '#78350f';
+        ctx.font = '600 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        const refText = `Tự nhận xét: “${r.reflection.slice(0, 92)}${r.reflection.length > 92 ? '…' : ''}”`;
+        ctx.fillText(refText, 64, footY + 35);
+        footY += 76;
+      }
+
+      // Footer
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, H - 56, W, 56);
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.moveTo(0, H - 56); ctx.lineTo(W, H - 56); ctx.stroke();
+      ctx.fillStyle = '#475569';
+      ctx.font = '700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText('✓ Xác thực tự động từ E-Learning Profile – English with Miss Nguyet', 44, H - 23);
+      ctx.textAlign = 'right';
+      ctx.fillText(`Xuất phiếu lúc: ${r.generatedAt}`, W - 44, H - 23);
+
+      const safeSlug = slugKey(r.student.studentName || 'hocvien').replace(/\s+/g, '_');
+      const link = document.createElement('a');
+      link.download = `PhieuBaoCaoTuan_${r.student.classCode || 'VSTEP'}_${safeSlug}_${r.week.startIso}.png`;
+      link.href = canvas.toDataURL('image/png');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('Đã tải ảnh Phiếu Báo Cáo Tuần (PNG) sắc nét! Bạn gửi ảnh này nộp cho cô nhé 📸', 'success');
+    } catch (err) {
+      showToast('Không tạo được ảnh tự động, bạn có thể chụp màn hình khung Phiếu Báo Cáo bên dưới nhé!', 'info');
+    }
+  }
+
+  function renderStudentJournal() {
+    const wrap = $('st-nb-journal-list');
+    if (!wrap || !state.student || !state.studentProfile) return;
+
+    const wk = getNotebookWeekRange(state.stNbWeekOffset);
+    const scope = state.stNbScope === 'all' ? 'all' : 'week';
+    const skFilter = state.stNbSkill || 'all';
+    if ($('st-nb-scope-filter')) $('st-nb-scope-filter').value = scope;
+    if ($('st-nb-skill-filter')) $('st-nb-skill-filter').value = skFilter;
+
+    const logs = Array.isArray(state.studentProfile.recentLogs) ? state.studentProfile.recentLogs : [];
+    const subs = Array.isArray(state.studentProfile.submissions) ? state.studentProfile.submissions : [];
+
+    const byDate = {};
+    const ensureDay = (dateIso) => {
+      if (!byDate[dateIso]) byDate[dateIso] = { dateIso, entries: [], totalMin: 0 };
+      return byDate[dateIso];
+    };
+
+    logs.forEach((l) => {
+      if (!l) return;
+      const ms = parseFlexibleTsMs(l.lastSeen || l.startTime);
+      if (!ms) return;
+      if (scope === 'week' && (ms < wk.startMs || ms > wk.endMs)) return;
+      const info = getFriendlySiteInfo(l.siteName);
+      if (skFilter !== 'all' && info.skill !== skFilter) return;
+      const dateIso = getDateIsoFromTsMs(ms);
+      if (!dateIso) return;
+      const mins = Math.max(0, Number(l.durationMin) || 0);
+      const day = ensureDay(dateIso);
+      day.totalMin = Math.round((day.totalMin + mins) * 10) / 10;
+      day.entries.push({
+        type: 'log',
+        ms,
+        clock: (formatDisplayVnDateTime(l.startTime || l.lastSeen || '').split(' ')[1] || '').slice(0, 5),
+        durationMin: mins,
+        siteTitle: info.title,
+        skill: info.skill,
+        steps: parseLearnedSteps(l.content),
+        result: String(l.result || '').trim()
+      });
+    });
+
+    subs.forEach((sub) => {
+      if (!sub || /lich su cu tren may/i.test(stripTones(sub.topic))) return;
+      const ms = parseFlexibleTsMs(sub.time);
+      if (!ms) return;
+      if (scope === 'week' && (ms < wk.startMs || ms > wk.endMs)) return;
+      const info = getFriendlySiteInfo(sub.siteName);
+      if (skFilter !== 'all' && info.skill !== skFilter) return;
+      const dateIso = getDateIsoFromTsMs(ms);
+      if (!dateIso) return;
+      const day = ensureDay(dateIso);
+      day.entries.push({
+        type: 'sub',
+        ms,
+        clock: (formatDisplayVnDateTime(sub.time || '').split(' ')[1] || '').slice(0, 5),
+        durationMin: 0,
+        siteTitle: info.title,
+        skill: info.skill,
+        steps: sub.topic ? [String(sub.topic).trim()] : ['Đã nộp bài làm'],
+        result: String(sub.result || (sub.audioLinks && sub.audioLinks.length ? '🎙️ Đã nộp bản ghi âm' : '✅ Đã nộp bài')).trim()
+      });
+    });
+
+    const daysList = Object.values(byDate).sort((a, b) => b.dateIso.localeCompare(a.dateIso));
+    if (!daysList.length) {
+      wrap.innerHTML = `<div class="empty-box" style="padding:28px 16px;"><i class="fa-solid fa-book-open"></i>Chưa có dữ liệu học tập nào khớp bộ lọc${scope === 'week' ? ` trong ${esc(wk.optionLabel)}` : ''}. Bạn hãy thử chuyển sang <strong>Tất cả lịch sử gần đây</strong> hoặc vào học 1 bài ngay nhé!</div>`;
+      return;
+    }
+
+    const todayIso = getTodayIsoLocal();
+    const yest = new Date(); yest.setDate(yest.getDate() - 1);
+    const yestIso = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(2, '0')}-${String(yest.getDate()).padStart(2, '0')}`;
+    const vnDayNames = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+    wrap.innerHTML = daysList.map((day) => {
+      const pIso = day.dateIso.split('-');
+      const dObj = new Date(Number(pIso[0]), Number(pIso[1]) - 1, Number(pIso[2]));
+      const dayPrefix = day.dateIso === todayIso ? 'Hôm nay' : (day.dateIso === yestIso ? 'Hôm qua' : vnDayNames[dObj.getDay()]);
+      const dateLabel = `${dayPrefix} • ${formatCleanDueDate(day.dateIso)}`;
+      let savedNote = '';
+      try { savedNote = String(localStorage.getItem(getNotebookStorageKey('daynote', day.dateIso)) || '').trim(); } catch (_) {}
+
+      const entriesHtml = day.entries.sort((a, b) => b.ms - a.ms).map((en) => {
+        const skMeta = getSkillMeta(en.skill);
+        const stepsHtml = en.steps.length
+          ? en.steps.map(st => `<span class="nb-step-chip"><i class="fa-solid fa-check text-emerald"></i> ${esc(st)}</span>`).join('')
+          : `<span class="nb-step-chip">Ôn luyện trên trang ${esc(en.siteTitle)}</span>`;
+        return `
+          <div class="nb-entry-card">
+            <div class="nb-entry-top">
+              <div class="nb-entry-site">
+                <span class="hw-site-tag" style="background:${skMeta.color}18; color:${skMeta.color};"><i class="${skMeta.icon}"></i> ${esc(skMeta.short)}</span>
+                <span>${esc(en.siteTitle)}</span>
+                ${en.type === 'sub' ? '<span class="lvl-tag B1">Nộp bài</span>' : ''}
+              </div>
+              <span class="nb-entry-time">
+                ${en.clock ? `<i class="fa-regular fa-clock"></i> ${esc(en.clock)}` : ''}
+                ${en.durationMin > 0 ? ` • <strong>${esc(formatMinutesShort(en.durationMin))}</strong>` : ''}
+              </span>
+            </div>
+            <div class="nb-step-chips">${stepsHtml}</div>
+            ${en.result ? `<div class="nb-entry-result"><i class="fa-solid fa-trophy"></i> Kết quả: ${esc(en.result)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="nb-day-group">
+          <div class="nb-day-head">
+            <span class="nb-day-title"><i class="fa-regular fa-calendar-check text-indigo"></i> ${esc(dateLabel)}</span>
+            <span class="nb-day-stats">${day.entries.length} hoạt động${day.totalMin > 0 ? ` • Tổng ${esc(formatMinutesShort(day.totalMin))}` : ''}</span>
+          </div>
+          <div class="nb-day-entries">${entriesHtml}</div>
+          <div class="nb-day-note-box">
+            <i class="fa-solid fa-note-sticky" style="color:#d97706;"></i>
+            <input type="text" class="form-control sm" data-nb-day-input="${esc(day.dateIso)}" value="${esc(savedNote)}" maxlength="220" placeholder="Ghi chú kiến thức / từ vựng mới bạn rút ra trong ngày ${esc(formatCleanDueDate(day.dateIso))}..." />
+            <button type="button" class="btn btn-soft btn-xs" data-nb-day-save="${esc(day.dateIso)}">
+              <i class="fa-solid fa-floppy-disk"></i> Lưu ghi chú
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    wrap.querySelectorAll('[data-nb-day-save]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const iso = btn.getAttribute('data-nb-day-save');
+        const inp = wrap.querySelector(`[data-nb-day-input="${iso}"]`);
+        if (!inp) return;
+        try { localStorage.setItem(getNotebookStorageKey('daynote', iso), (inp.value || '').trim()); } catch (_) {}
+        showToast(`Đã lưu ghi chú Sổ tay ngày ${formatCleanDueDate(iso)}!`, 'success');
+      });
     });
   }
 

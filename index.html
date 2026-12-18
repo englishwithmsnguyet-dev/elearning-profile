@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="styles.css?v=20261218_v64" />
+  <link rel="stylesheet" href="styles.css?v=20261218_v65" />
   <link rel="stylesheet" href="flower_garden.css?v=20261206_v26" />
 </head>
 <body>
@@ -461,6 +461,89 @@
             </div>
             <div id="st-lessons-summary" class="lp-summary-bar hidden"></div>
             <div id="st-lessons-list" class="lp-list"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4B: SỔ TAY HỌC TẬP & PHIẾU BÁO CÁO TUẦN (STUDENT LEARNING NOTEBOOK) -->
+        <div id="st-view-notebook" class="tab-view hidden">
+          <div class="nb-toolbar">
+            <div class="nb-mode-tabs" id="st-nb-mode-tabs">
+              <button type="button" class="nb-mode-tab active" data-nb-tab="report">
+                <i class="fa-solid fa-award"></i> Phiếu Báo Cáo Tuần
+              </button>
+              <button type="button" class="nb-mode-tab" data-nb-tab="journal">
+                <i class="fa-solid fa-book-bookmark"></i> Nhật ký chi tiết từng buổi
+              </button>
+            </div>
+            <div class="nb-week-controls">
+              <label for="st-nb-week-select" class="nb-week-label"><i class="fa-regular fa-calendar-days"></i> Chọn tuần:</label>
+              <select id="st-nb-week-select" class="form-control sm"></select>
+            </div>
+          </div>
+
+          <!-- SUBPANEL 1: PHIẾU BÁO CÁO TUẦN (CHỤP / TẢI ẢNH NỘP GIÁO VIÊN) -->
+          <div id="st-nb-panel-report" class="nb-panel">
+            <div class="nb-action-strip">
+              <div class="nb-action-hint">
+                <i class="fa-solid fa-camera-retro text-indigo"></i>
+                <span>Học viên có thể <strong>chụp màn hình phiếu bên dưới</strong> hoặc bấm <strong>Tải ảnh Phiếu (PNG)</strong> để nộp cho Miss Nguyệt làm minh chứng học tập tuần!</span>
+              </div>
+              <div class="nb-action-btns">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-nb-download-png">
+                  <i class="fa-solid fa-image"></i> Tải ảnh Phiếu (PNG)
+                </button>
+                <button type="button" class="btn btn-emerald btn-sm" id="btn-nb-submit-teacher">
+                  <i class="fa-solid fa-paper-plane"></i> Nộp thẳng cho cô
+                </button>
+                <button type="button" class="btn btn-soft btn-sm" id="btn-nb-copy-text">
+                  <i class="fa-regular fa-copy"></i> Copy báo cáo chữ
+                </button>
+              </div>
+            </div>
+
+            <!-- Khung Phiếu Báo Cáo Tuần chuẩn đẹp để chụp màn hình -->
+            <div id="st-weekly-report-card" class="wrc-card"></div>
+
+            <!-- Ghi chú tự rút ra của học viên cho tuần này (hiện ngay trong phiếu) -->
+            <div class="nb-reflection-bar">
+              <label for="st-nb-reflection-input">
+                <i class="fa-solid fa-pen-nib text-indigo"></i> Tự nhận xét / Điều em tâm đắc nhất tuần này (tùy chọn – tự hiện trên Phiếu báo cáo):
+              </label>
+              <div class="nb-reflection-row">
+                <input type="text" id="st-nb-reflection-input" class="form-control sm" maxlength="200" placeholder="VD: Tuần này em đã nắm chắc cách bắt từ khóa Listening Part 2 và hoàn thành đủ bài tập cô giao!" />
+                <button type="button" class="btn btn-soft btn-sm" id="btn-nb-save-reflection">
+                  <i class="fa-solid fa-check"></i> Lưu vào Phiếu
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBPANEL 2: NHẬT KÝ CHI TIẾT TỪNG LẦN VÀO HỌC -->
+          <div id="st-nb-panel-journal" class="nb-panel hidden">
+            <div class="panel-card">
+              <div class="panel-head compact">
+                <div>
+                  <h2><i class="fa-solid fa-book-open text-indigo"></i> Nhật ký chi tiết: Mỗi lần vào học được gì?</h2>
+                  <p>Tự động ghi lại từng bài học, từng mục bạn đã xem, điểm số đạt được và ghi chú cá nhân sau mỗi buổi học.</p>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <select id="st-nb-scope-filter" class="form-control sm">
+                    <option value="week">Trong tuần đang chọn</option>
+                    <option value="all">Tất cả lịch sử gần đây</option>
+                  </select>
+                  <select id="st-nb-skill-filter" class="form-control sm">
+                    <option value="all">Tất cả kỹ năng</option>
+                    <option value="listening">🎧 Listening</option>
+                    <option value="reading">📖 Reading</option>
+                    <option value="writing">✍️ Writing</option>
+                    <option value="speaking">🗣️ Speaking</option>
+                    <option value="foundation">📚 Nền tảng</option>
+                    <option value="mocktest">🏆 Thi thử Mock Test</option>
+                  </select>
+                </div>
+              </div>
+              <div id="st-nb-journal-list" class="nb-timeline"></div>
+            </div>
           </div>
         </div>
 
@@ -1049,6 +1132,6 @@
   <script src="flower_garden.js?v=20261206_v26"></script>
   <script src="cat_manager.js?v=20261206_v36"></script>
   <script src="live_monitor.js?v=20261210_v50"></script>
-  <script src="app.js?v=20261218_v87"></script>
+  <script src="app.js?v=20261218_v88"></script>
 </body>
 </html>
