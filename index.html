@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="styles.css?v=20261218_v63" />
+  <link rel="stylesheet" href="styles.css?v=20261218_v64" />
   <link rel="stylesheet" href="flower_garden.css?v=20261206_v26" />
 </head>
 <body>
@@ -811,7 +811,11 @@
                 <p>Xem lại toàn bộ các buổi học đã dạy, sửa điểm danh hoặc tạo lại thông báo gửi nhóm Zalo.</p>
               </div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <select id="lp-filter-class" class="form-control sm" style="min-width:140px;"></select>
+                <select id="lp-filter-class" class="form-control sm" style="min-width:135px;"></select>
+                <select id="lp-sort-order" class="form-control sm" style="min-width:148px;" title="Thứ tự sắp xếp các buổi học">
+                  <option value="newest">📅 Mới nhất trước</option>
+                  <option value="oldest">📅 Cũ nhất (Buổi 1 → cuối)</option>
+                </select>
                 <button type="button" class="btn btn-primary btn-xs" id="btn-import-classmgmt" title="Trích xuất toàn bộ tiến độ, điểm danh & ảnh từ trang CLASS MANAGEMENT sang đây">
                   <i class="fa-solid fa-file-import"></i> Lấy từ Class Management
                 </button>
@@ -1045,6 +1049,6 @@
   <script src="flower_garden.js?v=20261206_v26"></script>
   <script src="cat_manager.js?v=20261206_v36"></script>
   <script src="live_monitor.js?v=20261210_v50"></script>
-  <script src="app.js?v=20261218_cloudprog"></script>
+  <script src="app.js?v=20261218_v87"></script>
 </body>
 </html>
