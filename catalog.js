@@ -417,11 +417,11 @@ window.LEARNING_CATALOG = [
     id: 'toeicreadingpart5',
     siteName: 'TOEIC READING PART 5',
     title: 'TOEIC READING',
-    subtitle: 'Luyện đọc hiểu & ngữ pháp TOEIC Part 5 trọng tâm kèm giải thích chi tiết từng câu hỏi.',
+    subtitle: 'Luyện đọc hiểu & ngữ pháp TOEIC toàn diện (Part 5, Part 6, Part 7) kèm giải thích chi tiết từng câu hỏi.',
     skill: 'reading',
     level: 'TOEIC',
     url: 'https://englishwithmsnguyet-dev.github.io/toeicreadingpart5/',
-    tags: ['toeic', 'reading', 'doc hieu', 'part 5', 'toeic reading'],
+    tags: ['toeic', 'reading', 'doc hieu', 'part 5', 'part 6', 'part 7', 'toeic reading'],
     storageKeys: ['pair:vstep_student_name|vstep_student_class']
   },
   {
@@ -438,13 +438,13 @@ window.LEARNING_CATALOG = [
   {
     id: 'toeicplacementtest',
     siteName: 'TOEIC PLACEMENT TEST',
-    title: 'TOEIC PLACEMENT TEST',
-    subtitle: 'Bài kiểm tra đầu vào TOEIC đánh giá chính xác trình độ hiện tại và định hướng lộ trình học.',
+    title: 'PHÒNG THI THỬ TOEIC 2 KỸ NĂNG',
+    subtitle: 'Phòng thi thử TOEIC Listening & Reading (200 câu – 120 phút) chuẩn giao diện thi máy, chấm điểm & phân tích chi tiết.',
     skill: 'mocktest',
     skills: ['mocktest'],
     level: 'TOEIC',
     url: 'https://englishwithmsnguyet-dev.github.io/toeicplacementtest/',
-    tags: ['toeic', 'placement test', 'thi thu', 'dau vao', 'kiem tra'],
+    tags: ['toeic', 'phong thi thu', '2 ky nang', 'listening', 'reading', 'mock test', 'thi thu', 'placement test'],
     storageKeys: ['pair:vstep_student_name|vstep_student_class']
   }
 ];
