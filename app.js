@@ -1074,6 +1074,132 @@
     });
   }
 
+  function getExercisePresetsForSite(siteId) {
+    const id = String(siteId || '').trim();
+    if (!id) return [];
+    if (id === 'vstepwritingpractice-b1' || id === 'vstepwritingpractice-b2') {
+      const idx = Array.isArray(window.ESSAY_TOPIC_INDEX) ? window.ESSAY_TOPIC_INDEX : [];
+      const catNames = {
+        1: 'Dạng 01 • Discussion (Bàn luận 2 mặt)',
+        2: 'Dạng 02 • Opinion (Đồng ý / Không đồng ý)',
+        3: 'Dạng 03 • Advantages & Disadvantages',
+        4: 'Dạng 04 • Causes / Effects / Solutions'
+      };
+      return idx.map((row) => ({
+        group: catNames[row[0]] || `Dạng 0${row[0]}`,
+        title: `DẠNG 0${row[0]} – ĐỀ ${row[1]}: ${String(row[3] || row[2] || '').toUpperCase()}`,
+        searchExtra: `${row[2] || ''} ${row[3] || ''} de ${row[1]}`,
+        match: [String(row[2] || ''), String(row[3] || '')].filter(Boolean)
+      }));
+    }
+    const base = window.EXERCISE_PRESETS && window.EXERCISE_PRESETS[id];
+    return Array.isArray(base) ? base : [];
+  }
+
+  function resolveExercisePresetForAssignment(asg) {
+    const siteTok = normalizeSiteToken(asg.siteId || '');
+    const siteNameTok = normalizeSiteToken(asg.siteName || '');
+    let siteKey = asg.siteId || '';
+    if (!siteKey || !(window.EXERCISE_PRESETS && window.EXERCISE_PRESETS[siteKey])) {
+      if (siteTok.includes('basicwriting') || siteNameTok.includes('basicwriting')) siteKey = 'vstepbasicwriting';
+      else if (siteTok === 'vsteplistening' || siteNameTok === 'listeningvstep') siteKey = 'vsteplistening';
+      else if (siteTok === 'vstepreadingskills' || siteNameTok.includes('readingskills')) siteKey = 'vstepreadingskills';
+    }
+    const presets = (window.EXERCISE_PRESETS && window.EXERCISE_PRESETS[siteKey]) || [];
+    if (!presets.length) return null;
+
+    const cleanNorm = (s) => stripTones(s).replace(/[^a-z0-9]+/g, ' ').trim();
+    const asgNorm = cleanNorm(asg.title || '');
+    if (!asgNorm) return null;
+
+    // 1. Khớp chính xác tiêu đề chuẩn từ danh sách bài có sẵn
+    const exact = presets.find((p) => cleanNorm(p.title) === asgNorm);
+    if (exact) return exact;
+
+    // 2. Khớp khi cô gõ tên bài trùng khớp với chuỗi match của bài tập (vd: "BÀI TẬP THÊM 2 (TRẠNG TỪ)")
+    const matchHit = presets.find((p) => (p.match || []).some((m) => {
+      const mn = cleanNorm(m);
+      return mn.length >= 8 && (asgNorm === mn || asgNorm.includes(mn));
+    }));
+    if (matchHit) return matchHit;
+
+    // 3. Đối chiếu chuẩn 1-1 các kiểu tên quen thuộc trên Basic Writing (vd: "BÀI TẬP ÁP DỤNG 2 (GIỚI TỪ CHỈ NƠI CHỐN)" -> "BÀI ÁP DỤNG 2 (GIỚI TỪ)")
+    if (siteKey === 'vstepbasicwriting') {
+      const mApDung = asgNorm.match(/\bbai(?:\s+tap)?\s+ap\s+dung\s*0*([1-3])\b/);
+      if (mApDung) {
+        const num = Number(mApDung[1]);
+        const targetG = detectGrammarTopics(asg.title);
+        if (targetG.length) {
+          const hit = presets.find((p) => {
+            const pt = cleanNorm(p.title);
+            return new RegExp(`\\bbai(?:\\s+tap)?\\s+ap\\s+dung\\s*0*${num}\\b`).test(pt)
+              && detectGrammarTopics(p.title).some(g => targetG.some(tg => tg.key === g.key));
+          });
+          if (hit) return hit;
+        }
+      }
+      if (/\bluyen\s+tap\s+chung\b/.test(asgNorm)) {
+        const targetG = detectGrammarTopics(asg.title);
+        if (targetG.length) {
+          const exNumM = asgNorm.match(/\b(?:exercise|bai)\s*0*([1-4])\b/);
+          const hit = presets.find((p) => {
+            const pt = cleanNorm(p.title);
+            if (!/\bluyen\s+tap\s+chung\b/.test(pt)) return false;
+            if (!detectGrammarTopics(p.title).some(g => targetG.some(tg => tg.key === g.key))) return false;
+            if (exNumM) return new RegExp(`\\b(?:exercise|bai)\\s*0*${Number(exNumM[1])}\\b`).test(pt);
+            return !/\bexercise\s*0*[1-4]\b/.test(pt) || targetG.some(tg => tg.key === 'dong_tu');
+          });
+          if (hit) return hit;
+        }
+      }
+    }
+    return null;
+  }
+
+  function matchesBasicWritingCustomExercise(asgTitle, subTopic) {
+    const cleanNorm = (s) => stripTones(s).replace(/[^a-z0-9]+/g, ' ').trim();
+    const tNorm = cleanNorm(asgTitle);
+    const sNorm = cleanNorm(subTopic);
+    if (!tNorm || !sNorm) return false;
+
+    const targetG = detectGrammarTopics(asgTitle);
+    if (targetG.length > 0) {
+      const foundG = detectGrammarTopics(subTopic);
+      const targetKeys = new Set(targetG.map(g => g.key));
+      if (foundG.length > 0 && !foundG.some(f => targetKeys.has(f.key))) return false;
+      // Nếu bài giao yêu cầu chủ điểm cụ thể (vd: GIỚI TỪ) thì bài nộp phải có đúng chủ điểm đó (trừ các bài tên không ghi chủ điểm như "EXERCISE 01: THỜI GIAN & ĐỊA ĐIỂM")
+      if (foundG.length === 0) {
+        const extraTopicHints = {
+          gioi_tu: /\b(thoi gian|dia diem|noi chon|huong di|muc dich|cum dong tu|v ing|luyen tap chung [12])\b/,
+          dong_tu: /\b(present simple|present continuous|simple past|present perfect|simple future|khiem khuyet)\b/,
+          dai_tu: /\b(dien la thu|this these)\b/
+        };
+        const hasHint = targetG.some(tg => extraTopicHints[tg.key] && extraTopicHints[tg.key].test(sNorm));
+        if (!hasHint) return false;
+      }
+    }
+
+    // Nếu tiêu đề chỉ định loại bài tập cụ thể -> phải khớp ĐÚNG loại & số đó, không gom nhầm sang bài khác cùng chủ điểm!
+    const patterns = [
+      { re: /\bbai(?:\s+tap)?\s+ap\s+dung\s*0*(\d+)\b/, test: (n) => new RegExp(`\\bbai(?:\\s+tap)?\\s+ap\\s+dung\\s*0*${n}\\b`) },
+      { re: /\bbai(?:\s+tap)?\s+them\s*0*(\d+)\b/, test: (n) => new RegExp(`\\bbai(?:\\s+tap)?\\s+them\\s*0*${n}\\b`) },
+      { re: /\bexercise\s*0*(\d+)\b/, test: (n) => new RegExp(`\\bexercise\\s*0*${n}\\b`) },
+      { re: /\bluyen\s+tap\s+chung(?:\s*0*(\d+))?\b/, test: (n) => n ? new RegExp(`\\bluyen\\s+tap\\s+chung\\s*0*${n}\\b`) : /\b(luyen\s+tap\s+chung|exercise\s*0*[12]\s*\(trang\s+tu\)|exercise\s*0*[12]\s+trang\s+tu)\b/ },
+      { re: /\bbai\s*0*(\d+)\b/, test: (n) => new RegExp(`\\bbai\\s*0*${n}\\b`) }
+    ];
+    let hasSpecificPattern = false;
+    for (let i = 0; i < patterns.length; i++) {
+      const m = tNorm.match(patterns[i].re);
+      if (m) {
+        hasSpecificPattern = true;
+        const num = m[1] ? Number(m[1]) : null;
+        if (!patterns[i].test(num).test(sNorm)) return false;
+        break;
+      }
+    }
+    return hasSpecificPattern || targetG.length > 0;
+  }
+
   function evaluateAssignmentProgressLocal(asg, studentLogs, studentSubs, fallbackBackend) {
     const asgSiteTok = normalizeSiteToken(asg.siteName);
     const asgIdTok = normalizeSiteToken(asg.siteId);
@@ -1178,13 +1304,71 @@
     // 3. CÁC BÀI TẬP KHÁC (Basic Writing, Listening, Reading, Speaking, TOEIC...)
     // Bỏ lùi -24 giờ (chỉ cho phép sai lệch đồng hồ 5 phút) để không nhận nhầm bài học hôm trước!
     const minMs = createdMs ? (createdMs - 5 * 60 * 1000) : 0;
+    const isBasicWritingSite = asgIdTok === 'vstepbasicwriting' || asgSiteTok.includes('basicwriting');
+    const isReadingSkillsSite = asgIdTok === 'vstepreadingskills' || asgSiteTok.includes('readingskills');
+    const isListeningSkillsSite = asgIdTok === 'vsteplistening' || asgSiteTok === 'listeningvstep';
+    const matchedPreset = resolveExercisePresetForAssignment(asg);
+    const cleanNorm = (s) => stripTones(s).replace(/[^a-z0-9]+/g, ' ').trim();
+
+    const matchesPresetText = (rawText) => {
+      if (!matchedPreset || !Array.isArray(matchedPreset.match) || !matchedPreset.match.length) return false;
+      const norm = cleanNorm(rawText);
+      if (!norm) return false;
+      return matchedPreset.match.some((m) => {
+        const mn = cleanNorm(m);
+        return mn && norm.includes(mn);
+      });
+    };
+
+    // 3A. SIẾT CHẶT CHO BASIC WRITING:
+    // - CHỈ chấm "✅ Đã xong" khi học viên CÓ BÀI NỘP ĐIỂM (siteSubs) khớp đúng bài tập / chủ điểm đã giao!
+    // - Tuyệt đối KHÔNG chấm "✅ Đã xong" khi học viên mới chỉ mở xem lý thuyết >= 5 phút (chỉ báo "⏳ Đang làm" nếu có mở học sau khi giao).
+    if (isBasicWritingSite) {
+      const targetG = detectGrammarTopics(asg.title);
+      const matchedSubs = siteSubs.filter((sub) => {
+        if (matchedPreset) return matchesPresetText(sub.topic);
+        if (matchesBasicWritingCustomExercise(asg.title, sub.topic)) return true;
+        // Nếu cô giao tiêu đề tự do không có chủ điểm/số bài -> chỉ nhận bài nộp sau thời điểm giao
+        if (!targetG.length && !/\b(bai|exercise|luyen tap)\b/.test(cleanNorm(asg.title))) {
+          const t = parseFlexibleTsMs(sub.time);
+          return !minMs || !t || t >= minMs;
+        }
+        return false;
+      });
+
+      const relevantLogs = siteLogs.filter((l) => {
+        if (matchedPreset && matchesPresetText(l.content)) return true;
+        const t = parseFlexibleTsMs(l.lastSeen || l.startTime);
+        if (minMs && t && t < minMs) return false;
+        if (targetG.length > 0) {
+          const foundG = detectGrammarTopics(l.content);
+          const targetKeys = new Set(targetG.map(g => g.key));
+          if (foundG.length > 0 && !foundG.some(f => targetKeys.has(f.key))) return false;
+        }
+        return true;
+      });
+      const mins = Math.round(relevantLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
+
+      if (matchedSubs.length > 0) {
+        return {
+          status: 'done',
+          minutes: mins,
+          submissionsCount: matchedSubs.length,
+          lastSeen: (matchedSubs[0] && matchedSubs[0].time) || ''
+        };
+      }
+      if (relevantLogs.length > 0 || mins > 0) {
+        return { status: 'in_progress', minutes: mins, submissionsCount: 0, lastSeen: '' };
+      }
+      return { status: 'pending', minutes: 0, submissionsCount: 0, lastSeen: '' };
+    }
+
     const targetGrammar = detectGrammarTopics(asg.title);
     const targetPractices = extractPracticeNumbers(asg.title);
 
     const isCompatibleText = (rawText) => {
       const txt = String(rawText || '').trim();
       if (!txt) return true;
-      // Nếu tiêu đề bài giao chỉ định 1 chủ điểm ngữ pháp (vd: ĐẠI TỪ) mà bài làm lại ghi rõ chủ điểm KHÁC (vd: DANH TỪ / TỔNG ÔN) -> loại!
       if (targetGrammar.length > 0) {
         const found = detectGrammarTopics(txt);
         if (found.length > 0) {
@@ -1192,8 +1376,6 @@
           if (!found.some((f) => targetKeys.has(f.key))) return false;
         }
       }
-      // Nếu tiêu đề bài giao chỉ định Practice/Lesson/Part số cụ thể (vd: PRACTICE 04) mà log/bài nộp ghi CÙNG LOẠI nhưng số KHÁC (vd: PRACTICE 03) -> loại!
-      // (Không loại nhầm khi log ghi "PART 01" còn bài giao là "PRACTICE 04" vì khác loại)
       if (targetPractices.length > 0) {
         const foundP = extractPracticeNumbers(txt);
         if (foundP.length > 0) {
@@ -1211,21 +1393,40 @@
 
     const specificTargets = targetPractices.filter((tp) => tp.kind !== 'part' && tp.kind !== 'phan');
 
-    // Khớp ĐÍCH DANH số bài (vd: PRACTICE 08 / DẠNG 03 / LESSON 05) hoặc chủ điểm ngữ pháp (vd: ĐẠI TỪ)
+    // 3B. SIẾT CHẶT CHO READING SKILLS: khi giao đúng DẠNG XX / SKIMMING / SCANNING
+    // -> Chỉ tính "✅ Đã xong" khi có bài nộp khớp hoặc log thực sự làm PRACTICE của đúng Dạng/Kỹ năng đó (loại hoàn toàn các log mở Trang chủ / Chăm Hoa!)
+    if (isReadingSkillsSite && (matchedPreset || specificTargets.length > 0 || /\b(skimming|scanning)\b/i.test(asg.title || ''))) {
+      const readingKeyMatch = (txt) => {
+        if (matchedPreset && matchesPresetText(txt)) return true;
+        if (specificTargets.length > 0) {
+          const foundP = extractPracticeNumbers(txt);
+          if (foundP.length > 0 && specificTargets.every((tp) => foundP.some((fp) => fp.kind === tp.kind && fp.num === tp.num))) return true;
+        }
+        return false;
+      };
+      const matchedSubs = siteSubs.filter((sub) => readingKeyMatch(sub.topic));
+      const matchedPracticeLogs = siteLogs.filter((l) => readingKeyMatch(l.content) && /\bpractice\b/i.test(String(l.content || '')));
+      const mins = Math.round(matchedPracticeLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
+      if (matchedSubs.length > 0 || (matchedPracticeLogs.length > 0 && mins >= 3)) {
+        return { status: 'done', minutes: mins, submissionsCount: matchedSubs.length, lastSeen: (matchedSubs[0] && matchedSubs[0].time) || '' };
+      }
+      if (matchedPracticeLogs.length > 0) {
+        return { status: 'in_progress', minutes: mins, submissionsCount: 0, lastSeen: '' };
+      }
+      return { status: 'pending', minutes: 0, submissionsCount: 0, lastSeen: '' };
+    }
+
+    // 3C. Khớp ĐÍCH DANH số bài (vd: PRACTICE 08 / DẠNG 03 / LESSON 05)
     // -> Nếu học viên đã làm ĐÚNG bài này TRƯỚC lúc cô bấm giao lên web thì vẫn tự động ghi nhận!
     const isExplicitMatch = (rawText) => {
       const txt = String(rawText || '').trim();
       if (!txt || !isCompatibleText(txt)) return false;
+      if (matchedPreset && matchesPresetText(txt)) return true;
       if (specificTargets.length > 0) {
         const foundP = extractPracticeNumbers(txt);
         if (foundP.length > 0 && specificTargets.every((tp) => foundP.some((fp) => fp.kind === tp.kind && fp.num === tp.num))) {
           return true;
         }
-      }
-      if (targetGrammar.length > 0) {
-        const foundG = detectGrammarTopics(txt);
-        const targetKeys = new Set(targetGrammar.map((g) => g.key));
-        if (foundG.some((f) => targetKeys.has(f.key))) return true;
       }
       return false;
     };
@@ -1240,12 +1441,27 @@
       if (isExplicitMatch(l.content)) return true;
       const t = parseFlexibleTsMs(l.lastSeen || l.startTime);
       if (minMs && t && t < minMs) return false;
+      // Trên Listening Skills nếu bài giao có chỉ định số PRACTICE cụ thể -> log chỉ mở Home/Lý thuyết không ghi số PRACTICE chỉ tính Đang làm
+      if (isListeningSkillsSite && specificTargets.length > 0) {
+        const foundP = extractPracticeNumbers(l.content);
+        if (!foundP.some(fp => fp.kind === 'practice')) return false;
+      }
       return isCompatibleText(l.content);
     });
     const mins = Math.round(matchedLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
 
-    if (matchedSubs.length > 0 || mins >= 5 || matchedLogs.length >= 2) {
-      return { status: 'done', minutes: mins, submissionsCount: matchedSubs.length, lastSeen: '' };
+    if (matchedSubs.length > 0) {
+      return { status: 'done', minutes: mins, submissionsCount: matchedSubs.length, lastSeen: (matchedSubs[0] && matchedSubs[0].time) || '' };
+    }
+    if (isListeningSkillsSite && specificTargets.length > 0) {
+      // Listening Practice cụ thể: nếu có log đúng PRACTICE XX nhưng chưa bấm nộp -> Đang làm (chỉ tính Xong khi bấm nộp có điểm!)
+      if (matchedLogs.length > 0 || mins > 0) {
+        return { status: 'in_progress', minutes: mins, submissionsCount: 0, lastSeen: '' };
+      }
+      return { status: 'pending', minutes: 0, submissionsCount: 0, lastSeen: '' };
+    }
+    if (mins >= 5 || matchedLogs.length >= 2) {
+      return { status: 'done', minutes: mins, submissionsCount: 0, lastSeen: '' };
     }
     if (matchedLogs.length > 0 || mins > 0) {
       return { status: 'in_progress', minutes: mins, submissionsCount: 0, lastSeen: '' };
@@ -3278,6 +3494,52 @@
     $('hw-site-level-hint').textContent = targetLevel === 'BOTH'
       ? `Đang hiện ${eligible.length} trang web trình độ B1 - B2.`
       : `Đang lọc đúng ${eligible.length} trang web hợp lệ cho Khóa ${targetLevel} (ẩn web của khóa khác).`;
+    populateHomeworkPresetSelect();
+  }
+
+  function populateHomeworkPresetSelect() {
+    const block = $('hw-preset-block');
+    const sel = $('hw-preset-select');
+    const searchEl = $('hw-preset-search');
+    const hintEl = $('hw-preset-hint');
+    if (!block || !sel) return;
+
+    const siteId = $('hw-site-select') ? $('hw-site-select').value : '';
+    const allPresets = getExercisePresetsForSite(siteId);
+    if (!allPresets.length) {
+      block.classList.add('hidden');
+      sel.innerHTML = '';
+      return;
+    }
+
+    block.classList.remove('hidden');
+    if (searchEl) {
+      searchEl.classList.toggle('hidden', allPresets.length <= 15);
+    }
+    const q = stripTones((searchEl && searchEl.value) || '');
+    const filtered = q
+      ? allPresets.filter((p) => stripTones(`${p.group || ''} ${p.title} ${p.searchExtra || ''}`).includes(q))
+      : allPresets;
+
+    const groups = new Map();
+    filtered.forEach((p) => {
+      const g = p.group || 'Danh sách bài tập';
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(p);
+    });
+
+    let html = `<option value="">✏️ Tự nhập tiêu đề bài tập khác (${filtered.length} bài có sẵn)...</option>`;
+    groups.forEach((items, gName) => {
+      html += `<optgroup label="${esc(gName)}">` +
+        items.map((p) => `<option value="${esc(p.title)}">${esc(p.title)}</option>`).join('') +
+        `</optgroup>`;
+    });
+    sel.innerHTML = html;
+    if (hintEl) {
+      hintEl.textContent = q
+        ? `Tìm thấy ${filtered.length}/${allPresets.length} bài khớp từ khóa — chọn 1 bài để tự điền chuẩn 1-1.`
+        : `Có sẵn ${allPresets.length} bài của trang web này — cô chỉ cần chọn 1 click, hệ thống sẽ tự đối chiếu đúng bài nộp điểm!`;
+    }
   }
 
   function formatShortNowClock() {
@@ -6411,6 +6673,23 @@
 
     // Teacher homework form & archive/backup controls
     $('hw-class-select').addEventListener('change', populateHomeworkSiteSelect);
+    if ($('hw-site-select')) {
+      $('hw-site-select').addEventListener('change', () => {
+        if ($('hw-preset-search')) $('hw-preset-search').value = '';
+        populateHomeworkPresetSelect();
+      });
+    }
+    if ($('hw-preset-search')) {
+      $('hw-preset-search').addEventListener('input', populateHomeworkPresetSelect);
+    }
+    if ($('hw-preset-select')) {
+      $('hw-preset-select').addEventListener('change', (e) => {
+        const picked = String(e.target.value || '').trim();
+        if (picked && $('hw-title-input')) {
+          $('hw-title-input').value = picked;
+        }
+      });
+    }
     $('tc-homework-form').addEventListener('submit', handleCreateHomework);
     document.querySelectorAll('#tc-hw-view-tabs [data-hw-view]').forEach((btn) => {
       btn.addEventListener('click', () => {

@@ -700,9 +700,18 @@
                   <select id="hw-site-select" class="form-control" required></select>
                   <p class="form-hint" id="hw-site-level-hint">Tự động lọc đúng trang web phù hợp với trình độ lớp đã chọn.</p>
                 </div>
+                <div class="form-step-block hidden" id="hw-preset-block">
+                  <div class="form-label-row">
+                    <label for="hw-preset-select" class="form-label">Chọn nhanh bài có sẵn trên web</label>
+                    <span class="email-status-pill registered" style="font-size:0.7rem;">✅ Khớp chấm 1-1</span>
+                  </div>
+                  <input type="text" id="hw-preset-search" class="form-control sm hidden" placeholder="Gõ tìm nhanh bài (VD: trạng từ, giới từ, đề 25, practice 08)..." style="margin-bottom:6px;" />
+                  <select id="hw-preset-select" class="form-control"></select>
+                  <p class="form-hint" id="hw-preset-hint">Chọn 1 bài bên trên để tự điền đúng tên chuẩn của web — hệ thống chấm chính xác 100% bài nộp.</p>
+                </div>
                 <div class="form-step-block">
                   <label class="form-label">Tiêu đề bài tập <span class="req">*</span></label>
-                  <input type="text" id="hw-title-input" class="form-control" placeholder="VD: Luyện Speaking Part 1 – Chủ đề Holidays & Work" required />
+                  <input type="text" id="hw-title-input" class="form-control" placeholder="VD: Chọn bài có sẵn ở trên hoặc tự nhập tiêu đề..." required />
                 </div>
                 <div class="form-step-block">
                   <label class="form-label">Yêu cầu cụ thể cho học viên</label>
@@ -1128,10 +1137,11 @@
 
   <script src="catalog.js?v=20261218_toeiclabels"></script>
   <script src="essay_topics_index.js?v=20261213_v1"></script>
+  <script src="exercise_presets.js?v=20261218_v1"></script>
   <script src="flower_definitions.js?v=20261206_v26"></script>
   <script src="flower_garden.js?v=20261206_v26"></script>
   <script src="cat_manager.js?v=20261206_v36"></script>
   <script src="live_monitor.js?v=20261210_v50"></script>
-  <script src="app.js?v=20261218_v88"></script>
+  <script src="app.js?v=20261218_v89"></script>
 </body>
 </html>
