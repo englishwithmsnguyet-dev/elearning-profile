@@ -460,7 +460,10 @@
 
   // shortcut: packs into BaiTapGiao.instructions (1000-char limit in Apps Script cleanText_), move to dedicated sheet if notes + attendance exceed ~950 chars
   function serializeLessonProgressInstructions(fields) {
-    const clip = (s, n) => String(s || '').trim().slice(0, n);
+    const clip = (s, n) => {
+      const str = String(s || '').trim();
+      return (n && str.length > n) ? (str.slice(0, Math.max(0, n - 1)).trimEnd() + '…') : str;
+    };
     const cleanArr = (arr) => Array.isArray(arr) ? arr.map(x => String(x || '').trim()).filter(Boolean) : [];
     const num = Math.max(1, parseInt(fields.lessonNum, 10) || 1);
     const dIso = /^\d{4}-\d{2}-\d{2}$/.test(String(fields.dateIso || '')) ? String(fields.dateIso) : '';
@@ -480,12 +483,13 @@
       if (pc > 0) obj.pc = pc;
       return JSON.stringify(obj);
     };
-    const budgets = [[360, 200, 200], [220, 130, 130], [140, 90, 90], [80, 60, 60]];
+    // Ưu tiên giữ nguyên 100% nội dung + bài tập + lưu ý nếu tổng JSON <= 980 ký tự (giới hạn 1000 của Apps Script)
+    const budgets = [[0, 0, 0], [500, 600, 350], [360, 480, 260], [260, 380, 200], [180, 280, 140], [120, 180, 100]];
     for (let i = 0; i < budgets.length; i++) {
       const j = build(budgets[i][0], budgets[i][1], budgets[i][2]);
-      if (j.length <= 950) return j;
+      if (j.length <= 980) return j;
     }
-    return build(60, 40, 40);
+    return build(80, 120, 60);
   }
 
   function parseLessonProgressRecord(raw) {
