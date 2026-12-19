@@ -4590,6 +4590,7 @@
         wrap.querySelectorAll('.lp-cls-pill').forEach(b => b.classList.toggle('active', b === btn));
         if (cls !== prevCls && lpQueuedHomeworks.length) {
           lpQueuedHomeworks = [];
+          lpLastGeneratedHwBlock = '';
           renderLessonQueuedHomeworks();
         }
         if (!$('lp-edit-id').value) {
@@ -4702,6 +4703,7 @@
   }
 
   let lpQueuedHomeworks = [];
+  let lpLastGeneratedHwBlock = '';
 
   function populateLessonHomeworkSiteSelect(classCode) {
     const sel = $('lp-hw-site-select');
@@ -4756,9 +4758,67 @@
     preSel.innerHTML = html;
   }
 
-  function formatQueuedHwLine(hw) {
-    const duePart = hw.dueDate ? ` – Hạn ${formatCleanDueDate(hw.dueDate)}` : '';
-    return `${hw.title} (${hw.siteTitle}${duePart})`;
+  function formatGroupedLessonHomeworks(items) {
+    if (!items || !items.length) return '';
+    const shortSite = (s) => {
+      const t = String(s || '').trim();
+      return t.length > 26 ? t.split(/\s*[–-]\s*/)[0].trim() : t;
+    };
+    const tidyItem = (s) => {
+      const t = String(s || '').trim();
+      const m = t.match(/^([^:]+):\s*(.+)$/);
+      return (m && !m[2].includes('(')) ? `${m[1].trim()} (${m[2].trim()})` : t;
+    };
+    const sectionNice = (s) => (/TÀI LIỆU/i.test(s) ? 'Bài tập trong tài liệu' : (/THÊM/i.test(s) ? 'Bài tập thêm' : s));
+
+    // Gom theo (Trang web + Chủ điểm/Chương), rồi gom tiếp theo (Bài tập trong tài liệu / Bài tập thêm)
+    const groups = new Map();
+    items.forEach((hw) => {
+      const siteShort = shortSite(hw.siteTitle);
+      const mSub = String(hw.title || '').match(/^((?:CHỦ ĐIỂM|CHƯƠNG)\s+\d+\s*\([^)]+\))\s*[–-]\s*(BÀI TẬP TRONG TÀI LIỆU|BÀI TẬP THÊM)\s*•\s*(.+)$/i);
+      const mTopic = !mSub && String(hw.title || '').match(/^((?:CHỦ ĐIỂM|CHƯƠNG)\s+\d+\s*\([^)]+\))\s*[–-]\s*(.+)$/i);
+      const header = mSub ? `${siteShort} – ${mSub[1]}` : (mTopic ? `${siteShort} – ${mTopic[1]}` : siteShort);
+      const section = mSub ? sectionNice(mSub[2]) : '';
+      const label = mSub ? tidyItem(mSub[3]) : (mTopic ? tidyItem(mTopic[2]) : hw.title);
+      if (!groups.has(header)) groups.set(header, { entries: [], dues: new Set() });
+      const g = groups.get(header);
+      g.entries.push({ section, label, dueDate: hw.dueDate || '' });
+      if (hw.dueDate) g.dues.add(hw.dueDate);
+    });
+
+    const lines = [];
+    groups.forEach((g, header) => {
+      const sharedDue = (g.dues.size === 1 && g.entries.every(e => e.dueDate)) ? Array.from(g.dues)[0] : '';
+      const dueHead = sharedDue ? ` (Hạn ${formatCleanDueDate(sharedDue)})` : '';
+      const itemText = (e) => e.label + (!sharedDue && e.dueDate ? ` (Hạn ${formatCleanDueDate(e.dueDate).slice(0, 5)})` : '');
+      const hasSections = g.entries.some(e => e.section);
+      if (!hasSections) {
+        lines.push(`📌 ${header}${dueHead}: ${g.entries.map(itemText).join(', ')}`);
+        return;
+      }
+      lines.push(`📌 ${header}${dueHead}:`);
+      const bySec = new Map();
+      g.entries.forEach((e) => {
+        const k = e.section || 'Bài tập';
+        if (!bySec.has(k)) bySec.set(k, []);
+        bySec.get(k).push(itemText(e));
+      });
+      bySec.forEach((arr, sec) => lines.push(`- ${sec}: ${arr.join(', ')}`));
+    });
+    return lines.join('\n');
+  }
+
+  function syncLessonHomeworkTextarea() {
+    const hwBox = $('lp-homework-input');
+    if (!hwBox) return;
+    let cur = (hwBox.value || '').trim();
+    if (lpLastGeneratedHwBlock && cur.includes(lpLastGeneratedHwBlock)) {
+      cur = cur.replace(lpLastGeneratedHwBlock, '').replace(/\n{3,}/g, '\n\n').trim();
+    }
+    if (/^không\.?$/i.test(cur)) cur = '';
+    const nextBlock = formatGroupedLessonHomeworks(lpQueuedHomeworks);
+    lpLastGeneratedHwBlock = nextBlock;
+    hwBox.value = [cur, nextBlock].filter(Boolean).join('\n');
   }
 
   function renderLessonQueuedHomeworks() {
@@ -4781,12 +4841,8 @@
     listEl.querySelectorAll('[data-lp-rm-hw]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const i = Number(btn.getAttribute('data-lp-rm-hw'));
-        const removed = lpQueuedHomeworks.splice(i, 1)[0];
-        if (removed && $('lp-homework-input')) {
-          const line = formatQueuedHwLine(removed);
-          const lines = $('lp-homework-input').value.split(/\r?\n/).filter(l => l.trim() !== line.trim());
-          $('lp-homework-input').value = lines.join('\n').trim();
-        }
+        lpQueuedHomeworks.splice(i, 1);
+        syncLessonHomeworkTextarea();
         renderLessonQueuedHomeworks();
       });
     });
@@ -4810,29 +4866,17 @@
       showToast('Bài tập này đã có trong danh sách giao của buổi học này rồi.', 'info');
       return;
     }
-    const item = {
+    lpQueuedHomeworks.push({
       siteId: mod.id,
       siteName: mod.siteName,
       siteTitle: mod.title,
       title,
       dueDate
-    };
-    lpQueuedHomeworks.push(item);
+    });
     renderLessonQueuedHomeworks();
-
-    // Tự động chèn dòng bài tập gọn đẹp vào ô Bài tập về nhà (để hiện trong Nhật ký lớp & Thông báo Zalo)
-    const hwBox = $('lp-homework-input');
-    if (hwBox) {
-      const cur = (hwBox.value || '').trim();
-      const line = formatQueuedHwLine(item);
-      if (!cur || /^không\.?$/i.test(cur)) {
-        hwBox.value = line;
-      } else if (!cur.includes(line)) {
-        hwBox.value = cur + '\n' + line;
-      }
-    }
+    syncLessonHomeworkTextarea();
     if ($('lp-hw-preset-select')) $('lp-hw-preset-select').value = '';
-    showToast(`Đã thêm "${title}" — sẽ tự động giao lên lớp khi cô bấm Đăng!`, 'success');
+    showToast(`Đã thêm bài tập — tự gom gọn theo chủ điểm & giao lên lớp khi cô bấm Đăng!`, 'success');
   }
 
   function applyLessonTopicSkill(skill) {
@@ -5207,6 +5251,7 @@
     lpEditingPhotos = [];
     renderEditingLessonPhotos();
     lpQueuedHomeworks = [];
+    lpLastGeneratedHwBlock = '';
     renderLessonQueuedHomeworks();
     if ($('lp-hw-due-input')) $('lp-hw-due-input').value = '';
     if ($('lp-suggestions-box')) $('lp-suggestions-box').classList.add('hidden');
