@@ -160,6 +160,29 @@ window.EXERCISE_PRESETS = {
 };
 
 (function () {
+  var sp1Items = [
+    { group: '3 Dạng câu hỏi Speaking Part 01', title: 'YES / NO QUESTIONS', match: ['YES / NO', 'YES/NO'] },
+    { group: '3 Dạng câu hỏi Speaking Part 01', title: 'CHOICE QUESTIONS', match: ['CHOICE QUESTIONS'] },
+    { group: '3 Dạng câu hỏi Speaking Part 01', title: 'WH- QUESTIONS', match: ['WH- QUESTIONS', 'WH-QUESTIONS'] },
+    { group: 'Tài liệu bổ trợ (Extra Materials)', title: 'BẢNG LỢI ÍCH', match: ['BẢNG LỢI ÍCH'] },
+    { group: 'Tài liệu bổ trợ (Extra Materials)', title: 'BẢNG HOẠT ĐỘNG', match: ['BẢNG HOẠT ĐỘNG'] },
+    { group: 'Tài liệu bổ trợ (Extra Materials)', title: 'TỪ VỰNG THEO CHỦ ĐỀ', match: ['TỪ VỰNG THEO CHỦ ĐỀ'] },
+    { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 01: STREET FOOD & COFFEE SHOPS', match: ['TEST 01', 'STREET FOOD'] },
+    { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 02: CHILDHOOD HOBBIES & FREE TIME ACTIVITIES', match: ['TEST 02', 'CHILDHOOD HOBBIES'] },
+    { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 03: GAME SHOWS & BUSES', match: ['TEST 03', 'GAME SHOWS'] },
+    { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 04: FAVORITE SINGER & VIETNAMESE ACTORS', match: ['TEST 04', 'FAVORITE SINGER'] },
+    { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 05: GREEN TEA & CROWDED PLACES', match: ['TEST 05', 'GREEN TEA'] },
+    { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 06: TRAVELING & RECYCLING', match: ['TEST 06', 'RECYCLING'] },
+    { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 07: PHONE CALLS & CLOTHES', match: ['TEST 07', 'PHONE CALLS'] },
+    { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 08: FAVORITE COLOR & THE LIBRARY', match: ['TEST 08', 'FAVORITE COLOR'] },
+    { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 09: FEELING SAD & USING AI TOOLS', match: ['TEST 09', 'USING AI TOOLS'] },
+    { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 10: ONLINE BLOGS & ONLINE LEARNING', match: ['TEST 10', 'ONLINE BLOGS'] },
+    { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 11: REMEMBERING THINGS & PUBLIC TRANSPORT', match: ['TEST 11', 'REMEMBERING THINGS'] },
+    { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 12: HOLIDAYS & MEMORIES', match: ['TEST 12', 'HOLIDAYS'] },
+    { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 13: EMAILS & WORK / STUDY', match: ['TEST 13', 'EMAILS'] },
+    { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 14: TRIPS & HOBBIES', match: ['TEST 14', 'TRIPS'] },
+    { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 15: GOING TO RESTAURANTS & THE INTERNET', match: ['TEST 15', 'GOING TO RESTAURANTS'] }
+  ];
   var sp2Groups = [
     { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 01 – CHỌN QUÀ TẶNG (22 ĐỀ)', match: ['CHỌN QUÀ TẶNG', 'NHÓM 1', 'NHÓM 01', 'GROUP 01'] },
     { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 02 – CHỌN HOẠT ĐỘNG (20 ĐỀ)', match: ['CHỌN HOẠT ĐỘNG', 'NHÓM 2', 'NHÓM 02', 'GROUP 02'] },
@@ -179,6 +202,8 @@ window.EXERCISE_PRESETS = {
     { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 05 – ĐẶC ĐIỂM / PHẨM CHẤT', match: ['ĐẶC ĐIỂM', 'PHẨM CHẤT', 'NHÓM DẠNG ĐỀ 05', 'NHÓM 05'] },
     { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 06 – YẾU TỐ CẦN CÂN NHẮC', match: ['NHÓM YẾU TỐ', 'YẾU TỐ CẦN CÂN NHẮC', 'NHÓM DẠNG ĐỀ 06', 'NHÓM 06'] }
   ];
+  window.EXERCISE_PRESETS.vstepspeakingpart1b1 = sp1Items;
+  window.EXERCISE_PRESETS.vstepspeakingpart1b2 = sp1Items;
   window.EXERCISE_PRESETS.speakingpart2b1 = sp2Groups;
   window.EXERCISE_PRESETS.speakingpart2b2 = sp2Groups;
   window.EXERCISE_PRESETS.speakingpart3b1 = sp3Groups;
