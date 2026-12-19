@@ -1120,8 +1120,8 @@
     const exact = presets.find((p) => cleanNorm(p.title) === asgNorm);
     if (exact) return exact;
 
-    // 2. Khớp khi cô gõ tên bài trùng khớp với chuỗi match của bài tập (vd: "BÀI TẬP THÊM 2 (TRẠNG TỪ)")
-    const matchHit = presets.find((p) => (p.match || []).some((m) => {
+    // 2. Khớp khi cô gõ tên bài trùng khớp với chuỗi match của bài tập lẻ (bỏ qua các gói requireAll)
+    const matchHit = presets.find((p) => !p.requireAll && (p.match || []).some((m) => {
       const mn = cleanNorm(m);
       return mn.length >= 8 && (asgNorm === mn || asgNorm.includes(mn));
     }));
@@ -1352,6 +1352,25 @@
         return true;
       });
       const mins = Math.round(relevantLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
+
+      if (matchedPreset && matchedPreset.requireAll && Array.isArray(matchedPreset.match) && matchedPreset.match.length > 1) {
+        const doneReq = matchedPreset.match.filter((m) => {
+          const mn = cleanNorm(m);
+          return mn && siteSubs.some((sub) => cleanNorm(sub.topic).includes(mn));
+        });
+        if (doneReq.length >= matchedPreset.match.length) {
+          return {
+            status: 'done',
+            minutes: mins,
+            submissionsCount: doneReq.length,
+            lastSeen: (matchedSubs[0] && matchedSubs[0].time) || ''
+          };
+        }
+        if (doneReq.length > 0 || relevantLogs.length > 0 || mins > 0) {
+          return { status: 'in_progress', minutes: mins, submissionsCount: doneReq.length, lastSeen: (matchedSubs[0] && matchedSubs[0].time) || '' };
+        }
+        return { status: 'pending', minutes: 0, submissionsCount: 0, lastSeen: '' };
+      }
 
       if (matchedSubs.length > 0) {
         return {
@@ -4803,11 +4822,11 @@
       lines.push(`📌 ${header}${dueHead}:`);
       const bySec = new Map();
       g.entries.forEach((e) => {
-        const k = e.section || 'Bài tập';
+        const k = e.section || '';
         if (!bySec.has(k)) bySec.set(k, []);
         bySec.get(k).push(itemText(e));
       });
-      bySec.forEach((arr, sec) => lines.push(`- ${sec}: ${arr.join(', ')}`));
+      bySec.forEach((arr, sec) => lines.push(sec ? `- ${sec}: ${arr.join(', ')}` : `- ${arr.join(', ')}`));
     });
     return lines.join('\n');
   }
