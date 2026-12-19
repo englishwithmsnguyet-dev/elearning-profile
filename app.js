@@ -604,7 +604,7 @@
     if (noHw.length) out += `🍄 Không làm bài: ${noHw.join(', ')}\n`;
     if (noLs.length) out += `🍄 Không thuộc bài: ${noLs.join(', ')}\n`;
     out += formatZaloField('🍄 Nội dung buổi học', lp.content, 'Không có');
-    out += formatZaloField('🍄 Bài tập', lp.homework, 'Không.');
+    out += formatZaloField('🍄 Bài tập', compactLegacyLessonHomeworkText(lp.homework), 'Không.');
     out += formatZaloField('🍄 Lưu ý chung', lp.note, 'Không có.');
     if (lp.next) out += `🌱 Tiết tới chúng ta sẽ học ${lp.next}.\n`;
     out += `👉 Xem lại tiến độ & làm bài tại E-Learning Profile: ${CFG.PORTAL_URL}`;
@@ -4808,6 +4808,34 @@
     return lines.join('\n');
   }
 
+  function compactLegacyLessonHomeworkText(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return '';
+    const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const catalogTitles = new Set((CATALOG || []).map(m => stripTones(m.title)));
+    const parsedItems = [];
+    const plainLines = [];
+    lines.forEach((line) => {
+      const m = line.match(/^[-•*]?\s*(.+)\s+\(([^()]+)\)\s*$/);
+      if (m) {
+        let sitePart = m[2].trim();
+        let dueDate = '';
+        const dm = sitePart.match(/\s*[–-]\s*Hạn\s+(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/i);
+        if (dm) {
+          dueDate = `${dm[3]}-${dm[2].padStart(2, '0')}-${dm[1].padStart(2, '0')}`;
+          sitePart = sitePart.slice(0, dm.index).trim();
+        }
+        if (catalogTitles.has(stripTones(sitePart))) {
+          parsedItems.push({ siteTitle: sitePart, title: m[1].trim(), dueDate });
+          return;
+        }
+      }
+      plainLines.push(line);
+    });
+    if (!parsedItems.length) return text;
+    return [plainLines.join('\n'), formatGroupedLessonHomeworks(parsedItems)].filter(Boolean).join('\n');
+  }
+
   function syncLessonHomeworkTextarea() {
     const hwBox = $('lp-homework-input');
     if (!hwBox) return;
@@ -5556,7 +5584,7 @@
         </div>
         <div class="lp-body">
           ${renderField('📝 Nội dung:', lp.content)}
-          ${renderField('📚 Bài tập:', lp.homework)}
+          ${renderField('📚 Bài tập:', compactLegacyLessonHomeworkText(lp.homework))}
           ${renderField('💡 Lưu ý:', lp.note)}
           ${lp.next ? `<div class="lp-next-tag"><i class="fa-solid fa-seedling"></i> Tiết tới học: ${esc(lp.next)}</div>` : ''}
           ${teacherAttHtml}
@@ -5658,7 +5686,7 @@
         $('lp-num-input').value = lp.lessonNum || 1;
         $('lp-topic-input').value = lp.topic || '';
         $('lp-content-input').value = lp.content || '';
-        $('lp-homework-input').value = lp.homework || '';
+        $('lp-homework-input').value = compactLegacyLessonHomeworkText(lp.homework || '');
         $('lp-note-input').value = lp.note || '';
         $('lp-next-input').value = lp.next || '';
         lpEditingPhotos = await loadLessonPhotosByKey(makeLessonPhotoKey(lp.classCode, lp.dateIso));
