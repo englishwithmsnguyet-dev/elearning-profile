@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="styles.css?v=20261218_v65" />
+  <link rel="stylesheet" href="styles.css?v=20261219_v66" />
   <link rel="stylesheet" href="flower_garden.css?v=20261206_v26" />
 </head>
 <body>
@@ -844,15 +844,37 @@
                     <div id="lp-suggestions-box" class="lp-suggestions hidden"></div>
                   </div>
 
-                  <div class="lp-two-inputs">
-                    <div class="form-step-block" style="flex:1;">
-                      <label class="form-label">Bài tập về nhà</label>
-                      <textarea id="lp-homework-input" class="form-control" rows="2" placeholder="VD: Làm bài trên web kỹ năng..."></textarea>
+                  <div class="form-step-block">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+                      <label class="form-label" style="margin:0;"><i class="fa-solid fa-clipboard-list text-indigo"></i> Bài tập về nhà &amp; Giao bài tự động</label>
+                      <span style="font-size:0.73rem; font-weight:700; color:#047857; background:#ecfdf5; border:1px solid #a7f3d0; padding:2px 8px; border-radius:999px;">⚡ Tự giao sang mục Bài tập &amp; nhắc học viên</span>
                     </div>
-                    <div class="form-step-block" style="flex:1;">
-                      <label class="form-label">Lưu ý chung</label>
-                      <textarea id="lp-note-input" class="form-control" rows="2" placeholder="VD: Các bạn nhớ xem lại bài nhé!"></textarea>
+                    <div class="lp-hw-picker-box">
+                      <div class="lp-hw-picker-row1">
+                        <select id="lp-hw-site-select" class="form-control sm" title="Chọn trang web kỹ năng để giao bài"></select>
+                        <input type="date" id="lp-hw-due-input" class="form-control sm" title="Hạn hoàn thành (tùy chọn)" />
+                      </div>
+                      <input type="text" id="lp-hw-preset-search" class="form-control sm hidden" placeholder="Gõ lọc nhanh bài tập (VD: trạng từ, giới từ, đề 25, practice 08)..." />
+                      <div class="lp-hw-picker-row2">
+                        <select id="lp-hw-preset-select" class="form-control sm"></select>
+                        <button type="button" class="btn btn-primary btn-xs" id="btn-lp-add-hw" style="white-space:nowrap;">
+                          <i class="fa-solid fa-plus"></i> Thêm bài giao
+                        </button>
+                      </div>
+                      <div id="lp-hw-queue-wrap" class="lp-hw-queue-wrap hidden">
+                        <div id="lp-hw-queue-list" class="lp-hw-queue-list"></div>
+                        <label class="lp-hw-auto-chk">
+                          <input type="checkbox" id="lp-auto-assign-hw" checked />
+                          <span>Tự động đăng vào mục <strong>Giao bài tập</strong> &amp; bật thông báo Mèo Na Na cho học viên lớp này khi bấm Đăng</span>
+                        </label>
+                      </div>
                     </div>
+                    <textarea id="lp-homework-input" class="form-control" rows="2" placeholder="Chọn bài ở khung trên để tự điền, hoặc gõ thêm bài tập về nhà..."></textarea>
+                  </div>
+
+                  <div class="form-step-block">
+                    <label class="form-label">Lưu ý chung</label>
+                    <textarea id="lp-note-input" class="form-control" rows="2" placeholder="VD: Các bạn nhớ xem lại bài nhé! (Mỗi lưu ý viết 1 dòng riêng)"></textarea>
                   </div>
 
                   <div class="form-step-block">
@@ -1142,6 +1164,6 @@
   <script src="flower_garden.js?v=20261206_v26"></script>
   <script src="cat_manager.js?v=20261206_v36"></script>
   <script src="live_monitor.js?v=20261210_v50"></script>
-  <script src="app.js?v=20261218_v89"></script>
+  <script src="app.js?v=20261219_v90"></script>
 </body>
 </html>
