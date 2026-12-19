@@ -158,3 +158,29 @@ window.EXERCISE_PRESETS = {
     return { group: 'TOEIC Listening', title: `TOEIC LISTENING – PART ${n}`, match: [`PART ${n}`] };
   })
 };
+
+(function () {
+  var sp2Groups = [
+    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 01 – CHỌN QUÀ TẶNG (22 ĐỀ)', match: ['CHỌN QUÀ TẶNG', 'NHÓM 1', 'NHÓM 01', 'GROUP 01'] },
+    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 02 – CHỌN HOẠT ĐỘNG (20 ĐỀ)', match: ['CHỌN HOẠT ĐỘNG', 'NHÓM 2', 'NHÓM 02', 'GROUP 02'] },
+    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 03 – CHỌN ĐỊA ĐIỂM (22 ĐỀ)', match: ['CHỌN ĐỊA ĐIỂM', 'NHÓM 3', 'NHÓM 03', 'GROUP 03'] },
+    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 04 – CHỌN PHƯƠNG TIỆN (7 ĐỀ)', match: ['CHỌN PHƯƠNG TIỆN', 'NHÓM 4', 'NHÓM 04', 'GROUP 04'] },
+    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 05 – CHỌN NGHỀ NGHIỆP (10 ĐỀ)', match: ['CHỌN NGHỀ NGHIỆP', 'NHÓM 5', 'NHÓM 05', 'GROUP 05'] },
+    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 06 – CHỌN YẾU TỐ (10 ĐỀ)', match: ['CHỌN YẾU TỐ', 'NHÓM 6', 'NHÓM 06', 'GROUP 06'] },
+    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 07 – CHỌN GIẢI PHÁP (18 ĐỀ)', match: ['CHỌN GIẢI PHÁP', 'NHÓM 7', 'NHÓM 07', 'GROUP 07'] },
+    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 08 – CHỌN HÌNH THỨC (13 ĐỀ)', match: ['CHỌN HÌNH THỨC', 'NHÓM 8', 'NHÓM 08', 'GROUP 08'] },
+    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 09 – NHỮNG ĐỀ KHÓ KHÁC (24 ĐỀ)', match: ['NHỮNG ĐỀ KHÓ KHÁC', 'ĐỀ KHÓ KHÁC', 'NHÓM 9', 'NHÓM 09', 'GROUP 09'] }
+  ];
+  var sp3Groups = [
+    { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 01 – LỢI ÍCH / TÁC ĐỘNG TÍCH CỰC', match: ['NHÓM LỢI ÍCH', 'LỢI ÍCH', 'NHÓM DẠNG ĐỀ 01', 'NHÓM 01'] },
+    { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 02 – BẤT LỢI / TÁC ĐỘNG TIÊU CỰC', match: ['NHÓM BẤT LỢI', 'BẤT LỢI', 'NHÓM DẠNG ĐỀ 02', 'NHÓM 02'] },
+    { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 03 – NGUYÊN NHÂN / LÝ DO', match: ['NGUYÊN NHÂN', 'LÝ DO', 'NHÓM DẠNG ĐỀ 03', 'NHÓM 03'] },
+    { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 04 – CÁCH THỨC / PHƯƠNG PHÁP', match: ['NHÓM CÁCH THỨC', 'CÁCH THỨC', 'PHƯƠNG PHÁP', 'NHÓM DẠNG ĐỀ 04', 'NHÓM 04'] },
+    { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 05 – ĐẶC ĐIỂM / PHẨM CHẤT', match: ['ĐẶC ĐIỂM', 'PHẨM CHẤT', 'NHÓM DẠNG ĐỀ 05', 'NHÓM 05'] },
+    { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 06 – YẾU TỐ CẦN CÂN NHẮC', match: ['NHÓM YẾU TỐ', 'YẾU TỐ CẦN CÂN NHẮC', 'NHÓM DẠNG ĐỀ 06', 'NHÓM 06'] }
+  ];
+  window.EXERCISE_PRESETS.speakingpart2b1 = sp2Groups;
+  window.EXERCISE_PRESETS.speakingpart2b2 = sp2Groups;
+  window.EXERCISE_PRESETS.speakingpart3b1 = sp3Groups;
+  window.EXERCISE_PRESETS.speakingpart3b2 = sp3Groups;
+})();
