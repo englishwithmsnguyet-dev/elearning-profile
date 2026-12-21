@@ -1341,6 +1341,14 @@
         return false;
       });
 
+      // Bổ sung: nếu bài nộp cũ bị đẩy quá giới hạn 25 bài/HV trên sheet nhưng nhật ký phiên vẫn còn ghi "PHIẾU BÁO CÁO KẾT QUẢ ..." có điểm khớp đúng bài -> vẫn tính Đã xong!
+      const gradedResultLogs = siteLogs.filter((l) => {
+        const resTxt = String(l.result || '').trim();
+        if (!resTxt || !/(\d+\s*\/\s*\d+|\d+\s*%|phi[eế]u\s+b[aá]o\s+c[aá]o\s+k[eế]t\s+qu[aả])/i.test(resTxt)) return false;
+        if (matchedPreset) return matchesPresetText(resTxt);
+        return matchesBasicWritingCustomExercise(asg.title, resTxt);
+      });
+
       const relevantLogs = siteLogs.filter((l) => {
         if (matchedPreset && matchesPresetText(l.content)) return true;
         const t = parseFlexibleTsMs(l.lastSeen || l.startTime);
@@ -1357,14 +1365,17 @@
       if (matchedPreset && matchedPreset.requireAll && Array.isArray(matchedPreset.match) && matchedPreset.match.length > 1) {
         const doneReq = matchedPreset.match.filter((m) => {
           const mn = cleanNorm(m);
-          return mn && siteSubs.some((sub) => cleanNorm(sub.topic).includes(mn));
+          return mn && (
+            siteSubs.some((sub) => cleanNorm(sub.topic).includes(mn))
+            || gradedResultLogs.some((l) => cleanNorm(l.result).includes(mn))
+          );
         });
         if (doneReq.length >= matchedPreset.match.length) {
           return {
             status: 'done',
             minutes: mins,
             submissionsCount: doneReq.length,
-            lastSeen: (matchedSubs[0] && matchedSubs[0].time) || ''
+            lastSeen: (matchedSubs[0] && matchedSubs[0].time) || (gradedResultLogs[0] && gradedResultLogs[0].lastSeen) || ''
           };
         }
         if (doneReq.length > 0 || relevantLogs.length > 0 || mins > 0) {
@@ -1373,12 +1384,12 @@
         return { status: 'pending', minutes: 0, submissionsCount: 0, lastSeen: '' };
       }
 
-      if (matchedSubs.length > 0) {
+      if (matchedSubs.length > 0 || gradedResultLogs.length > 0) {
         return {
           status: 'done',
           minutes: mins,
-          submissionsCount: matchedSubs.length,
-          lastSeen: (matchedSubs[0] && matchedSubs[0].time) || ''
+          submissionsCount: Math.max(matchedSubs.length, gradedResultLogs.length),
+          lastSeen: (matchedSubs[0] && matchedSubs[0].time) || (gradedResultLogs[0] && gradedResultLogs[0].lastSeen) || ''
         };
       }
       if (relevantLogs.length > 0 || mins > 0) {
@@ -3582,6 +3593,73 @@
     }
   }
 
+  function mergeExtraSubmissionsIntoStudents(students, extraSubs) {
+    if (!Array.isArray(students) || !students.length || !Array.isArray(extraSubs) || !extraSubs.length) return 0;
+    const byKey = {};
+    students.forEach((s) => { if (s && s.studentKey) byKey[s.studentKey] = s; });
+    let added = 0;
+    extraSubs.forEach((raw) => {
+      if (!raw || isStudentMessageSub(raw)) return;
+      const clean = sanitizeIdentity(raw.classCode, raw.studentName);
+      if (!clean) return;
+      const st = byKey[clean.studentKey];
+      if (!st) return;
+      const siteName = normalizeSiteDisplayName(raw.siteName, st.level || inferClassLevel(clean.classCode));
+      const topic = String(raw.topic || '').trim();
+      const time = formatDisplayVnDateTime(raw.time || '');
+      const id = String(raw.id || '').trim();
+      if (!Array.isArray(st.submissions)) st.submissions = [];
+      const exists = st.submissions.some((x) => (
+        (id && x.id && x.id === id)
+        || (x.siteName === siteName && x.topic === topic && x.time === time)
+      ));
+      if (!exists) {
+        st.submissions.push(Object.assign({}, raw, {
+          studentKey: clean.studentKey,
+          classCode: clean.classCode,
+          studentName: clean.studentName,
+          siteName,
+          topic,
+          time
+        }));
+        added++;
+      }
+    });
+    return added;
+  }
+
+  async function enrichHomeworkSubmissionsByActiveSites(assignments, targetStudentLists) {
+    if (!state.teacher || !Array.isArray(assignments) || !assignments.length) return false;
+    const uniqueSites = [];
+    const seen = new Set();
+    assignments.forEach((a) => {
+      if (!a || !a.siteId || isLessonLogRecord(a) || isHomeworkArchiveRecord(a)) return;
+      const sid = String(a.siteId).trim();
+      if (!sid || seen.has(sid)) return;
+      seen.add(sid);
+      uniqueSites.push({ siteId: sid, siteName: a.siteName || sid });
+    });
+    if (!uniqueSites.length) return false;
+    // Bổ sung bài nộp riêng theo từng trang đang giao bài để khắc phục giới hạn 25 bài/học viên của teacher_dashboard
+    const results = await Promise.all(uniqueSites.slice(0, 6).map((u) =>
+      apiGet({
+        action: 'site_manage',
+        siteId: u.siteId,
+        siteName: u.siteName,
+        days: 30,
+        key: state.teacher.key
+      }).catch(() => null)
+    ));
+    let totalAdded = 0;
+    results.forEach((r) => {
+      if (!r || !r.ok || !Array.isArray(r.submissions) || !r.submissions.length) return;
+      targetStudentLists.forEach((list) => {
+        if (Array.isArray(list)) totalAdded += mergeExtraSubmissionsIntoStudents(list, r.submissions);
+      });
+    });
+    return totalAdded > 0;
+  }
+
   async function refreshHomeworkSourceStudents30d(forceRefresh) {
     if (!state.teacher || state.homeworkSourceInFlight) return;
     if (!forceRefresh && state.homeworkSourceStudents && (Date.now() - state.homeworkSourceUpdatedAt) < 110 * 1000) {
@@ -3599,8 +3677,15 @@
         sanitizeTeacherPayload(res30, { windowDaysOverride: 30, skipAssignments: true });
         state.homeworkSourceStudents = res30.students || [];
         state.homeworkSourceUpdatedAt = Date.now();
-        if (state.teacherData && Array.isArray(state.teacherData.assignments)) {
-          recomputeAssignmentsWithSource(state.teacherData.assignments, state.homeworkSourceStudents);
+        const activeAssigns = (state.teacherData && Array.isArray(state.teacherData.assignments))
+          ? state.teacherData.assignments
+          : [];
+        if (activeAssigns.length) {
+          await enrichHomeworkSubmissionsByActiveSites(
+            activeAssigns,
+            [state.homeworkSourceStudents, state.teacherData && state.teacherData.students]
+          );
+          recomputeAssignmentsWithSource(activeAssigns, state.homeworkSourceStudents);
           state.tcLastSyncedAt = formatShortNowClock();
           renderTeacherHomeworks();
           updateTeacherCatWidget();
@@ -3691,9 +3776,22 @@
         updateTopbarMessagesBadge();
         autoSyncFromClassManagementLocal();
 
-        // Tách riêng tiến độ bài tập khỏi bộ lọc Radar (Hôm nay / 7 ngày): luôn đồng bộ nguồn 30 ngày ở chế độ nền
-        if (state.tcDays > 0 && state.tcDays < 30 && Array.isArray(res.assignments) && res.assignments.length > 0) {
-          refreshHomeworkSourceStudents30d(!silent || (Date.now() - state.homeworkSourceUpdatedAt) >= 110 * 1000);
+        // Tách riêng tiến độ bài tập khỏi bộ lọc Radar (Hôm nay / 7 ngày): luôn đồng bộ nguồn 30 ngày + bài nộp chuyên trang ở chế độ nền
+        if (Array.isArray(res.assignments) && res.assignments.length > 0) {
+          if (state.tcDays > 0 && state.tcDays < 30) {
+            refreshHomeworkSourceStudents30d(!silent || (Date.now() - state.homeworkSourceUpdatedAt) >= 110 * 1000);
+          } else {
+            enrichHomeworkSubmissionsByActiveSites(
+              res.assignments,
+              [state.homeworkSourceStudents, state.teacherData && state.teacherData.students]
+            ).then((changed) => {
+              if (changed && state.teacherData && Array.isArray(state.teacherData.assignments)) {
+                recomputeAssignmentsWithSource(state.teacherData.assignments, state.homeworkSourceStudents || state.teacherData.students || []);
+                renderTeacherHomeworks();
+                updateTeacherCatWidget();
+              }
+            });
+          }
         }
       } else if (!silent) {
         showToast((res && res.error) || 'Không tải được dữ liệu giáo viên.', 'error');
@@ -4205,6 +4303,7 @@
         cleanedSubs.push(normed);
       });
       res.submissions = normalizeAndDedupeSubmissions(cleanedSubs, 'B1');
+      mergeExtraSubmissionsIntoStudents(res.students || [], res.submissions);
     }
     // 3. Tách riêng Tiến độ bài học (__LESSON_LOG__), Kho lưu trữ bài tập (__HW_ARCHIVE__ + các bài ARCHIVED cũ) & tính tiến độ bài tập
     const hwStudents = (effectiveDays > 0 && effectiveDays < 30 && Array.isArray(state.homeworkSourceStudents) && state.homeworkSourceStudents.length)
