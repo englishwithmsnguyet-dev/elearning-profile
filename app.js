@@ -3597,33 +3597,26 @@
     if (!Array.isArray(students) || !students.length || !Array.isArray(extraSubs) || !extraSubs.length) return 0;
     const byKey = {};
     students.forEach((s) => { if (s && s.studentKey) byKey[s.studentKey] = s; });
+    const touched = new Set();
     let added = 0;
     extraSubs.forEach((raw) => {
       if (!raw || isStudentMessageSub(raw)) return;
-      const clean = sanitizeIdentity(raw.classCode, raw.studentName);
+      const clean = extractCleanIdentity(raw.studentName, raw.classCode);
       if (!clean) return;
       const st = byKey[clean.studentKey];
       if (!st) return;
-      const siteName = normalizeSiteDisplayName(raw.siteName, st.level || inferClassLevel(clean.classCode));
-      const topic = String(raw.topic || '').trim();
-      const time = formatDisplayVnDateTime(raw.time || '');
-      const id = String(raw.id || '').trim();
       if (!Array.isArray(st.submissions)) st.submissions = [];
-      const exists = st.submissions.some((x) => (
-        (id && x.id && x.id === id)
-        || (x.siteName === siteName && x.topic === topic && x.time === time)
-      ));
-      if (!exists) {
-        st.submissions.push(Object.assign({}, raw, {
-          studentKey: clean.studentKey,
-          classCode: clean.classCode,
-          studentName: clean.studentName,
-          siteName,
-          topic,
-          time
-        }));
-        added++;
-      }
+      st.submissions.push(Object.assign({}, raw, {
+        studentKey: clean.studentKey,
+        classCode: clean.classCode,
+        studentName: clean.studentName
+      }));
+      touched.add(st);
+    });
+    touched.forEach((st) => {
+      const before = st.submissions.length;
+      st.submissions = normalizeAndDedupeSubmissions(st.submissions, st.level || inferClassLevel(st.classCode));
+      if (st.submissions.length > 0 && before > 0) added++;
     });
     return added;
   }
