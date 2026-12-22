@@ -3059,58 +3059,61 @@
     return set;
   }
 
+  // Signature "Miss Nguyệt Studio" icon set: plum-indigo ink (#2e2252), warm pastel-to-rich gradients & custom VSTEP/TOEIC metaphors
+  const MN_INK = '#2e2252';
   const FLAT_SVGS = {
-    headphones: `<path d="M7 18v-2a9 9 0 0 1 18 0v2" fill="none" stroke="#1e3a5f" stroke-width="2.4" stroke-linecap="round"/><rect x="5" y="16" width="5.5" height="9" rx="2.7" fill="#3b82f6" stroke="#1e3a5f" stroke-width="2"/><rect x="21.5" y="16" width="5.5" height="9" rx="2.7" fill="#3b82f6" stroke="#1e3a5f" stroke-width="2"/><path d="M24.2 25c0 2-2.2 3-5.2 3" fill="none" stroke="#1e3a5f" stroke-width="1.8" stroke-linecap="round"/>`,
-    shadowing: `<path d="M6.5 16a9.5 9.5 0 1 1 2.4 6.3L5 25l1.8-5.1A9.4 9.4 0 0 1 6.5 16Z" fill="#22c55e" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><path d="M11.8 14.4a4.5 4.5 0 0 1 7.6-1.3M20.2 17.6a4.5 4.5 0 0 1-7.6 1.3" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/><path d="M19.8 10.6v3.1h-3.1M12.2 21.4v-3.1h3.1" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>`,
-    play: `<rect x="4" y="7" width="24" height="18" rx="5.5" fill="#ef4444" stroke="#1e3a5f" stroke-width="2"/><path d="M13.5 12l7.5 4-7.5 4V12Z" fill="#bae6fd" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/>`,
-    flashcards: `<rect x="10.5" y="4.5" width="14.5" height="19" rx="3" fill="#fcd34d" stroke="#1e3a5f" stroke-width="2"/><rect x="7" y="8" width="14.5" height="19" rx="3" fill="#fbbf24" stroke="#1e3a5f" stroke-width="2"/><path d="M10.5 14h7.5M10.5 18.5h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`,
-    puzzle: `<path d="M11.5 9h3.2a2.6 2.6 0 1 1 5.1 0H23v3.5a2.6 2.6 0 1 1 0 5V21a2 2 0 0 1-2 2h-9.5a2 2 0 0 1-2-2v-3.5a2.5 2.5 0 1 0 0-5V11a2 2 0 0 1 2-2Z" fill="#fb923c" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/>`,
-    write: `<rect x="6" y="5.5" width="16.5" height="21" rx="3" fill="#eff6ff" stroke="#1e3a5f" stroke-width="2"/><path d="M9.5 11.5h7M9.5 16h5.5M9.5 20.5h4.5" stroke="#60a5fa" stroke-width="2" stroke-linecap="round"/><path d="M23.5 9.5l3.5 3.5-10.5 10.5-4.3 1 1-4.3L23.5 9.5Z" fill="#facc15" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><path d="M21.8 11.2l3.5 3.5" stroke="#ef4444" stroke-width="2"/>`,
-    mail: `<rect x="4.5" y="8" width="23" height="16.5" rx="3.2" fill="#fde047" stroke="#1e3a5f" stroke-width="2"/><path d="M5.5 9.5l10.5 8 10.5-8" fill="none" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23.5" cy="21" r="5" fill="#fb7185" stroke="#1e3a5f" stroke-width="1.8"/><path d="M21.5 21l1.5 1.5 2.8-3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`,
-    mic: `<rect x="11.5" y="4.5" width="9" height="13.5" rx="4.5" fill="#fb7185" stroke="#1e3a5f" stroke-width="2"/><path d="M13.5 8.5h5M13.5 12h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M8.5 14a7.5 7.5 0 0 0 15 0" fill="none" stroke="#1e3a5f" stroke-width="2.1" stroke-linecap="round"/><path d="M16 21.5v5.5M12 27h8" stroke="#3b82f6" stroke-width="2.4" stroke-linecap="round"/>`,
-    bulb: `<path d="M16 4.5a8 8 0 0 0-5 14.2c1 .8 1.5 1.7 1.7 2.8h6.6c.2-1.1.7-2 1.7-2.8A8 8 0 0 0 16 4.5Z" fill="#fde047" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><rect x="12.5" y="21.5" width="7" height="5" rx="2" fill="#93c5fd" stroke="#1e3a5f" stroke-width="2"/><path d="M14.2 13.5a2.2 2.2 0 0 1 3.6-1.7" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`,
-    chat: `<path d="M4.5 10.5A4.5 4.5 0 0 1 9 6h9a4.5 4.5 0 0 1 4.5 4.5v4.5A4.5 4.5 0 0 1 18 19.5h-7L6 23v-3.7A4.5 4.5 0 0 1 4.5 15v-4.5Z" fill="#38bdf8" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><circle cx="10" cy="12.8" r="1.2" fill="#fff"/><circle cx="13.5" cy="12.8" r="1.2" fill="#fff"/><circle cx="17" cy="12.8" r="1.2" fill="#fff"/><path d="M14 21.5c0 1.8 1.5 3.2 3.3 3.2H22l3.8 2.8v-3.1A3.3 3.3 0 0 0 28 21.2v-3A3.2 3.2 0 0 0 24.8 15h-1" fill="#34d399" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/>`,
-    mindmap: `<path d="M16 16l-7-6M16 16l7-6M16 16l-6.5 7.5M16 16l6.5 7.5" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="9" r="3.8" fill="#fbbf24" stroke="#1e3a5f" stroke-width="2"/><circle cx="24" cy="9" r="3.8" fill="#38bdf8" stroke="#1e3a5f" stroke-width="2"/><circle cx="9" cy="23.5" r="3.8" fill="#34d399" stroke="#1e3a5f" stroke-width="2"/><circle cx="23" cy="23.5" r="3.8" fill="#fb7185" stroke="#1e3a5f" stroke-width="2"/><circle cx="16" cy="16" r="4.6" fill="#a78bfa" stroke="#1e3a5f" stroke-width="2"/>`,
-    book: `<rect x="6.5" y="4.5" width="19" height="23" rx="3" fill="#22c55e" stroke="#1e3a5f" stroke-width="2"/><path d="M10.5 4.5v23" stroke="#1e3a5f" stroke-width="1.8"/><path d="M15.5 4.5h5v9l-2.5-2-2.5 2v-9Z" fill="#ef4444" stroke="#1e3a5f" stroke-width="1.8" stroke-linejoin="round"/>`,
-    clipboard: `<rect x="6.5" y="6.5" width="19" height="21" rx="3.2" fill="#fb923c" stroke="#1e3a5f" stroke-width="2"/><rect x="9.5" y="10" width="13" height="14.5" rx="1.6" fill="#fff" stroke="#1e3a5f" stroke-width="1.6"/><rect x="12" y="4" width="8" height="4.8" rx="1.8" fill="#cbd5e1" stroke="#1e3a5f" stroke-width="1.8"/><path d="M12.5 17.5l2.6 2.6 4.8-5.2" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
-    gradcap: `<path d="M3.5 13L16 6.5 28.5 13 16 19.5 3.5 13Z" fill="#38bdf8" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><path d="M9 16v6c0 1.8 3.2 3.5 7 3.5s7-1.7 7-3.5v-6" fill="#2563eb" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><path d="M27.5 13.8v7.7" stroke="#f59e0b" stroke-width="2.3" stroke-linecap="round"/><circle cx="27.5" cy="22.3" r="1.8" fill="#fbbf24" stroke="#1e3a5f" stroke-width="1.3"/>`,
-    podcast: `<path d="M7.5 22a11.5 11.5 0 1 1 17 0" fill="none" stroke="#1e3a5f" stroke-width="2.1" stroke-linecap="round"/><path d="M11 19.2a7 7 0 1 1 10 0" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="14" r="3" fill="#fb923c" stroke="#1e3a5f" stroke-width="1.8"/><path d="M14.2 18.2h3.6L16.8 27h-1.6l-1-8.8Z" fill="#fb923c" stroke="#1e3a5f" stroke-width="1.8" stroke-linejoin="round"/>`,
-    trophy: `<path d="M9 6h14v7.5a7 7 0 0 1-14 0V6Z" fill="#fbbf24" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><path d="M9 8.5H6a3 3 0 0 0 3 4.8M23 8.5h3a3 3 0 0 1-3 4.8" fill="none" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round"/><path d="M16 20.5v3.8M11.5 27h9a1.5 1.5 0 0 0-1.5-2.7h-6A1.5 1.5 0 0 0 11.5 27Z" fill="#fb923c" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><path d="M16 9.5l1.1 2.2 2.4.3-1.8 1.6.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.6 2.4-.3L16 9.5Z" fill="#fff"/>`,
-    layers: `<path d="M16 5L4.5 11 16 17l11.5-6L16 5Z" fill="#60a5fa" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><path d="M5.5 16.5L16 22l10.5-5.5" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 21.8L16 27l10.5-5.2" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`
+    headphones: `<defs><linearGradient id="mn-g-hp" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#4f46e5"/></linearGradient></defs><path d="M7.5 17v-1.5a8.5 8.5 0 0 1 17 0V17" fill="none" stroke="${MN_INK}" stroke-width="2.3" stroke-linecap="round"/><rect x="5" y="15.5" width="5.2" height="8.8" rx="2.6" fill="url(#mn-g-hp)" stroke="${MN_INK}" stroke-width="1.9"/><rect x="21.8" y="15.5" width="5.2" height="8.8" rx="2.6" fill="url(#mn-g-hp)" stroke="${MN_INK}" stroke-width="1.9"/><path d="M12.5 21.5v-3.5M16 23v-6.5M19.5 21.5v-3.5" stroke="#f43f5e" stroke-width="2.1" stroke-linecap="round"/><circle cx="25.5" cy="7.5" r="1.4" fill="#fbbf24"/>`,
+    shadowing: `<defs><linearGradient id="mn-g-sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#6ee7b7"/><stop offset="100%" stop-color="#0d9488"/></linearGradient></defs><path d="M6 12.5A6.5 6.5 0 0 1 12.5 6h7A6.5 6.5 0 0 1 26 12.5v4A6.5 6.5 0 0 1 19.5 23h-4.2L10 26.8V23h-.5A3.5 3.5 0 0 1 6 19.5Z" fill="url(#mn-g-sh)" stroke="${MN_INK}" stroke-width="1.9" stroke-linejoin="round"/><path d="M11.5 14.5c1.1-2 2.4 2 3.5 0s2.4 2 3.5 0" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/><path d="M21 11.5c1.2 1.8 1.2 4.2 0 6" fill="none" stroke="#fef08a" stroke-width="2" stroke-linecap="round"/><circle cx="25.5" cy="6.5" r="1.4" fill="#fbbf24"/>`,
+    play: `<defs><linearGradient id="mn-g-pl" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fda4af"/><stop offset="100%" stop-color="#e11d48"/></linearGradient></defs><rect x="4" y="8" width="24" height="16.5" rx="4.5" fill="url(#mn-g-pl)" stroke="${MN_INK}" stroke-width="1.9"/><circle cx="11.5" cy="16.2" r="3.4" fill="#fff" stroke="${MN_INK}" stroke-width="1.7"/><circle cx="20.5" cy="16.2" r="3.4" fill="#fff" stroke="${MN_INK}" stroke-width="1.7"/><path d="M11.5 16.2h9" stroke="${MN_INK}" stroke-width="1.6"/><path d="M14.8 9.2l2.2-4.2h-2.5l1.5-2.5" fill="none" stroke="#facc15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.5 16.2l0 0" stroke="#e11d48" stroke-width="2.5" stroke-linecap="round"/><path d="M20.5 16.2l0 0" stroke="#e11d48" stroke-width="2.5" stroke-linecap="round"/>`,
+    blocks: `<rect x="4.5" y="16.5" width="11" height="10" rx="2.4" fill="#fdba74" stroke="${MN_INK}" stroke-width="1.9"/><rect x="16.5" y="16.5" width="11" height="10" rx="2.4" fill="#93c5fd" stroke="${MN_INK}" stroke-width="1.9"/><rect x="10.5" y="5.5" width="11" height="10" rx="2.4" fill="#fde047" stroke="${MN_INK}" stroke-width="1.9"/><text x="16" y="12.7" text-anchor="middle" font-size="6.8" font-weight="800" fill="${MN_INK}">S</text><text x="10" y="23.7" text-anchor="middle" font-size="6.8" font-weight="800" fill="${MN_INK}">V</text><text x="22" y="23.7" text-anchor="middle" font-size="6.8" font-weight="800" fill="${MN_INK}">O</text>`,
+    flashcards: `<rect x="12" y="5" width="13.5" height="17" rx="3" transform="rotate(11 18.7 13.5)" fill="#fed7aa" stroke="${MN_INK}" stroke-width="1.8"/><rect x="6.5" y="9" width="14.5" height="18" rx="3" transform="rotate(-7 13.7 18)" fill="#fffbeb" stroke="${MN_INK}" stroke-width="1.9"/><path d="M9.5 15.5l7.5-.9M10 19.5l5.5-.7" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/><circle cx="13" cy="9.2" r="2.2" fill="#f43f5e" stroke="${MN_INK}" stroke-width="1.5"/>`,
+    write: `<defs><linearGradient id="mn-g-wr" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#c4b5fd"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs><rect x="5" y="5.5" width="17" height="21" rx="3.2" fill="#fff" stroke="${MN_INK}" stroke-width="1.9"/><path d="M8.5 11.5h8.5M8.5 16h6.5M8.5 20.5h5" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round"/><path d="M24 6.5l3.5 3.5-9.5 11-4.8 1.4 1.3-4.9L24 6.5Z" fill="url(#mn-g-wr)" stroke="${MN_INK}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="22.8" cy="11.2" r="1.2" fill="#fef08a"/>`,
+    mail: `<rect x="4.5" y="9" width="23" height="16.5" rx="3.2" fill="#fef3c7" stroke="${MN_INK}" stroke-width="1.9"/><path d="M5.5 10.5L16 18.2l10.5-7.7" fill="none" stroke="${MN_INK}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="18.2" r="3.2" fill="#f43f5e" stroke="${MN_INK}" stroke-width="1.6"/><path d="M21 5c2.2-.8 4.8.4 5.2 2.4-2.1 1-4.1.6-5.2-.3l-3.4 4" fill="#a78bfa" stroke="${MN_INK}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+    essaybook: `<path d="M4.5 9.5C7 8 12.5 8 16 10.5 19.5 8 25 8 27.5 9.5v14.8c-2.5-1.5-8-1.5-11.5 1-3.5-2.5-9-2.5-11.5-1V9.5Z" fill="#ecfdf5" stroke="${MN_INK}" stroke-width="1.9" stroke-linejoin="round"/><path d="M16 10.5v14.8" stroke="${MN_INK}" stroke-width="1.8"/><path d="M7.8 13.5h5.2M7.8 17h4.5M19 13.5h5.2M19 17h4" stroke="#10b981" stroke-width="1.8" stroke-linecap="round"/><path d="M21.5 7.5v5l1.6-1.2 1.6 1.2v-5" fill="#fbbf24" stroke="${MN_INK}" stroke-width="1.4" stroke-linejoin="round"/>`,
+    mic: `<defs><linearGradient id="mn-g-mc" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fda4af"/><stop offset="100%" stop-color="#ec4899"/></linearGradient></defs><rect x="11.5" y="4.5" width="9" height="13" rx="4.5" fill="url(#mn-g-mc)" stroke="${MN_INK}" stroke-width="1.9"/><path d="M14 8.5h4M14 11.8h4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M8.5 14a7.5 7.5 0 0 0 15 0" fill="none" stroke="${MN_INK}" stroke-width="2" stroke-linecap="round"/><path d="M16 21.5v5M12 26.8h8" stroke="#f59e0b" stroke-width="2.3" stroke-linecap="round"/><path d="M5.5 10.5v3M26.5 10.5v3" stroke="#6366f1" stroke-width="2" stroke-linecap="round"/>`,
+    bulb: `<defs><linearGradient id="mn-g-bl" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><path d="M16 5a7.2 7.2 0 0 0-4.6 12.7c.9.8 1.4 1.6 1.6 2.6h6c.2-1 .7-1.8 1.6-2.6A7.2 7.2 0 0 0 16 5Z" fill="url(#mn-g-bl)" stroke="${MN_INK}" stroke-width="1.9" stroke-linejoin="round"/><rect x="12.8" y="20.5" width="6.4" height="4.5" rx="1.8" fill="#c4b5fd" stroke="${MN_INK}" stroke-width="1.8"/><circle cx="5.8" cy="11.5" r="2.2" fill="#38bdf8" stroke="${MN_INK}" stroke-width="1.4"/><circle cx="26.2" cy="11.5" r="2.2" fill="#34d399" stroke="${MN_INK}" stroke-width="1.4"/><circle cx="16" cy="27.2" r="1.5" fill="#fb7185"/>`,
+    chat: `<defs><linearGradient id="mn-g-ch" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#bae6fd"/><stop offset="100%" stop-color="#0ea5e9"/></linearGradient></defs><path d="M4.5 10.5A4.5 4.5 0 0 1 9 6h8.5a4.5 4.5 0 0 1 4.5 4.5v3.8a4.5 4.5 0 0 1-4.5 4.5h-6.2L6.2 22.5v-3.8A4.4 4.4 0 0 1 4.5 15Z" fill="url(#mn-g-ch)" stroke="${MN_INK}" stroke-width="1.9" stroke-linejoin="round"/><path d="M10.5 13.5c1.4 1.5 3.6 1.5 5 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M15.5 21.5c0 1.9 1.6 3.3 3.5 3.3h3.2l3.6 2.5v-2.7a3.2 3.2 0 0 0 2-3v-2.8a3.2 3.2 0 0 0-3.2-3.2H23" fill="#a7f3d0" stroke="${MN_INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M24.5 5.2l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8.8-1.7Z" fill="#fbbf24"/>`,
+    mindmap: `<path d="M16 16l-6.8-6.2M16 16l6.8-6.2M16 16l-6.8 6.8M16 16l6.8 6.8" stroke="${MN_INK}" stroke-width="1.9" stroke-linecap="round"/><circle cx="8.2" cy="8.8" r="3.4" fill="#fde047" stroke="${MN_INK}" stroke-width="1.7"/><circle cx="23.8" cy="8.8" r="3.4" fill="#7dd3fc" stroke="${MN_INK}" stroke-width="1.7"/><circle cx="8.2" cy="23.2" r="3.4" fill="#6ee7b7" stroke="${MN_INK}" stroke-width="1.7"/><circle cx="23.8" cy="23.2" r="3.4" fill="#fda4af" stroke="${MN_INK}" stroke-width="1.7"/><polygon points="16,10.8 20.5,13.4 20.5,18.6 16,21.2 11.5,18.6 11.5,13.4" fill="#8b5cf6" stroke="${MN_INK}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="16" cy="16" r="1.7" fill="#fff"/>`,
+    readingbook: `<path d="M4.5 8.8c2.6-1.4 8-1.4 11.5 1 3.5-2.4 8.9-2.4 11.5-1v14.2c-2.6-1.4-8-1.4-11.5 1-3.5-2.4-8.9-2.4-11.5-1V8.8Z" fill="#dcfce7" stroke="${MN_INK}" stroke-width="1.9" stroke-linejoin="round"/><path d="M16 9.8v14.2" stroke="${MN_INK}" stroke-width="1.7"/><path d="M7.8 13h5M7.8 16.5h4.5M7.8 20h3.5" stroke="#059669" stroke-width="1.7" stroke-linecap="round"/><circle cx="21.5" cy="15.8" r="4.8" fill="#e0f2fe" stroke="${MN_INK}" stroke-width="1.9"/><path d="M25 19.3l3.2 3.2" stroke="#f43f5e" stroke-width="2.6" stroke-linecap="round"/><path d="M19.8 14.3a2.2 2.2 0 0 1 2.8-.6" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>`,
+    clipboard: `<rect x="6" y="6" width="20" height="21" rx="3.8" fill="#fff" stroke="${MN_INK}" stroke-width="1.9"/><rect x="11.5" y="3.8" width="9" height="4.8" rx="2" fill="#a78bfa" stroke="${MN_INK}" stroke-width="1.8"/><circle cx="10.8" cy="12.5" r="1.5" fill="#cbd5e1"/><path d="M14.2 12.5h7.5" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/><circle cx="10.8" cy="17.2" r="1.8" fill="#10b981"/><path d="M14.2 17.2h7.5" stroke="#10b981" stroke-width="2" stroke-linecap="round"/><circle cx="10.8" cy="21.9" r="1.5" fill="#fbbf24"/><path d="M14.2 21.9h5.2" stroke="#cbd5e1" stroke-width="1.8" stroke-linecap="round"/><path d="M20.5 20.8l2 2 3.8-4.2" fill="none" stroke="#f43f5e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+    podcast: `<defs><linearGradient id="mn-g-pd" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fdba74"/><stop offset="100%" stop-color="#f43f5e"/></linearGradient></defs><path d="M7.5 16c2.6-3.8 5.2-5 8.5-2.6 3.3-2.4 5.9-1.2 8.5 2.6-2.4 4.2-5.2 6.5-8.5 6.5s-6.1-2.3-8.5-6.5Z" fill="url(#mn-g-pd)" stroke="${MN_INK}" stroke-width="1.9" stroke-linejoin="round"/><path d="M8.8 16h14.4" stroke="${MN_INK}" stroke-width="1.6"/><path d="M12.5 16.5c1.5 1.8 5.5 1.8 7 0" fill="#fff"/><path d="M10.5 8.5a7.5 7.5 0 0 1 11 0M13 6.2a4.5 4.5 0 0 1 6 0" fill="none" stroke="#4f46e5" stroke-width="1.9" stroke-linecap="round"/><circle cx="26" cy="23.5" r="1.6" fill="#fbbf24"/>`,
+    gradcap: `<defs><linearGradient id="mn-g-gc" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a78bfa"/><stop offset="100%" stop-color="#4338ca"/></linearGradient></defs><path d="M3.5 12.2L16 6.2l12.5 6L16 18.2 3.5 12.2Z" fill="url(#mn-g-gc)" stroke="${MN_INK}" stroke-width="1.9" stroke-linejoin="round"/><path d="M9.5 15.2v4.6c0 1.6 2.9 3 6.5 3s6.5-1.4 6.5-3v-4.6" fill="#6366f1" stroke="${MN_INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M27.2 13v6.5" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/><circle cx="27.2" cy="20.2" r="1.7" fill="#fbbf24" stroke="${MN_INK}" stroke-width="1.2"/><rect x="8.5" y="23.5" width="15" height="3.8" rx="1.9" fill="#fef3c7" stroke="${MN_INK}" stroke-width="1.6"/><path d="M16 23.5v3.8" stroke="#f43f5e" stroke-width="2"/>`,
+    trophy: `<defs><linearGradient id="mn-g-tr" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><path d="M10.5 4.5h11l1.8 6.8H8.7l1.8-6.8Z" fill="#f43f5e" stroke="${MN_INK}" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 4.5h4v6.8h-4Z" fill="#fff" opacity="0.85"/><circle cx="16" cy="18.2" r="8.2" fill="url(#mn-g-tr)" stroke="${MN_INK}" stroke-width="1.9"/><circle cx="16" cy="18.2" r="5.5" fill="none" stroke="#fff" stroke-width="1.4" opacity="0.8"/><path d="M16 14.3l1.1 2.3 2.5.3-1.9 1.7.5 2.5-2.2-1.2-2.2 1.2.5-2.5-1.9-1.7 2.5-.3 1.1-2.3Z" fill="#fff"/>`,
+    layers: `<rect x="5" y="5" width="9.5" height="9.5" rx="3" fill="#fda4af" stroke="${MN_INK}" stroke-width="1.8"/><rect x="17.5" y="5" width="9.5" height="9.5" rx="3" fill="#7dd3fc" stroke="${MN_INK}" stroke-width="1.8"/><rect x="5" y="17.5" width="9.5" height="9.5" rx="3" fill="#fde047" stroke="${MN_INK}" stroke-width="1.8"/><rect x="17.5" y="17.5" width="9.5" height="9.5" rx="3" fill="#6ee7b7" stroke="${MN_INK}" stroke-width="1.8"/>`
   };
 
   const MODULE_ICON_MAP = {
-    gettingtoknoweachother: ['chat', '#e0f2fe'],
-    vstepspeakingpart1b1: ['mic', '#ffe4e6'],
-    vstepspeakingpart1b2: ['mic', '#ffe4e6'],
-    speakingpart2b1: ['bulb', '#fef9c3'],
-    speakingpart2b2: ['bulb', '#fef9c3'],
-    speakingpart3b1: ['mindmap', '#f3e8ff'],
-    speakingpart3b2: ['mindmap', '#f3e8ff'],
-    vstepbasicwriting: ['puzzle', '#ffedd5'],
-    sentencewritingpractice: ['write', '#dbeafe'],
-    vstepwritingtask1b1: ['flashcards', '#fef3c7'],
-    vstepwritingtask1b2: ['flashcards', '#fef3c7'],
-    'vstepwritingtask1practice-b1': ['mail', '#fef9c3'],
-    'vstepwritingtask1practice-b2': ['mail', '#fef9c3'],
-    vstepwritingtask2b1: ['book', '#dcfce7'],
-    vstepwritingtask2b2: ['book', '#dcfce7'],
-    'vstepwritingpractice-b1': ['write', '#ede9fe'],
-    'vstepwritingpractice-b2': ['write', '#ede9fe'],
-    toeicwriting: ['write', '#e0f2fe'],
-    luyennghechongdiec: ['shadowing', '#dcfce7'],
-    luyennghetangcuong: ['play', '#fee2e2'],
-    vsteplistening: ['headphones', '#dbeafe'],
-    toeiclistening: ['headphones', '#cffafe'],
-    vstepreadingskills: ['book', '#dcfce7'],
-    toeicreadingpart5: ['clipboard', '#ffedd5'],
-    pronunciation: ['podcast', '#e0f2fe'],
-    vstepspeakingmocktests: ['trophy', '#fef3c7'],
-    vstepwritingmocktests: ['trophy', '#ede9fe'],
-    vsteplisteningmocktests: ['trophy', '#dbeafe'],
-    vstepreadingmocktests: ['trophy', '#dcfce7'],
-    vstepmocktests: ['gradcap', '#dbeafe'],
-    toeicplacementtest: ['clipboard', '#fef3c7']
+    gettingtoknoweachother: ['chat', 'linear-gradient(135deg,#e0f2fe,#ede9fe)'],
+    vstepspeakingpart1b1: ['mic', 'linear-gradient(135deg,#ffe4e6,#fce7f3)'],
+    vstepspeakingpart1b2: ['mic', 'linear-gradient(135deg,#ffe4e6,#fae8ff)'],
+    speakingpart2b1: ['bulb', 'linear-gradient(135deg,#fef9c3,#ffedd5)'],
+    speakingpart2b2: ['bulb', 'linear-gradient(135deg,#fef3c7,#fce7f3)'],
+    speakingpart3b1: ['mindmap', 'linear-gradient(135deg,#ede9fe,#e0f2fe)'],
+    speakingpart3b2: ['mindmap', 'linear-gradient(135deg,#f3e8ff,#fce7f3)'],
+    vstepbasicwriting: ['blocks', 'linear-gradient(135deg,#ffedd5,#fef9c3)'],
+    sentencewritingpractice: ['write', 'linear-gradient(135deg,#ede9fe,#dbeafe)'],
+    vstepwritingtask1b1: ['flashcards', 'linear-gradient(135deg,#fef3c7,#ffedd5)'],
+    vstepwritingtask1b2: ['flashcards', 'linear-gradient(135deg,#ffedd5,#ffe4e6)'],
+    'vstepwritingtask1practice-b1': ['mail', 'linear-gradient(135deg,#fef9c3,#fce7f3)'],
+    'vstepwritingtask1practice-b2': ['mail', 'linear-gradient(135deg,#fef3c7,#ede9fe)'],
+    vstepwritingtask2b1: ['essaybook', 'linear-gradient(135deg,#dcfce7,#e0f2fe)'],
+    vstepwritingtask2b2: ['essaybook', 'linear-gradient(135deg,#d1fae5,#ede9fe)'],
+    'vstepwritingpractice-b1': ['write', 'linear-gradient(135deg,#ede9fe,#fce7f3)'],
+    'vstepwritingpractice-b2': ['write', 'linear-gradient(135deg,#e0e7ff,#fae8ff)'],
+    toeicwriting: ['write', 'linear-gradient(135deg,#e0f2fe,#ede9fe)'],
+    luyennghechongdiec: ['shadowing', 'linear-gradient(135deg,#d1fae5,#ccfbf1)'],
+    luyennghetangcuong: ['play', 'linear-gradient(135deg,#ffe4e6,#ffedd5)'],
+    vsteplistening: ['headphones', 'linear-gradient(135deg,#dbeafe,#ede9fe)'],
+    toeiclistening: ['headphones', 'linear-gradient(135deg,#cffafe,#e0e7ff)'],
+    vstepreadingskills: ['readingbook', 'linear-gradient(135deg,#dcfce7,#e0f2fe)'],
+    toeicreadingpart5: ['clipboard', 'linear-gradient(135deg,#fef3c7,#e0e7ff)'],
+    pronunciation: ['podcast', 'linear-gradient(135deg,#ffe4e6,#ffedd5)'],
+    vstepspeakingmocktests: ['trophy', 'linear-gradient(135deg,#fef9c3,#ffe4e6)'],
+    vstepwritingmocktests: ['trophy', 'linear-gradient(135deg,#ede9fe,#fef3c7)'],
+    vsteplisteningmocktests: ['trophy', 'linear-gradient(135deg,#dbeafe,#fef9c3)'],
+    vstepreadingmocktests: ['trophy', 'linear-gradient(135deg,#dcfce7,#fef9c3)'],
+    vstepmocktests: ['gradcap', 'linear-gradient(135deg,#ede9fe,#dbeafe)'],
+    toeicplacementtest: ['clipboard', 'linear-gradient(135deg,#fef3c7,#dcfce7)']
   };
 
   const SKILL_ICON_MAP = {
@@ -3118,14 +3121,18 @@
     speaking: 'mic',
     writing: 'write',
     listening: 'headphones',
-    reading: 'book',
+    reading: 'readingbook',
     foundation: 'podcast',
     mocktest: 'gradcap'
   };
 
+  let __svgUid = 0;
   function renderFlatSvg(key, size) {
-    const inner = FLAT_SVGS[key] || FLAT_SVGS.layers;
+    const raw = FLAT_SVGS[key] || FLAT_SVGS.layers;
     const s = size || 28;
+    const uid = ++__svgUid;
+    // Namespace gradient IDs per instance so duplicate icons never conflict in the DOM
+    const inner = raw.replace(/mn-g-([a-z]+)/g, `mn-g-$1-${uid}`);
     return `<svg viewBox="0 0 32 32" width="${s}" height="${s}" aria-hidden="true">${inner}</svg>`;
   }
 
