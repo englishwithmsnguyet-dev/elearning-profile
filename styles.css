@@ -1060,15 +1060,49 @@ html, body {
   gap: 10px;
 }
 .mod-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 1.1rem;
   color: #fff;
   flex-shrink: 0;
+  position: relative;
+}
+.mod-icon.mod-icon-svg {
+  border: 1.5px solid rgba(30, 58, 95, 0.14);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+  transition: transform 0.18s ease;
+}
+.module-card:hover .mod-icon.mod-icon-svg { transform: scale(1.07) rotate(-2deg); }
+.mod-lock-dot {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #475569;
+  color: #fff;
+  border: 2px solid #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.56rem;
+}
+.pill-svg-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.pill.active .pill-svg-wrap {
+  background: rgba(255, 255, 255, 0.94);
 }
 .mod-badges { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .lvl-tag {

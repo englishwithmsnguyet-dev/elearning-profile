@@ -2936,7 +2936,7 @@
       if (g.id !== 'all' && cnt === 0) return '';
       return `
         <button type="button" class="pill ${state.studentSkillFilter === g.id ? 'active' : ''}" data-stskill="${g.id}">
-          <i class="${g.icon}"></i> ${esc(g.short)} <span style="opacity:0.75; font-size:0.76rem;">(${cnt})</span>
+          <span class="pill-svg-wrap">${getSkillSvgIcon(g.id, 18)}</span> ${esc(g.short)} <span style="opacity:0.75; font-size:0.76rem;">(${cnt})</span>
         </button>
       `;
     }).join('');
@@ -3059,8 +3059,89 @@
     return set;
   }
 
+  const FLAT_SVGS = {
+    headphones: `<path d="M7 18v-2a9 9 0 0 1 18 0v2" fill="none" stroke="#1e3a5f" stroke-width="2.4" stroke-linecap="round"/><rect x="5" y="16" width="5.5" height="9" rx="2.7" fill="#3b82f6" stroke="#1e3a5f" stroke-width="2"/><rect x="21.5" y="16" width="5.5" height="9" rx="2.7" fill="#3b82f6" stroke="#1e3a5f" stroke-width="2"/><path d="M24.2 25c0 2-2.2 3-5.2 3" fill="none" stroke="#1e3a5f" stroke-width="1.8" stroke-linecap="round"/>`,
+    shadowing: `<path d="M6.5 16a9.5 9.5 0 1 1 2.4 6.3L5 25l1.8-5.1A9.4 9.4 0 0 1 6.5 16Z" fill="#22c55e" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><path d="M11.8 14.4a4.5 4.5 0 0 1 7.6-1.3M20.2 17.6a4.5 4.5 0 0 1-7.6 1.3" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/><path d="M19.8 10.6v3.1h-3.1M12.2 21.4v-3.1h3.1" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>`,
+    play: `<rect x="4" y="7" width="24" height="18" rx="5.5" fill="#ef4444" stroke="#1e3a5f" stroke-width="2"/><path d="M13.5 12l7.5 4-7.5 4V12Z" fill="#bae6fd" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/>`,
+    flashcards: `<rect x="10.5" y="4.5" width="14.5" height="19" rx="3" fill="#fcd34d" stroke="#1e3a5f" stroke-width="2"/><rect x="7" y="8" width="14.5" height="19" rx="3" fill="#fbbf24" stroke="#1e3a5f" stroke-width="2"/><path d="M10.5 14h7.5M10.5 18.5h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`,
+    puzzle: `<path d="M11.5 9h3.2a2.6 2.6 0 1 1 5.1 0H23v3.5a2.6 2.6 0 1 1 0 5V21a2 2 0 0 1-2 2h-9.5a2 2 0 0 1-2-2v-3.5a2.5 2.5 0 1 0 0-5V11a2 2 0 0 1 2-2Z" fill="#fb923c" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/>`,
+    write: `<rect x="6" y="5.5" width="16.5" height="21" rx="3" fill="#eff6ff" stroke="#1e3a5f" stroke-width="2"/><path d="M9.5 11.5h7M9.5 16h5.5M9.5 20.5h4.5" stroke="#60a5fa" stroke-width="2" stroke-linecap="round"/><path d="M23.5 9.5l3.5 3.5-10.5 10.5-4.3 1 1-4.3L23.5 9.5Z" fill="#facc15" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><path d="M21.8 11.2l3.5 3.5" stroke="#ef4444" stroke-width="2"/>`,
+    mail: `<rect x="4.5" y="8" width="23" height="16.5" rx="3.2" fill="#fde047" stroke="#1e3a5f" stroke-width="2"/><path d="M5.5 9.5l10.5 8 10.5-8" fill="none" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23.5" cy="21" r="5" fill="#fb7185" stroke="#1e3a5f" stroke-width="1.8"/><path d="M21.5 21l1.5 1.5 2.8-3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`,
+    mic: `<rect x="11.5" y="4.5" width="9" height="13.5" rx="4.5" fill="#fb7185" stroke="#1e3a5f" stroke-width="2"/><path d="M13.5 8.5h5M13.5 12h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M8.5 14a7.5 7.5 0 0 0 15 0" fill="none" stroke="#1e3a5f" stroke-width="2.1" stroke-linecap="round"/><path d="M16 21.5v5.5M12 27h8" stroke="#3b82f6" stroke-width="2.4" stroke-linecap="round"/>`,
+    bulb: `<path d="M16 4.5a8 8 0 0 0-5 14.2c1 .8 1.5 1.7 1.7 2.8h6.6c.2-1.1.7-2 1.7-2.8A8 8 0 0 0 16 4.5Z" fill="#fde047" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><rect x="12.5" y="21.5" width="7" height="5" rx="2" fill="#93c5fd" stroke="#1e3a5f" stroke-width="2"/><path d="M14.2 13.5a2.2 2.2 0 0 1 3.6-1.7" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`,
+    chat: `<path d="M4.5 10.5A4.5 4.5 0 0 1 9 6h9a4.5 4.5 0 0 1 4.5 4.5v4.5A4.5 4.5 0 0 1 18 19.5h-7L6 23v-3.7A4.5 4.5 0 0 1 4.5 15v-4.5Z" fill="#38bdf8" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><circle cx="10" cy="12.8" r="1.2" fill="#fff"/><circle cx="13.5" cy="12.8" r="1.2" fill="#fff"/><circle cx="17" cy="12.8" r="1.2" fill="#fff"/><path d="M14 21.5c0 1.8 1.5 3.2 3.3 3.2H22l3.8 2.8v-3.1A3.3 3.3 0 0 0 28 21.2v-3A3.2 3.2 0 0 0 24.8 15h-1" fill="#34d399" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/>`,
+    mindmap: `<path d="M16 16l-7-6M16 16l7-6M16 16l-6.5 7.5M16 16l6.5 7.5" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="9" r="3.8" fill="#fbbf24" stroke="#1e3a5f" stroke-width="2"/><circle cx="24" cy="9" r="3.8" fill="#38bdf8" stroke="#1e3a5f" stroke-width="2"/><circle cx="9" cy="23.5" r="3.8" fill="#34d399" stroke="#1e3a5f" stroke-width="2"/><circle cx="23" cy="23.5" r="3.8" fill="#fb7185" stroke="#1e3a5f" stroke-width="2"/><circle cx="16" cy="16" r="4.6" fill="#a78bfa" stroke="#1e3a5f" stroke-width="2"/>`,
+    book: `<rect x="6.5" y="4.5" width="19" height="23" rx="3" fill="#22c55e" stroke="#1e3a5f" stroke-width="2"/><path d="M10.5 4.5v23" stroke="#1e3a5f" stroke-width="1.8"/><path d="M15.5 4.5h5v9l-2.5-2-2.5 2v-9Z" fill="#ef4444" stroke="#1e3a5f" stroke-width="1.8" stroke-linejoin="round"/>`,
+    clipboard: `<rect x="6.5" y="6.5" width="19" height="21" rx="3.2" fill="#fb923c" stroke="#1e3a5f" stroke-width="2"/><rect x="9.5" y="10" width="13" height="14.5" rx="1.6" fill="#fff" stroke="#1e3a5f" stroke-width="1.6"/><rect x="12" y="4" width="8" height="4.8" rx="1.8" fill="#cbd5e1" stroke="#1e3a5f" stroke-width="1.8"/><path d="M12.5 17.5l2.6 2.6 4.8-5.2" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+    gradcap: `<path d="M3.5 13L16 6.5 28.5 13 16 19.5 3.5 13Z" fill="#38bdf8" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><path d="M9 16v6c0 1.8 3.2 3.5 7 3.5s7-1.7 7-3.5v-6" fill="#2563eb" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><path d="M27.5 13.8v7.7" stroke="#f59e0b" stroke-width="2.3" stroke-linecap="round"/><circle cx="27.5" cy="22.3" r="1.8" fill="#fbbf24" stroke="#1e3a5f" stroke-width="1.3"/>`,
+    podcast: `<path d="M7.5 22a11.5 11.5 0 1 1 17 0" fill="none" stroke="#1e3a5f" stroke-width="2.1" stroke-linecap="round"/><path d="M11 19.2a7 7 0 1 1 10 0" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="14" r="3" fill="#fb923c" stroke="#1e3a5f" stroke-width="1.8"/><path d="M14.2 18.2h3.6L16.8 27h-1.6l-1-8.8Z" fill="#fb923c" stroke="#1e3a5f" stroke-width="1.8" stroke-linejoin="round"/>`,
+    trophy: `<path d="M9 6h14v7.5a7 7 0 0 1-14 0V6Z" fill="#fbbf24" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><path d="M9 8.5H6a3 3 0 0 0 3 4.8M23 8.5h3a3 3 0 0 1-3 4.8" fill="none" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round"/><path d="M16 20.5v3.8M11.5 27h9a1.5 1.5 0 0 0-1.5-2.7h-6A1.5 1.5 0 0 0 11.5 27Z" fill="#fb923c" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><path d="M16 9.5l1.1 2.2 2.4.3-1.8 1.6.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.6 2.4-.3L16 9.5Z" fill="#fff"/>`,
+    layers: `<path d="M16 5L4.5 11 16 17l11.5-6L16 5Z" fill="#60a5fa" stroke="#1e3a5f" stroke-width="2" stroke-linejoin="round"/><path d="M5.5 16.5L16 22l10.5-5.5" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 21.8L16 27l10.5-5.2" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`
+  };
+
+  const MODULE_ICON_MAP = {
+    gettingtoknoweachother: ['chat', '#e0f2fe'],
+    vstepspeakingpart1b1: ['mic', '#ffe4e6'],
+    vstepspeakingpart1b2: ['mic', '#ffe4e6'],
+    speakingpart2b1: ['bulb', '#fef9c3'],
+    speakingpart2b2: ['bulb', '#fef9c3'],
+    speakingpart3b1: ['mindmap', '#f3e8ff'],
+    speakingpart3b2: ['mindmap', '#f3e8ff'],
+    vstepbasicwriting: ['puzzle', '#ffedd5'],
+    sentencewritingpractice: ['write', '#dbeafe'],
+    vstepwritingtask1b1: ['flashcards', '#fef3c7'],
+    vstepwritingtask1b2: ['flashcards', '#fef3c7'],
+    'vstepwritingtask1practice-b1': ['mail', '#fef9c3'],
+    'vstepwritingtask1practice-b2': ['mail', '#fef9c3'],
+    vstepwritingtask2b1: ['book', '#dcfce7'],
+    vstepwritingtask2b2: ['book', '#dcfce7'],
+    'vstepwritingpractice-b1': ['write', '#ede9fe'],
+    'vstepwritingpractice-b2': ['write', '#ede9fe'],
+    toeicwriting: ['write', '#e0f2fe'],
+    luyennghechongdiec: ['shadowing', '#dcfce7'],
+    luyennghetangcuong: ['play', '#fee2e2'],
+    vsteplistening: ['headphones', '#dbeafe'],
+    toeiclistening: ['headphones', '#cffafe'],
+    vstepreadingskills: ['book', '#dcfce7'],
+    toeicreadingpart5: ['clipboard', '#ffedd5'],
+    pronunciation: ['podcast', '#e0f2fe'],
+    vstepspeakingmocktests: ['trophy', '#fef3c7'],
+    vstepwritingmocktests: ['trophy', '#ede9fe'],
+    vsteplisteningmocktests: ['trophy', '#dbeafe'],
+    vstepreadingmocktests: ['trophy', '#dcfce7'],
+    vstepmocktests: ['gradcap', '#dbeafe'],
+    toeicplacementtest: ['clipboard', '#fef3c7']
+  };
+
+  const SKILL_ICON_MAP = {
+    all: 'layers',
+    speaking: 'mic',
+    writing: 'write',
+    listening: 'headphones',
+    reading: 'book',
+    foundation: 'podcast',
+    mocktest: 'gradcap'
+  };
+
+  function renderFlatSvg(key, size) {
+    const inner = FLAT_SVGS[key] || FLAT_SVGS.layers;
+    const s = size || 28;
+    return `<svg viewBox="0 0 32 32" width="${s}" height="${s}" aria-hidden="true">${inner}</svg>`;
+  }
+
+  function getSkillSvgIcon(skillId, size) {
+    return renderFlatSvg(SKILL_ICON_MAP[skillId] || 'layers', size || 18);
+  }
+
+  function getModuleIconSpec(mod) {
+    const hit = mod && MODULE_ICON_MAP[mod.id];
+    if (hit) return { key: hit[0], bg: hit[1] };
+    return { key: SKILL_ICON_MAP[mod && mod.skill] || 'layers', bg: '#eef2ff' };
+  }
+
   function renderModuleCardHtml(mod, stat, isAssigned, isTeacherView, isLockedByClass) {
     const sk = getSkillMeta(mod.skill);
+    const iconSpec = getModuleIconSpec(mod);
     const lvlText = mod.level === 'ALL'
       ? 'B1 • B2 • TOEIC'
       : (mod.level === 'BOTH' ? 'B1 - B2' : `Khóa ${mod.level}`);
@@ -3074,7 +3155,7 @@
       return `
         <div class="module-card locked-class" title="Miss Nguyệt sẽ mở khóa khi lớp ${esc(clsName)} học tới phần này">
           <div class="mod-head">
-            <div class="mod-icon" style="background:${sk.color};"><i class="fa-solid fa-lock"></i></div>
+            <div class="mod-icon mod-icon-svg" style="background:${iconSpec.bg};">${renderFlatSvg(iconSpec.key, 28)}<span class="mod-lock-dot"><i class="fa-solid fa-lock"></i></span></div>
             <div class="mod-badges">
               <span class="lvl-tag ${mod.level}">${lvlText}</span>
             </div>
@@ -3101,7 +3182,7 @@
     return `
       <div class="module-card ${isAssigned ? 'assigned' : ''}">
         <div class="mod-head">
-          <div class="mod-icon" style="background:${sk.color};"><i class="${sk.icon}"></i></div>
+          <div class="mod-icon mod-icon-svg" style="background:${iconSpec.bg};">${renderFlatSvg(iconSpec.key, 29)}</div>
           <div class="mod-badges">
             ${isAssigned ? '<span class="hw-ribbon"><i class="fa-solid fa-thumbtack"></i> Bài cô giao</span>' : ''}
             <span class="lvl-tag ${mod.level}">${lvlText}</span>
@@ -6973,7 +7054,7 @@
         : levelPool.filter(m => moduleMatchesSkill(m, g.id)).length;
       return `
         <button type="button" class="pill ${state.tcLibSkill === g.id ? 'active' : ''}" data-tclibskill="${g.id}">
-          <i class="${g.icon}"></i> ${esc(g.short)} <span style="opacity:0.75; font-size:0.76rem;">(${cnt})</span>
+          <span class="pill-svg-wrap">${getSkillSvgIcon(g.id, 18)}</span> ${esc(g.short)} <span style="opacity:0.75; font-size:0.76rem;">(${cnt})</span>
         </button>
       `;
     }).join('');
