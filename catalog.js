@@ -391,7 +391,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepmocktests',
     siteName: 'VSTEP MOCK TESTS',
-    title: 'VSTEP FULL MOCK TESTS (4 KỸ NĂNG)',
+    title: 'VSTEP FULL MOCK TESTS',
     subtitle: 'Trải nghiệm trọn một kỳ thi cả 4 kỹ năng ngay tại nhà để bớt run khi bước vào phòng thi thật.',
     skill: 'mocktest',
     skills: ['mocktest'],
@@ -438,7 +438,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'toeicplacementtest',
     siteName: 'TOEIC PLACEMENT TEST',
-    title: 'PHÒNG THI THỬ TOEIC 2 KỸ NĂNG',
+    title: 'TOEIC MOCK TESTS',
     subtitle: 'Làm thử bài TOEIC 200 câu trong 120 phút để biết mình đang ở mức điểm nào và cần ôn gì trước.',
     skill: 'mocktest',
     skills: ['mocktest'],
