@@ -170,7 +170,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepbasicwriting',
     siteName: 'BASIC WRITING B1',
-    title: 'BASIC WRITING – KIẾN THỨC VIẾT CÂU CƠ BẢN',
+    title: 'VSTEP WRITING – KIẾN THỨC VIẾT CÂU CƠ BẢN',
     subtitle: 'Học từ gốc cách ghép một câu tiếng Anh đúng và gọn: chủ ngữ, động từ, giới từ, từ nối...',
     skill: 'writing',
     level: 'BOTH',
@@ -304,7 +304,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vsteplistening',
     siteName: 'LISTENING VSTEP',
-    title: 'LISTENING SKILLS',
+    title: 'VSTEP LISTENING',
     subtitle: 'Làm quen đủ 3 phần nghe cùng mẹo tránh bẫy, có sẵn lời thoại và giải thích dễ hiểu.',
     skill: 'listening',
     level: 'BOTH',
@@ -317,7 +317,7 @@ window.LEARNING_CATALOG = [
   {
     id: 'vstepreadingskills',
     siteName: 'VSTEP READING SKILLS',
-    title: 'READING SKILLS',
+    title: 'VSTEP READING',
     subtitle: 'Luyện đọc lướt, quét từ khóa và trị gọn từng dạng câu hỏi đọc hiểu mà không bị rối chữ.',
     skill: 'reading',
     level: 'BOTH',
