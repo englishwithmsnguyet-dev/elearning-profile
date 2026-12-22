@@ -2968,7 +2968,7 @@
       if (g.id !== 'all' && cnt === 0) return '';
       return `
         <button type="button" class="pill ${state.studentSkillFilter === g.id ? 'active' : ''}" data-stskill="${g.id}">
-          <span class="pill-svg-wrap">${getSkillSvgIcon(g.id, 18)}</span> ${esc(g.short)} <span style="opacity:0.75; font-size:0.76rem;">(${cnt})</span>
+          <span class="pill-svg-wrap">${getSkillSvgIcon(g.id, 20)}</span> ${esc(g.short)} <span style="opacity:0.75; font-size:0.76rem;">(${cnt})</span>
         </button>
       `;
     }).join('');
@@ -3133,7 +3133,7 @@
     micintro: makeMicSvg('mci', '#7dd3fc', '#0284c7', '#f59e0b', '#0ea5e9'),
     micp1b1: makeMicSvg('m1a', '#fda4af', '#ec4899', '#f59e0b', '#6366f1'),
     micp1b2: makeMicSvg('m1b', '#f9a8d4', '#db2777', '#8b5cf6', '#f43f5e'),
-    micp2b1: makeMicSvg('m2a', '#fde047', '#f59e0b', '#fb7185', '#f59e0b'),
+    micp2b1: makeMicSvg('m2a', '#fbbf24', '#ea580c', '#be123c', '#d97706'),
     micp2b2: makeMicSvg('m2b', '#fdba74', '#ea580c', '#6366f1', '#ea580c'),
     micp3b1: makeMicSvg('m3a', '#c4b5fd', '#6366f1', '#0ea5e9', '#8b5cf6'),
     micp3b2: makeMicSvg('m3b', '#6ee7b7', '#0d9488', '#6366f1', '#0d9488'),
@@ -3158,16 +3158,16 @@
     gettingtoknoweachother: ['micintro', 'linear-gradient(135deg,#e0f2fe,#ede9fe)'],
     vstepspeakingpart1b1: ['micp1b1', 'linear-gradient(135deg,#ffe4e6,#fce7f3)'],
     vstepspeakingpart1b2: ['micp1b2', 'linear-gradient(135deg,#fce7f3,#fae8ff)'],
-    speakingpart2b1: ['micp2b1', 'linear-gradient(135deg,#fef9c3,#ffedd5)'],
-    speakingpart2b2: ['micp2b2', 'linear-gradient(135deg,#ffedd5,#ffe4e6)'],
+    speakingpart2b1: ['micp2b1', 'linear-gradient(135deg,#fffbeb,#e0f2fe)'],
+    speakingpart2b2: ['micp2b2', 'linear-gradient(135deg,#fff7ed,#ede9fe)'],
     speakingpart3b1: ['micp3b1', 'linear-gradient(135deg,#ede9fe,#e0f2fe)'],
     speakingpart3b2: ['micp3b2', 'linear-gradient(135deg,#d1fae5,#ccfbf1)'],
     vstepbasicwriting: ['blocks', 'linear-gradient(135deg,#ffedd5,#fef9c3)'],
     sentencewritingpractice: ['write', 'linear-gradient(135deg,#ede9fe,#dbeafe)'],
-    vstepwritingtask1b1: ['flashcards', 'linear-gradient(135deg,#fef3c7,#ffedd5)'],
-    vstepwritingtask1b2: ['flashcards', 'linear-gradient(135deg,#ffedd5,#ffe4e6)'],
-    'vstepwritingtask1practice-b1': ['mail', 'linear-gradient(135deg,#fef9c3,#fce7f3)'],
-    'vstepwritingtask1practice-b2': ['mail', 'linear-gradient(135deg,#fef3c7,#ede9fe)'],
+    vstepwritingtask1b1: ['flashcards', 'linear-gradient(135deg,#fff7ed,#ede9fe)'],
+    vstepwritingtask1b2: ['flashcards', 'linear-gradient(135deg,#ffedd5,#e0f2fe)'],
+    'vstepwritingtask1practice-b1': ['mail', 'linear-gradient(135deg,#e0e7ff,#fce7f3)'],
+    'vstepwritingtask1practice-b2': ['mail', 'linear-gradient(135deg,#e0f2fe,#ede9fe)'],
     vstepwritingtask2b1: ['essaybook', 'linear-gradient(135deg,#dcfce7,#e0f2fe)'],
     vstepwritingtask2b2: ['essaybook', 'linear-gradient(135deg,#d1fae5,#ede9fe)'],
     'vstepwritingpractice-b1': ['write', 'linear-gradient(135deg,#ede9fe,#fce7f3)'],
@@ -3179,7 +3179,7 @@
     toeiclistening: ['headphones', 'linear-gradient(135deg,#cffafe,#e0e7ff)'],
     vstepreadingskills: ['readingbook', 'linear-gradient(135deg,#dcfce7,#e0f2fe)'],
     toeicreadingpart5: ['clipboard', 'linear-gradient(135deg,#fef3c7,#e0e7ff)'],
-    pronunciation: ['podcast', 'linear-gradient(135deg,#ffe4e6,#ffedd5)'],
+    pronunciation: ['podcast', 'linear-gradient(135deg,#e0f2fe,#ede9fe)'],
     vstepspeakingmocktests: ['mocksp', 'linear-gradient(135deg,#ffe4e6,#fef9c3)'],
     vstepwritingmocktests: ['mockwr', 'linear-gradient(135deg,#ede9fe,#fce7f3)'],
     vsteplisteningmocktests: ['mockls', 'linear-gradient(135deg,#dbeafe,#e0f2fe)'],
@@ -3212,7 +3212,7 @@
   }
 
   function getSkillSvgIcon(skillId, size) {
-    return renderFlatSvg(SKILL_ICON_MAP[skillId] || 'layers', size || 18);
+    return renderFlatSvg(SKILL_ICON_MAP[skillId] || 'layers', size || 20);
   }
 
   function getModuleIconSpec(mod) {
@@ -7202,7 +7202,7 @@
         : levelPool.filter(m => moduleMatchesSkill(m, g.id)).length;
       return `
         <button type="button" class="pill ${state.tcLibSkill === g.id ? 'active' : ''}" data-tclibskill="${g.id}">
-          <span class="pill-svg-wrap">${getSkillSvgIcon(g.id, 18)}</span> ${esc(g.short)} <span style="opacity:0.75; font-size:0.76rem;">(${cnt})</span>
+          <span class="pill-svg-wrap">${getSkillSvgIcon(g.id, 20)}</span> ${esc(g.short)} <span style="opacity:0.75; font-size:0.76rem;">(${cnt})</span>
         </button>
       `;
     }).join('');

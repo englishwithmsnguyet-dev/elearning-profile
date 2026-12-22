@@ -1102,11 +1102,12 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
   flex-shrink: 0;
 }
+.pill-svg-wrap svg { display: block; max-width: 26px; max-height: 22px; }
 .pill.active .pill-svg-wrap {
   background: rgba(255, 255, 255, 0.94);
 }
