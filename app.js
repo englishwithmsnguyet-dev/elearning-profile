@@ -3093,6 +3093,17 @@
 
   // Signature "Miss Nguyệt Studio" icon set: plum-indigo ink (#2e2252), warm pastel-to-rich gradients & custom VSTEP/TOEIC metaphors
   const MN_INK = '#2e2252';
+  const makeCbtSvg = (gid, c1, c2, cup) =>
+    `<defs><linearGradient id="mn-g-${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>` +
+    `<rect x="6" y="10" width="20" height="13.5" rx="2.8" fill="url(#mn-g-${gid})" stroke="${MN_INK}" stroke-width="1.9"/>` +
+    `<rect x="8.8" y="12.6" width="14.4" height="8.2" rx="1.2" fill="#fff"/>` +
+    `<path d="M11 16.2h5.2M11 18.6h3.5" stroke="${c2}" stroke-width="1.6" stroke-linecap="round"/>` +
+    `<path d="M18.4 16.4l1.2 1.2 2.4-2.5" fill="none" stroke="#10b981" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="M13.5 23.5l-1 3.3h7l-1-3.3M10.5 26.8h11" fill="#e2e8f0" stroke="${MN_INK}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="M6.2 14.5v-2.2a9.8 9.8 0 0 1 19.6 0v2.2" fill="none" stroke="${MN_INK}" stroke-width="2" stroke-linecap="round"/>` +
+    `<rect x="3.5" y="13.5" width="4.4" height="7" rx="2.2" fill="${cup}" stroke="${MN_INK}" stroke-width="1.7"/>` +
+    `<rect x="24.1" y="13.5" width="4.4" height="7" rx="2.2" fill="${cup}" stroke="${MN_INK}" stroke-width="1.7"/>` +
+    `<path d="M26.2 20.5c0 2-1.8 2.8-4.5 2.8" fill="none" stroke="${MN_INK}" stroke-width="1.6" stroke-linecap="round"/>`;
   const FLAT_SVGS = {
     headphones: `<defs><linearGradient id="mn-g-hp" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#4f46e5"/></linearGradient></defs><path d="M7.5 17v-1.5a8.5 8.5 0 0 1 17 0V17" fill="none" stroke="${MN_INK}" stroke-width="2.3" stroke-linecap="round"/><rect x="5" y="15.5" width="5.2" height="8.8" rx="2.6" fill="url(#mn-g-hp)" stroke="${MN_INK}" stroke-width="1.9"/><rect x="21.8" y="15.5" width="5.2" height="8.8" rx="2.6" fill="url(#mn-g-hp)" stroke="${MN_INK}" stroke-width="1.9"/><path d="M12.5 21.5v-3.5M16 23v-6.5M19.5 21.5v-3.5" stroke="#f43f5e" stroke-width="2.1" stroke-linecap="round"/><circle cx="25.5" cy="7.5" r="1.4" fill="#fbbf24"/>`,
     shadowing: `<defs><linearGradient id="mn-g-sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#6ee7b7"/><stop offset="100%" stop-color="#0d9488"/></linearGradient></defs><path d="M6 12.5A6.5 6.5 0 0 1 12.5 6h7A6.5 6.5 0 0 1 26 12.5v4A6.5 6.5 0 0 1 19.5 23h-4.2L10 26.8V23h-.5A3.5 3.5 0 0 1 6 19.5Z" fill="url(#mn-g-sh)" stroke="${MN_INK}" stroke-width="1.9" stroke-linejoin="round"/><path d="M11.5 14.5c1.1-2 2.4 2 3.5 0s2.4 2 3.5 0" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/><path d="M21 11.5c1.2 1.8 1.2 4.2 0 6" fill="none" stroke="#fef08a" stroke-width="2" stroke-linecap="round"/><circle cx="25.5" cy="6.5" r="1.4" fill="#fbbf24"/>`,
@@ -3111,6 +3122,12 @@
     podcast: `<defs><linearGradient id="mn-g-pd" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fdba74"/><stop offset="100%" stop-color="#f43f5e"/></linearGradient></defs><path d="M7.5 16c2.6-3.8 5.2-5 8.5-2.6 3.3-2.4 5.9-1.2 8.5 2.6-2.4 4.2-5.2 6.5-8.5 6.5s-6.1-2.3-8.5-6.5Z" fill="url(#mn-g-pd)" stroke="${MN_INK}" stroke-width="1.9" stroke-linejoin="round"/><path d="M8.8 16h14.4" stroke="${MN_INK}" stroke-width="1.6"/><path d="M12.5 16.5c1.5 1.8 5.5 1.8 7 0" fill="#fff"/><path d="M10.5 8.5a7.5 7.5 0 0 1 11 0M13 6.2a4.5 4.5 0 0 1 6 0" fill="none" stroke="#4f46e5" stroke-width="1.9" stroke-linecap="round"/><circle cx="26" cy="23.5" r="1.6" fill="#fbbf24"/>`,
     gradcap: `<defs><linearGradient id="mn-g-gc" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a78bfa"/><stop offset="100%" stop-color="#4338ca"/></linearGradient></defs><path d="M3.5 12.2L16 6.2l12.5 6L16 18.2 3.5 12.2Z" fill="url(#mn-g-gc)" stroke="${MN_INK}" stroke-width="1.9" stroke-linejoin="round"/><path d="M9.5 15.2v4.6c0 1.6 2.9 3 6.5 3s6.5-1.4 6.5-3v-4.6" fill="#6366f1" stroke="${MN_INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M27.2 13v6.5" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/><circle cx="27.2" cy="20.2" r="1.7" fill="#fbbf24" stroke="${MN_INK}" stroke-width="1.2"/><rect x="8.5" y="23.5" width="15" height="3.8" rx="1.9" fill="#fef3c7" stroke="${MN_INK}" stroke-width="1.6"/><path d="M16 23.5v3.8" stroke="#f43f5e" stroke-width="2"/>`,
     trophy: `<defs><linearGradient id="mn-g-tr" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><path d="M10.5 4.5h11l1.8 6.8H8.7l1.8-6.8Z" fill="#f43f5e" stroke="${MN_INK}" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 4.5h4v6.8h-4Z" fill="#fff" opacity="0.85"/><circle cx="16" cy="18.2" r="8.2" fill="url(#mn-g-tr)" stroke="${MN_INK}" stroke-width="1.9"/><circle cx="16" cy="18.2" r="5.5" fill="none" stroke="#fff" stroke-width="1.4" opacity="0.8"/><path d="M16 14.3l1.1 2.3 2.5.3-1.9 1.7.5 2.5-2.2-1.2-2.2 1.2.5-2.5-1.9-1.7 2.5-.3 1.1-2.3Z" fill="#fff"/>`,
+    mocksp: makeCbtSvg('msp', '#fda4af', '#e11d48', '#fbbf24'),
+    mockwr: makeCbtSvg('mwr', '#c4b5fd', '#7c3aed', '#fda4af'),
+    mockls: makeCbtSvg('mls', '#7dd3fc', '#0284c7', '#fbbf24'),
+    mockrd: makeCbtSvg('mrd', '#6ee7b7', '#059669', '#fde047'),
+    mockfull: makeCbtSvg('mfl', '#a5b4fc', '#4338ca', '#fbbf24'),
+    mocktoeic: makeCbtSvg('mtc', '#fcd34d', '#d97706', '#38bdf8'),
     layers: `<rect x="5" y="5" width="9.5" height="9.5" rx="3" fill="#fda4af" stroke="${MN_INK}" stroke-width="1.8"/><rect x="17.5" y="5" width="9.5" height="9.5" rx="3" fill="#7dd3fc" stroke="${MN_INK}" stroke-width="1.8"/><rect x="5" y="17.5" width="9.5" height="9.5" rx="3" fill="#fde047" stroke="${MN_INK}" stroke-width="1.8"/><rect x="17.5" y="17.5" width="9.5" height="9.5" rx="3" fill="#6ee7b7" stroke="${MN_INK}" stroke-width="1.8"/>`
   };
 
@@ -3140,12 +3157,12 @@
     vstepreadingskills: ['readingbook', 'linear-gradient(135deg,#dcfce7,#e0f2fe)'],
     toeicreadingpart5: ['clipboard', 'linear-gradient(135deg,#fef3c7,#e0e7ff)'],
     pronunciation: ['podcast', 'linear-gradient(135deg,#ffe4e6,#ffedd5)'],
-    vstepspeakingmocktests: ['trophy', 'linear-gradient(135deg,#fef9c3,#ffe4e6)'],
-    vstepwritingmocktests: ['trophy', 'linear-gradient(135deg,#ede9fe,#fef3c7)'],
-    vsteplisteningmocktests: ['trophy', 'linear-gradient(135deg,#dbeafe,#fef9c3)'],
-    vstepreadingmocktests: ['trophy', 'linear-gradient(135deg,#dcfce7,#fef9c3)'],
-    vstepmocktests: ['gradcap', 'linear-gradient(135deg,#ede9fe,#dbeafe)'],
-    toeicplacementtest: ['clipboard', 'linear-gradient(135deg,#fef3c7,#dcfce7)']
+    vstepspeakingmocktests: ['mocksp', 'linear-gradient(135deg,#ffe4e6,#fef9c3)'],
+    vstepwritingmocktests: ['mockwr', 'linear-gradient(135deg,#ede9fe,#fce7f3)'],
+    vsteplisteningmocktests: ['mockls', 'linear-gradient(135deg,#dbeafe,#e0f2fe)'],
+    vstepreadingmocktests: ['mockrd', 'linear-gradient(135deg,#dcfce7,#e0f2fe)'],
+    vstepmocktests: ['mockfull', 'linear-gradient(135deg,#ede9fe,#dbeafe)'],
+    toeicplacementtest: ['mocktoeic', 'linear-gradient(135deg,#fef3c7,#dcfce7)']
   };
 
   const SKILL_ICON_MAP = {
@@ -3155,7 +3172,7 @@
     listening: 'headphones',
     reading: 'readingbook',
     foundation: 'podcast',
-    mocktest: 'gradcap'
+    mocktest: 'mockfull'
   };
 
   let __svgUid = 0;
