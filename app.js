@@ -461,6 +461,28 @@
   }
 
   // shortcut: packs into BaiTapGiao.instructions (1000-char limit in Apps Script cleanText_), move to dedicated sheet if notes + attendance exceed ~950 chars
+  const TOEIC_GROUPS = [
+    { code: 'TOEIC-G1', label: 'TOEIC GROUP 1', short: 'GROUP 1', members: ['Nguyễn Hoàng Caty', 'Lương Thị Yến Nhi'] },
+    { code: 'TOEIC-G2', label: 'TOEIC GROUP 2', short: 'GROUP 2', members: ['Phạm Thị Thu Trang'] },
+    { code: 'TOEIC-G3', label: 'TOEIC GROUP 3', short: 'GROUP 3', members: ['Phạm Thị Hồng Phấn'] }
+  ];
+  const getToeicGroup = (code) => TOEIC_GROUPS.find(g => g.code === String(code || '').toUpperCase().trim()) || null;
+  const formatDisplayClassLabel = (code) => {
+    const g = getToeicGroup(code);
+    return g ? g.label : (code ? `Lớp ${code}` : '');
+  };
+  const isStudentInToeicGroup = (groupCode, studentName) => {
+    const g = getToeicGroup(groupCode);
+    if (!g) return true;
+    const sk = slugKey(studentName);
+    return g.members.some(n => slugKey(n) === sk);
+  };
+  const extractHwGroupTag = (rawInst) => {
+    const s = String(rawInst || '');
+    const m = s.match(/^\[\[(TOEIC-G[1-3])\]\]\s*/i);
+    return m ? { groupCode: m[1].toUpperCase(), text: s.slice(m[0].length) } : { groupCode: '', text: s };
+  };
+
   function serializeLessonProgressInstructions(fields) {
     const clip = (s, n) => {
       const str = String(s || '').trim();
@@ -479,6 +501,7 @@
     const build = (cLen, hLen, ntLen) => {
       const obj = { n: num, sk, c: clip(fields.content, cLen), h: clip(fields.homework, hLen), nt: clip(fields.note, ntLen), nx, u };
       if (dIso) obj.d = dIso;
+      if (fields.groupCode && getToeicGroup(fields.groupCode)) obj.g = fields.groupCode;
       if (v.length) obj.v = v;
       if (b.length) obj.b = b;
       if (t.length) obj.t = t;
@@ -524,10 +547,13 @@
       dateMs = parseFlexibleTsMs(dateDisplay) || parseFlexibleTsMs(raw.createdAt) || 0;
     }
     const skill = String(payload.sk || detectLessonSkill(raw.title || payload.c || '') || '').toUpperCase();
+    const gCode = (payload.g && getToeicGroup(payload.g)) ? payload.g : '';
+    const effCls = gCode || String(raw.classCode || '').toUpperCase().trim();
     return {
       id: raw.id,
-      classCode: String(raw.classCode || '').toUpperCase().trim(),
-      level: raw.level || inferClassLevel(raw.classCode),
+      classCode: effCls,
+      groupCode: gCode,
+      level: raw.level || inferClassLevel(effCls),
       lessonNum,
       dateDisplay,
       dateIso,
@@ -605,7 +631,7 @@
     const noHw = Array.isArray(lp.noHw) ? lp.noHw : [];
     const noLs = Array.isArray(lp.noLesson) ? lp.noLesson : [];
 
-    let out = `${lp.classCode}${displayTopic}${engDate ? ` - ${engDate}` : ''}\n`;
+    let out = `${formatDisplayClassLabel(lp.classCode)}${displayTopic}${engDate ? ` - ${engDate}` : ''}\n`;
     out += `🍄 Vắng: ${abs.length ? abs.join(', ') : 'Không có'}\n`;
     if (noHw.length) out += `🍄 Không làm bài: ${noHw.join(', ')}\n`;
     if (noLs.length) out += `🍄 Không thuộc bài: ${noLs.join(', ')}\n`;
@@ -2551,10 +2577,16 @@
           res.assignments.forEach((a) => {
             if (!a) return;
             if (isLessonLogRecord(a)) {
-              lessonRows.push(parseLessonProgressRecord(a));
+              const parsedLp = parseLessonProgressRecord(a);
+              if (parsedLp.groupCode && !isStudentInToeicGroup(parsedLp.groupCode, st.studentName)) return;
+              lessonRows.push(parsedLp);
               return;
             }
             if (isHomeworkArchiveRecord(a)) return;
+            const gTag = extractHwGroupTag(a.instructions);
+            if (gTag.groupCode && !isStudentInToeicGroup(gTag.groupCode, st.studentName)) return;
+            a.groupCode = gTag.groupCode;
+            a.instructions = gTag.text;
             if (a.dueDate) a.dueDate = formatCleanDueDate(a.dueDate);
             const recomputed = evaluateAssignmentProgressLocal(a, studentLogs, res.submissions || [], a.progress);
             a.progress = Object.assign({}, a.progress || {}, recomputed);
@@ -3458,6 +3490,7 @@
     };
 
     const rawAssigns = (data.assignments || []).filter((a) => {
+      if (getToeicGroup(a.classCode)) return classCode === 'TOEIC' && (!realSt || isStudentInToeicGroup(a.classCode, realSt.studentName));
       if (a.classCode === classCode || a.classCode === 'ALL') return true;
       if (a.classCode === 'ALL_B1' && level === 'B1') return true;
       if (a.classCode === 'ALL_B2' && level === 'B2') return true;
@@ -3528,7 +3561,10 @@
         skillStats,
         websites: realSt ? (realSt.websites || []) : [],
         assignments: mappedAssigns,
-        lessonProgress: sortLessonProgressList(((state.teacherData && state.teacherData.lessonProgress) || []).filter(lp => lp.classCode === classCode)),
+        lessonProgress: sortLessonProgressList(((state.teacherData && state.teacherData.lessonProgress) || []).filter(lp => {
+          if (lp.classCode === classCode) return true;
+          return classCode === 'TOEIC' && lp.groupCode && (!realSt || isStudentInToeicGroup(lp.groupCode, realSt.studentName));
+        })),
         feedbacks: realSt ? (realSt.feedbacks || []) : [],
         studentMessages: realSt ? (realSt.studentMessages || []) : [],
         recentLogs: realSt ? (realSt.logs || []) : [],
@@ -3702,16 +3738,39 @@
     }
     if ($('lp-filter-class')) {
       const prevLpFilter = state.tcLpClass || 'ALL';
-      $('lp-filter-class').innerHTML = optsAll;
-      $('lp-filter-class').value = codes.includes(prevLpFilter) ? prevLpFilter : 'ALL';
+      const lpFilterCodes = [];
+      codes.forEach((c) => {
+        if (c === 'TOEIC') TOEIC_GROUPS.forEach(g => lpFilterCodes.push(g));
+        else lpFilterCodes.push({ code: c, label: `Lớp ${c}` });
+      });
+      const hasLegacyToeicLp = ((state.teacherData && state.teacherData.lessonProgress) || []).some(x => x.classCode === 'TOEIC');
+      if (hasLegacyToeicLp && !lpFilterCodes.some(x => x.code === 'TOEIC')) {
+        lpFilterCodes.push({ code: 'TOEIC', label: 'TOEIC (cũ - chung)' });
+      }
+      $('lp-filter-class').innerHTML = `<option value="ALL">Tất cả lớp</option>` + lpFilterCodes.map(x => `<option value="${esc(x.code)}">${esc(x.label)}</option>`).join('');
+      const validFilter = ['ALL'].concat(lpFilterCodes.map(x => x.code));
+      $('lp-filter-class').value = validFilter.includes(prevLpFilter) ? prevLpFilter : 'ALL';
     }
     if ($('lp-class-select')) {
       const prevLpCls = $('lp-class-select').value;
-      const activeCodes = codes.filter(c => !FINISHED_TEACHING_CLASSES.has(c) && (!state.classMeta[c] || state.classMeta[c].active !== false));
-      const inactiveCodes = codes.filter(c => FINISHED_TEACHING_CLASSES.has(c) || (state.classMeta[c] && state.classMeta[c].active === false));
+      const expandForLessons = (arr) => {
+        const out = [];
+        arr.forEach((c) => {
+          if (c === 'TOEIC') TOEIC_GROUPS.forEach(g => out.push(g.code));
+          else out.push(c);
+        });
+        return out;
+      };
+      const activeCodes = expandForLessons(codes.filter(c => !FINISHED_TEACHING_CLASSES.has(c) && (!state.classMeta[c] || state.classMeta[c].active !== false)));
+      const inactiveCodes = expandForLessons(codes.filter(c => FINISHED_TEACHING_CLASSES.has(c) || (state.classMeta[c] && state.classMeta[c].active === false)));
+      const fmtLpOpt = (c) => {
+        const g = getToeicGroup(c);
+        if (g) return `<option value="${esc(g.code)}">${esc(g.label)} (${esc(g.members.map(n => n.split(' ').pop()).join(' & '))})</option>`;
+        return `<option value="${esc(c)}">Lớp ${esc(c)} (${inferClassLevel(c)})</option>`;
+      };
       $('lp-class-select').innerHTML =
-        `<optgroup label="Lớp đang giảng dạy">${activeCodes.map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (${inferClassLevel(c)})</option>`).join('')}</optgroup>` +
-        (inactiveCodes.length ? `<optgroup label="Lớp đã kết khóa">${inactiveCodes.map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (${inferClassLevel(c)})</option>`).join('')}</optgroup>` : '');
+        `<optgroup label="Lớp đang giảng dạy">${activeCodes.map(fmtLpOpt).join('')}</optgroup>` +
+        (inactiveCodes.length ? `<optgroup label="Lớp đã kết khóa">${inactiveCodes.map(fmtLpOpt).join('')}</optgroup>` : '');
       const selectedCls = (prevLpCls && activeCodes.includes(prevLpCls)) ? prevLpCls : (activeCodes[0] || codes[0] || '');
       if (selectedCls) $('lp-class-select').value = selectedCls;
       renderLessonClassPills(activeCodes, selectedCls);
@@ -3719,18 +3778,31 @@
     }
 
     // Dropdown giao bài tập
+    const expandForHw = (arr) => {
+      const out = [];
+      arr.forEach((c) => {
+        if (c === 'TOEIC') TOEIC_GROUPS.forEach(g => out.push(g.code));
+        else out.push(c);
+      });
+      return out;
+    };
+    const fmtHwOpt = (c) => {
+      const g = getToeicGroup(c);
+      if (g) return `<option value="${esc(g.code)}">${esc(g.label)} (${esc(g.members.map(n => n.split(' ').pop()).join(' & '))})</option>`;
+      return `<option value="${esc(c)}">Lớp ${esc(c)} (Khóa ${inferClassLevel(c)})</option>`;
+    };
     $('hw-class-select').innerHTML = `
       <optgroup label="Lớp đang giảng dạy">
-        ${codes.filter(c => !FINISHED_TEACHING_CLASSES.has(c) && (!state.classMeta[c] || state.classMeta[c].active !== false)).map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (Khóa ${inferClassLevel(c)})</option>`).join('')}
+        ${expandForHw(codes.filter(c => !FINISHED_TEACHING_CLASSES.has(c) && (!state.classMeta[c] || state.classMeta[c].active !== false))).map(fmtHwOpt).join('')}
       </optgroup>
       <optgroup label="Giao hàng loạt theo Khóa">
         <option value="ALL_B1">Tất cả các lớp Khóa B1</option>
         <option value="ALL_B2">Tất cả các lớp Khóa B2</option>
-        <option value="ALL_TOEIC">Tất cả các lớp Khóa TOEIC</option>
+        <option value="ALL_TOEIC">Tất cả các nhóm TOEIC (4 bạn)</option>
         <option value="ALL">Tất cả các lớp (VSTEP B1 - B2)</option>
       </optgroup>
       <optgroup label="Lớp đã kết khóa">
-        ${codes.filter(c => FINISHED_TEACHING_CLASSES.has(c) || (state.classMeta[c] && state.classMeta[c].active === false)).map(c => `<option value="${esc(c)}">Lớp ${esc(c)} (Khóa ${inferClassLevel(c)})</option>`).join('')}
+        ${expandForHw(codes.filter(c => FINISHED_TEACHING_CLASSES.has(c) || (state.classMeta[c] && state.classMeta[c].active === false))).map(fmtHwOpt).join('')}
       </optgroup>
     `;
     populateHomeworkSiteSelect();
@@ -4567,7 +4639,15 @@
         if (!a) return;
         if (isLessonLogRecord(a)) lessonRows.push(parseLessonProgressRecord(a));
         else if (isHomeworkArchiveRecord(a)) archivedRows.push(parseHomeworkArchiveRecord(a));
-        else realAssigns.push(a);
+        else {
+          const gTag = extractHwGroupTag(a.instructions);
+          if (gTag.groupCode) {
+            a.groupCode = gTag.groupCode;
+            a.classCode = gTag.groupCode;
+            a.instructions = gTag.text;
+          }
+          realAssigns.push(a);
+        }
       });
       res.lessonProgress = sortLessonProgressList(lessonRows);
       const snapArchived = mergeHomeworkArchiveLists(archivedRows, readLocalHomeworkArchive());
@@ -4613,6 +4693,7 @@
       const targetStudents = studentsList.filter((st) => {
         if (!st || EXCLUDED_CLASSES.has(st.classCode) || EXCLUDED_STUDENT_KEYS.has(st.studentKey) || LOCKED_EXAM_STUDENT_KEYS.has(st.studentKey)) return false;
         const lvl = st.level || inferClassLevel(st.classCode);
+        if (getToeicGroup(aCls)) return st.classCode === 'TOEIC' && isStudentInToeicGroup(aCls, st.studentName);
         return (aCls === 'ALL') || (aCls === 'ALL_B1' && lvl === 'B1') || (aCls === 'ALL_B2' && lvl === 'B2') || (aCls === 'ALL_TOEIC' && lvl === 'TOEIC') || (aCls === st.classCode);
       });
 
@@ -4887,6 +4968,8 @@
 
   function getActiveStudentsForAttendance(classCode) {
     const cls = String(classCode || '').toUpperCase().trim();
+    const tGroup = getToeicGroup(cls);
+    if (tGroup) return tGroup.members.slice();
     const seen = new Set();
     const out = [];
     const pushName = (raw) => {
@@ -4916,17 +4999,26 @@
     if (!wrap) return;
     const list = (codes && codes.length) ? codes : Object.keys(state.rosters || {});
     const activeOnly = list.filter(c => !FINISHED_TEACHING_CLASSES.has(c) && (!state.classMeta[c] || state.classMeta[c].active !== false));
-    const preferredOrder = ['CB219', 'CB220', 'B212', 'TOEIC'];
-    const ordered = (activeOnly.length ? activeOnly : list).slice().sort((a, b) => {
+    const expanded = [];
+    (activeOnly.length ? activeOnly : list).forEach((c) => {
+      if (c === 'TOEIC') TOEIC_GROUPS.forEach(g => expanded.push(g.code));
+      else expanded.push(c);
+    });
+    const preferredOrder = ['CB219', 'CB220', 'B212', 'TOEIC-G1', 'TOEIC-G2', 'TOEIC-G3'];
+    const ordered = expanded.slice().sort((a, b) => {
       const ia = preferredOrder.indexOf(a), ib = preferredOrder.indexOf(b);
       if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
       return a.localeCompare(b);
     });
-    wrap.innerHTML = ordered.map((c) => `
-      <button type="button" class="lp-cls-pill ${c === activeCls ? 'active' : ''}" data-lp-pick-cls="${esc(c)}">
-        ${esc(c)} <span class="lp-cls-lvl">${inferClassLevel(c)}</span>
+    wrap.innerHTML = ordered.map((c) => {
+      const g = getToeicGroup(c);
+      const pillLabel = g ? g.short : c;
+      return `
+      <button type="button" class="lp-cls-pill ${c === activeCls ? 'active' : ''}" data-lp-pick-cls="${esc(c)}" title="${g ? esc(g.label + ' • ' + g.members.join(', ')) : esc('Lớp ' + c)}">
+        ${esc(pillLabel)} <span class="lp-cls-lvl">${inferClassLevel(c)}</span>
       </button>
-    `).join('');
+    `;
+    }).join('');
     wrap.querySelectorAll('[data-lp-pick-cls]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const cls = btn.getAttribute('data-lp-pick-cls');
@@ -4979,7 +5071,7 @@
     const listEl = $('lp-att-list');
     if (!listEl) return;
     if ($('lp-att-heading')) {
-      $('lp-att-heading').innerHTML = `<i class="fa-solid fa-user-check text-indigo"></i> Điểm danh lớp ${esc(classCode)}`;
+      $('lp-att-heading').innerHTML = `<i class="fa-solid fa-user-check text-indigo"></i> Điểm danh ${esc(formatDisplayClassLabel(classCode))}`;
     }
     const names = getActiveStudentsForAttendance(classCode);
     const vSet = new Set(((preset && preset.absent) || []).map(slugKey));
@@ -5680,8 +5772,11 @@
     const skill = detectLessonSkill(topic) || detectLessonSkill(content);
     const photoCount = lpEditingPhotos.length;
     const nowTs = Date.now();
+    const isToeicSub = !!getToeicGroup(classCode);
+    const sheetClassCode = isToeicSub ? 'TOEIC' : classCode;
     const instructions = serializeLessonProgressInstructions({
       lessonNum, dateIso, skill, content, homework, note, next, topic,
+      groupCode: isToeicSub ? classCode : '',
       absent: att.absent, noHw: att.noHw, noLesson: att.noLesson, photoCount, updatedAt: nowTs
     });
     const siteName = `Buổi ${lessonNum}${skill ? ` | ${skill}` : ''}`;
@@ -5700,7 +5795,7 @@
       const payload = {
         action: 'save_assignment',
         key: state.teacher.key,
-        classCode,
+        classCode: sheetClassCode,
         level: inferClassLevel(classCode),
         title: topic,
         siteId: LESSON_LOG_SITE_ID,
@@ -5755,17 +5850,18 @@
               a && a.classCode === classCode && a.siteId === hw.siteId && stripTones(a.title) === stripTones(hw.title)
             );
             if (alreadyOpen) continue;
-            const hwInst = `Giao kèm Buổi ${lessonNum} (${formatCleanDueDate(dateIso)})${note ? ` – ${note.split(/\r?\n/)[0].slice(0, 120)}` : ''}`;
+            const hwInstRaw = `Giao kèm Buổi ${lessonNum} (${formatCleanDueDate(dateIso)})${note ? ` – ${note.split(/\r?\n/)[0].slice(0, 120)}` : ''}`;
+            const hwInstSheet = isToeicSub ? `[[${classCode}]] ${hwInstRaw}` : hwInstRaw;
             try {
               const hwRes = await apiPost({
                 action: 'save_assignment',
                 key: state.teacher.key,
-                classCode,
+                classCode: sheetClassCode,
                 level: inferClassLevel(classCode),
                 title: hw.title,
                 siteId: hw.siteId,
                 siteName: hw.siteName,
-                instructions: hwInst,
+                instructions: hwInstSheet,
                 dueDate: hw.dueDate || ''
               });
               if (hwRes && hwRes.ok) {
@@ -5773,11 +5869,12 @@
                 const newAsg = {
                   id: hwRes.id || ('hw_' + Date.now() + '_' + qi),
                   classCode,
+                  groupCode: isToeicSub ? classCode : '',
                   level: inferClassLevel(classCode),
                   title: hw.title,
                   siteId: hw.siteId,
                   siteName: hw.siteName,
-                  instructions: hwInst,
+                  instructions: hwInstRaw,
                   dueDate: hw.dueDate ? formatCleanDueDate(hw.dueDate) : '',
                   createdAt: hwRes.createdAt || formatDisplayVnDateTime(new Date().toISOString()),
                   status: 'ACTIVE',
@@ -5906,7 +6003,7 @@
             <div class="lp-badges">
               <span class="lp-num-badge">Buổi ${lp.lessonNum}</span>
               ${lp.dateDisplay ? `<span class="lp-date-badge"><i class="fa-regular fa-calendar"></i> ${esc(lp.dateDisplay)}</span>` : ''}
-              ${isTeacher ? `<span class="lvl-tag ${lp.level === 'TOEIC' ? 'TOEIC' : (lp.level === 'B2' ? 'B2' : 'B1')}">Lớp ${esc(lp.classCode)}</span>` : ''}
+              ${isTeacher ? `<span class="lvl-tag ${lp.level === 'TOEIC' ? 'TOEIC' : (lp.level === 'B2' ? 'B2' : 'B1')}">${esc(formatDisplayClassLabel(lp.classCode))}</span>` : ''}
               ${skillBadge}
               ${myAttHtml}
             </div>
@@ -5977,7 +6074,7 @@
     }
 
     if (clsFilter === 'ALL') {
-      const preferredOrder = ['CB219', 'CB220', 'B212', 'TOEIC'];
+      const preferredOrder = ['CB219', 'CB220', 'B212', 'TOEIC-G1', 'TOEIC-G2', 'TOEIC-G3', 'TOEIC'];
       const groupsMap = {};
       filtered.forEach((lp) => {
         if (!groupsMap[lp.classCode]) groupsMap[lp.classCode] = [];
@@ -5994,7 +6091,7 @@
         const lvl = inferClassLevel(cls);
         return `
           <div class="lp-class-group-header">
-            <span><i class="fa-solid fa-layer-group"></i> Lớp ${esc(cls)} <span class="lvl-tag ${lvl}" style="margin-left:6px;">${lvl}</span></span>
+            <span><i class="fa-solid fa-layer-group"></i> ${esc(formatDisplayClassLabel(cls))} <span class="lvl-tag ${lvl}" style="margin-left:6px;">${lvl}</span></span>
             <span class="lp-class-group-meta">${items.length} buổi • Gần nhất: ${esc(latestOfCls ? latestOfCls.dateDisplay : '—')}</span>
           </div>
           ${items.map(lp => renderLessonCardHtml(lp, true)).join('')}
@@ -6316,15 +6413,16 @@
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang giao bài...';
 
     try {
+      const isToeicSub = !!getToeicGroup(classCode);
       const res = await apiGet({
         action: 'save_assignment',
         key: state.teacher.key,
-        classCode,
+        classCode: isToeicSub ? 'TOEIC' : classCode,
         level: classCode === 'ALL_TOEIC' ? 'TOEIC' : (classCode === 'ALL_B2' ? 'B2' : (classCode === 'ALL_B1' ? 'B1' : (classCode === 'ALL' ? 'BOTH' : inferClassLevel(classCode)))),
         title,
         siteId: mod.id,
         siteName: mod.siteName,
-        instructions,
+        instructions: isToeicSub ? `[[${classCode}]] ${instructions}`.trim() : instructions,
         dueDate
       });
       if (res && res.ok) {
@@ -6391,7 +6489,7 @@
 
     wrap.innerHTML = list.map((a) => {
       const pct = a.totalTargets ? Math.round((a.doneCount / a.totalTargets) * 100) : 0;
-      const clsLabel = a.classCode === 'ALL' ? 'Tất cả lớp' : (a.classCode === 'ALL_B1' ? 'Tất cả B1' : (a.classCode === 'ALL_B2' ? 'Tất cả B2' : (a.classCode === 'ALL_TOEIC' ? 'Tất cả TOEIC' : `Lớp ${a.classCode}`)));
+      const clsLabel = a.classCode === 'ALL' ? 'Tất cả lớp' : (a.classCode === 'ALL_B1' ? 'Tất cả B1' : (a.classCode === 'ALL_B2' ? 'Tất cả B2' : (a.classCode === 'ALL_TOEIC' ? 'Tất cả TOEIC' : formatDisplayClassLabel(a.classCode))));
       const isOpen = openDetailsIds.has(a.id) ? ' open' : '';
       const isArch = view === 'archived';
       return `
@@ -6568,8 +6666,8 @@
         if (!a) return;
         const pList = a.pendingList || [];
         let msg = view === 'archived'
-          ? `📦 TỔNG KẾT BÀI TẬP (LƯU TRỮ) – ${a.classCode}\n`
-          : `📌 NHẮC BÀI TẬP – ${a.classCode}\n`;
+          ? `📦 TỔNG KẾT BÀI TẬP (LƯU TRỮ) – ${formatDisplayClassLabel(a.classCode)}\n`
+          : `📌 NHẮC BÀI TẬP – ${formatDisplayClassLabel(a.classCode)}\n`;
         msg += `📚 Bài tập: ${a.title}\n`;
         if (a.instructions) msg += `📝 Yêu cầu: ${a.instructions}\n`;
         if (a.dueDate) msg += `⏰ Hạn nộp: ${a.dueDate}\n`;
