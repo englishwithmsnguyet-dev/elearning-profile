@@ -111,19 +111,7 @@ window.EXERCISE_PRESETS = {
     })
   ],
 
-  vstepreadingskills: [
-    { group: 'Kỹ năng nền tảng', title: 'SKIMMING – KỸ NĂNG ĐỌC LƯỚT', match: ['SKIMMING'] },
-    { group: 'Kỹ năng nền tảng', title: 'SCANNING – KỸ NĂNG ĐỌC QUÉT', match: ['SCANNING'] },
-    { group: '8 Dạng câu hỏi Reading VSTEP', title: 'DẠNG 01: CÂU HỎI TÌM Ý CHÍNH', match: ['DẠNG 01'] },
-    { group: '8 Dạng câu hỏi Reading VSTEP', title: 'DẠNG 02: CÂU HỎI CHI TIẾT CỤ THỂ', match: ['DẠNG 02'] },
-    { group: '8 Dạng câu hỏi Reading VSTEP', title: 'DẠNG 03: CÂU HỎI TỪ VỰNG', match: ['DẠNG 03'] },
-    { group: '8 Dạng câu hỏi Reading VSTEP', title: 'DẠNG 04: CÂU HỎI PHỦ ĐỊNH', match: ['DẠNG 04'] },
-    { group: '8 Dạng câu hỏi Reading VSTEP', title: 'DẠNG 05: CÂU HỎI SUY LUẬN', match: ['DẠNG 05'] },
-    { group: '8 Dạng câu hỏi Reading VSTEP', title: 'DẠNG 06: CÂU HỎI MỤC ĐÍCH / THÁI ĐỘ TÁC GIẢ', match: ['DẠNG 06'] },
-    { group: '8 Dạng câu hỏi Reading VSTEP', title: 'DẠNG 07: CÂU HỎI CHÈN CÂU VÀO VĂN BẢN', match: ['DẠNG 07'] },
-    { group: '8 Dạng câu hỏi Reading VSTEP', title: 'DẠNG 08: CÂU HỎI TÌM CÂU ĐỒNG NGHĨA', match: ['DẠNG 08'] },
-    { group: 'Thi thử Reading', title: 'READING MOCK TEST (FULL 4 PASSAGES)', match: ['READING MOCK TEST'] }
-  ],
+  vstepreadingskills: [],
 
   vstepspeakingmocktests: Array.from({ length: 15 }, (_, i) => {
     const n = String(i + 1).padStart(2, '0');
@@ -202,6 +190,44 @@ window.EXERCISE_PRESETS = {
     { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 05 – ĐẶC ĐIỂM / PHẨM CHẤT', match: ['ĐẶC ĐIỂM', 'PHẨM CHẤT', 'NHÓM DẠNG ĐỀ 05', 'NHÓM 05'] },
     { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 06 – YẾU TỐ CẦN CÂN NHẮC', match: ['NHÓM YẾU TỐ', 'YẾU TỐ CẦN CÂN NHẮC', 'NHÓM DẠNG ĐỀ 06', 'NHÓM 06'] }
   ];
+  var readingItems = [];
+  var readingSections = [
+    { group: 'Kỹ năng 01 • Skimming (10 bài)', keyTitle: 'SKIMMING', matchKey: 'SKIMMING', count: 10 },
+    { group: 'Kỹ năng 02 • Scanning (10 bài)', keyTitle: 'SCANNING', matchKey: 'SCANNING', count: 10 },
+    { group: 'Dạng 01 • Câu hỏi tìm ý chính (12 bài)', keyTitle: 'DẠNG 01 (TÌM Ý CHÍNH)', matchKey: 'DẠNG 01', count: 12 },
+    { group: 'Dạng 02 • Câu hỏi chi tiết cụ thể (12 bài)', keyTitle: 'DẠNG 02 (CHI TIẾT CỤ THỂ)', matchKey: 'DẠNG 02', count: 12 },
+    { group: 'Dạng 03 • Câu hỏi từ vựng (12 bài)', keyTitle: 'DẠNG 03 (TỪ VỰNG)', matchKey: 'DẠNG 03', count: 12 },
+    { group: 'Dạng 04 • Câu hỏi phủ định (12 bài)', keyTitle: 'DẠNG 04 (CÂU HỎI PHỦ ĐỊNH)', matchKey: 'DẠNG 04', count: 12 },
+    { group: 'Dạng 05 • Câu hỏi suy luận (12 bài)', keyTitle: 'DẠNG 05 (SUY LUẬN)', matchKey: 'DẠNG 05', count: 12 },
+    { group: 'Dạng 06 • Thái độ / Mục đích tác giả (12 bài)', keyTitle: 'DẠNG 06 (MỤC ĐÍCH / THÁI ĐỘ)', matchKey: 'DẠNG 06', count: 12 },
+    { group: 'Dạng 07 • Chèn câu vào văn bản (16 bài)', keyTitle: 'DẠNG 07 (CHÈN CÂU)', matchKey: 'DẠNG 07', count: 16 },
+    { group: 'Dạng 08 • Tìm câu đồng nghĩa (12 bài)', keyTitle: 'DẠNG 08 (CÂU ĐỒNG NGHĨA)', matchKey: 'DẠNG 08', count: 12 }
+  ];
+  var rangeNums = function (from, to) {
+    var out = [];
+    for (var n = from; n <= to; n++) out.push(n);
+    return out;
+  };
+  var pad2 = function (n) { return String(n).padStart(2, '0'); };
+  readingSections.forEach(function (sec) {
+    var half = Math.ceil(sec.count / 2);
+    readingItems.push(
+      { group: sec.group, title: sec.keyTitle + ' – TẤT CẢ (PRACTICE 01–' + pad2(sec.count) + ')', requireAll: true, match: [sec.matchKey], practiceNums: rangeNums(1, sec.count) },
+      { group: sec.group, title: sec.keyTitle + ' – NỬA ĐẦU (PRACTICE 01–' + pad2(half) + ')', requireAll: true, match: [sec.matchKey], practiceNums: rangeNums(1, half), searchExtra: 'nua dau tu practice 01 den ' + pad2(half) },
+      { group: sec.group, title: sec.keyTitle + ' – NỬA SAU (PRACTICE ' + pad2(half + 1) + '–' + pad2(sec.count) + ')', requireAll: true, match: [sec.matchKey], practiceNums: rangeNums(half + 1, sec.count), searchExtra: 'nua sau tu practice ' + pad2(half + 1) + ' den het' }
+    );
+    for (var i = 1; i <= sec.count; i++) {
+      readingItems.push({ group: sec.group, title: sec.keyTitle + ' – PRACTICE ' + pad2(i), match: [sec.matchKey], practiceNums: [i] });
+    }
+  });
+  readingItems.push(
+    { group: 'Thực hành & Thi thử Reading', title: 'READING PRACTICE 01: MOUNT RUSHMORE', match: ['READING PRACTICE 01', 'MOUNT RUSHMORE'] },
+    { group: 'Thực hành & Thi thử Reading', title: 'READING PRACTICE 02: NARCOLEPSY', match: ['READING PRACTICE 02', 'NARCOLEPSY'] },
+    { group: 'Thực hành & Thi thử Reading', title: 'READING PRACTICE 03: THE CINEMA', match: ['READING PRACTICE 03', 'THE CINEMA'] },
+    { group: 'Thực hành & Thi thử Reading', title: 'READING PRACTICE 04: DESERTIFICATION', match: ['READING PRACTICE 04', 'DESERTIFICATION'] },
+    { group: 'Thực hành & Thi thử Reading', title: 'READING MOCK TEST (FULL 4 PASSAGES)', match: ['READING MOCK TEST'] }
+  );
+  window.EXERCISE_PRESETS.vstepreadingskills = readingItems;
   window.EXERCISE_PRESETS.vstepspeakingpart1b1 = sp1Items;
   window.EXERCISE_PRESETS.vstepspeakingpart1b2 = sp1Items;
   window.EXERCISE_PRESETS.speakingpart2b1 = sp2Groups;

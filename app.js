@@ -1121,8 +1121,8 @@
     const exact = presets.find((p) => cleanNorm(p.title) === asgNorm);
     if (exact) return exact;
 
-    // 2. Khớp khi cô gõ tên bài trùng khớp với chuỗi match của bài tập lẻ (bỏ qua các gói requireAll)
-    const matchHit = presets.find((p) => !p.requireAll && (p.match || []).some((m) => {
+    // 2. Khớp khi cô gõ tên bài trùng khớp với chuỗi match của bài tập lẻ (bỏ qua gói requireAll và các bài Reading có practiceNums riêng)
+    const matchHit = presets.find((p) => !p.requireAll && !p.practiceNums && (p.match || []).some((m) => {
       const mn = cleanNorm(m);
       return mn.length >= 8 && (asgNorm === mn || asgNorm.includes(mn));
     }));
@@ -1432,15 +1432,47 @@
     // -> Chỉ tính "✅ Đã xong" khi có bài nộp khớp hoặc log thực sự làm PRACTICE của đúng Dạng/Kỹ năng đó (loại hoàn toàn các log mở Trang chủ / Chăm Hoa!)
     if (isReadingSkillsSite && (matchedPreset || specificTargets.length > 0 || /\b(skimming|scanning)\b/i.test(asg.title || ''))) {
       const readingKeyMatch = (txt) => {
-        if (matchedPreset && matchesPresetText(txt)) return true;
+        if (matchedPreset) return matchesPresetText(txt);
         if (specificTargets.length > 0) {
           const foundP = extractPracticeNumbers(txt);
           if (foundP.length > 0 && specificTargets.every((tp) => foundP.some((fp) => fp.kind === tp.kind && fp.num === tp.num))) return true;
         }
+        if (/\bskimming\b/i.test(asg.title || '') && /\bskimming\b/i.test(String(txt || ''))) return true;
+        if (/\bscanning\b/i.test(asg.title || '') && /\bscanning\b/i.test(String(txt || ''))) return true;
         return false;
       };
       const matchedSubs = siteSubs.filter((sub) => readingKeyMatch(sub.topic));
       const matchedPracticeLogs = siteLogs.filter((l) => readingKeyMatch(l.content) && /\bpractice\b/i.test(String(l.content || '')));
+
+      const reqNums = (matchedPreset && Array.isArray(matchedPreset.practiceNums) && matchedPreset.practiceNums.length)
+        ? matchedPreset.practiceNums
+        : null;
+      if (reqNums) {
+        const extractPNums = (txt) => {
+          const set = new Set();
+          const re = /\bpractice\s*0*(\d+)\b/gi;
+          let m;
+          while ((m = re.exec(String(txt || ''))) !== null) set.add(Number(m[1]));
+          return set;
+        };
+        const doneSet = new Set();
+        matchedSubs.forEach((sub) => extractPNums(sub.topic).forEach((n) => doneSet.add(n)));
+        const reqLogs = matchedPracticeLogs.filter((l) => {
+          const nums = extractPNums(l.content);
+          nums.forEach((n) => doneSet.add(n));
+          return reqNums.some((n) => nums.has(n));
+        });
+        const mins = Math.round(reqLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
+        const doneCount = reqNums.filter((n) => doneSet.has(n)).length;
+        if (doneCount >= reqNums.length) {
+          return { status: 'done', minutes: mins, submissionsCount: doneCount, lastSeen: (matchedSubs[0] && matchedSubs[0].time) || '' };
+        }
+        if (doneCount > 0) {
+          return { status: 'in_progress', minutes: mins, submissionsCount: doneCount, lastSeen: (matchedSubs[0] && matchedSubs[0].time) || '' };
+        }
+        return { status: 'pending', minutes: 0, submissionsCount: 0, lastSeen: '' };
+      }
+
       const mins = Math.round(matchedPracticeLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
       if (matchedSubs.length > 0 || (matchedPracticeLogs.length > 0 && mins >= 3)) {
         return { status: 'done', minutes: mins, submissionsCount: matchedSubs.length, lastSeen: (matchedSubs[0] && matchedSubs[0].time) || '' };
@@ -4892,7 +4924,7 @@
     items.forEach((hw) => {
       const siteShort = shortSite(hw.siteTitle);
       const mSub = String(hw.title || '').match(/^((?:CHỦ ĐIỂM|CHƯƠNG)\s+\d+\s*\([^)]+\))\s*[–-]\s*(BÀI TẬP TRONG TÀI LIỆU|BÀI TẬP THÊM)\s*•\s*(.+)$/i);
-      const mTopic = !mSub && String(hw.title || '').match(/^((?:CHỦ ĐIỂM|CHƯƠNG)\s+\d+\s*\([^)]+\))\s*[–-]\s*(.+)$/i);
+      const mTopic = !mSub && String(hw.title || '').match(/^((?:(?:CHỦ ĐIỂM|CHƯƠNG|DẠNG)\s+\d+\s*\([^)]+\))|SKIMMING|SCANNING)\s*[–-]\s*(.+)$/i);
       const header = mSub ? `${siteShort} – ${mSub[1]}` : (mTopic ? `${siteShort} – ${mTopic[1]}` : siteShort);
       const section = mSub ? sectionNice(mSub[2]) : '';
       const label = mSub ? tidyItem(mSub[3]) : (mTopic ? tidyItem(mTopic[2]) : hw.title);
