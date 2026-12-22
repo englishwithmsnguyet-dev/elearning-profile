@@ -72,7 +72,8 @@
     tcSyncInFlight: false,
     homeworkSourceStudents: null,
     homeworkSourceUpdatedAt: 0,
-    homeworkSourceInFlight: false
+    homeworkSourceInFlight: false,
+    hwReminderShown: false
   };
 
   // ==========================================================================
@@ -2262,6 +2263,7 @@
     `;
 
     renderStudentNav();
+    state.hwReminderShown = false;
     switchStudentTab('st-overview');
     // Hiển thị lời chào ngay lập tức trong lúc chờ Google Sheet tải thống kê chi tiết
     const hero = $('st-hero-card');
@@ -2776,6 +2778,113 @@
           }
         },
         onGoOverview: () => switchStudentTab('st-overview')
+      });
+    }
+
+    // 9. Popup nhắc nhở bài tập chưa làm ngay khi học viên đăng nhập / mở E-learning
+    maybeShowPendingHomeworkReminder(st, assigns);
+  }
+
+  function parseDueDateMs(dueStr) {
+    const m = String(dueStr || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!m) return Infinity;
+    return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 23, 59, 59, 999).getTime();
+  }
+
+  function maybeShowPendingHomeworkReminder(st, assigns) {
+    if (!st || !Array.isArray(assigns) || state.hwReminderShown || state.teacherPreview || st.isDemo) return;
+    const modal = $('app-modal');
+    if (modal && !modal.classList.contains('hidden')) return;
+
+    const pending = assigns.filter((a) => !a.progress || a.progress.status !== 'done');
+    state.hwReminderShown = true;
+    if (!pending.length) return;
+
+    const now = new Date();
+    const todayStartMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const todayEndMs = todayStartMs + 24 * 60 * 60 * 1000 - 1;
+
+    const enriched = pending.map((a) => {
+      const dueMs = parseDueDateMs(a.dueDate);
+      const isOverdue = isFinite(dueMs) && dueMs < todayStartMs;
+      const isDueToday = isFinite(dueMs) && dueMs >= todayStartMs && dueMs <= todayEndMs;
+      const mod = CATALOG.find(m => m.id === a.siteId || normalizeSiteToken(m.siteName) === normalizeSiteToken(a.siteName));
+      const canOpen = !!(mod && isModuleUnlockedForStudent(mod, st));
+      return { a, dueMs, isOverdue, isDueToday, mod, canOpen };
+    }).sort((x, y) => x.dueMs - y.dueMs);
+
+    const overdueCount = enriched.filter(x => x.isOverdue).length;
+    const inProgCount = enriched.filter(x => x.a.progress && x.a.progress.status === 'in_progress').length;
+    const bannerCls = overdueCount > 0 ? 'hw-remind-banner overdue' : 'hw-remind-banner';
+    const bannerMsg = overdueCount > 0
+      ? `Bạn đang có <strong>${pending.length} bài tập</strong> chưa hoàn thành (trong đó có <strong>${overdueCount} bài quá hạn</strong>). Hoàn thành sớm nhé!`
+      : `Bạn đang có <strong>${pending.length} bài tập</strong> cô Miss Nguyệt giao chưa hoàn thành${inProgCount > 0 ? ` (${inProgCount} bài đang làm dở)` : ''}. Tranh thủ làm ngay nhé!`;
+
+    const listHtml = enriched.map(({ a, isOverdue, isDueToday, mod, canOpen }) => {
+      const stCls = (a.progress && a.progress.status === 'in_progress') ? 'in_progress' : 'pending';
+      const stText = stCls === 'in_progress'
+        ? '<i class="fa-solid fa-hourglass-half"></i> Đang làm'
+        : '<i class="fa-regular fa-circle"></i> Chưa làm';
+      const dueTag = a.dueDate
+        ? `<span class="hw-remind-due ${isOverdue ? 'overdue' : (isDueToday ? 'today' : '')}">
+            <i class="fa-regular fa-calendar"></i> ${isOverdue ? 'Quá hạn • ' : (isDueToday ? 'Hôm nay • ' : 'Hạn: ')}${esc(a.dueDate)}
+          </span>`
+        : '<span class="hw-remind-due"><i class="fa-regular fa-calendar"></i> Trong tuần</span>';
+      return `
+        <div class="hw-remind-item ${isOverdue ? 'overdue' : ''}">
+          <div class="hw-remind-main">
+            <div class="hw-remind-title">${esc(a.title)}</div>
+            <div class="hw-remind-meta">
+              <span class="hw-site-tag"><i class="fa-solid fa-globe"></i> ${esc(getDisplaySiteTitle(a.siteId, a.siteName))}</span>
+              <span class="status-badge ${stCls}">${stText}</span>
+              ${dueTag}
+            </div>
+          </div>
+          ${canOpen ? `
+            <button type="button" class="btn btn-primary btn-sm hw-remind-go" data-remind-launch="${esc(mod.id)}">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i> Làm ngay
+            </button>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+
+    openModal(
+      '🔔 Nhắc nhở bài tập chưa hoàn thành',
+      `${st.studentName} (${st.classCode}) • Còn ${pending.length}/${assigns.length} bài cần hoàn thành`,
+      `
+        <div class="${bannerCls}">
+          <i class="fa-solid ${overdueCount > 0 ? 'fa-triangle-exclamation' : 'fa-bell'}"></i>
+          <div>${bannerMsg}</div>
+        </div>
+        <div class="hw-remind-list">${listHtml}</div>
+        <div class="hw-remind-actions">
+          <button type="button" class="btn btn-ghost" id="btn-remind-later">Để sau</button>
+          <button type="button" class="btn btn-primary" id="btn-remind-view-all">
+            <i class="fa-solid fa-list-check"></i> Xem tất cả bài tập
+          </button>
+        </div>
+      `
+    );
+
+    const bodyEl = $('modal-body');
+    if (!bodyEl) return;
+    bodyEl.querySelectorAll('[data-remind-launch]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const modId = btn.getAttribute('data-remind-launch');
+        closeModal();
+        launchModule(modId, false);
+      });
+    });
+    const laterBtn = $('btn-remind-later');
+    if (laterBtn) laterBtn.addEventListener('click', closeModal);
+    const allBtn = $('btn-remind-view-all');
+    if (allBtn) {
+      allBtn.addEventListener('click', () => {
+        closeModal();
+        switchStudentTab('st-overview');
+        const wrap = $('st-assignments-list');
+        if (wrap && typeof wrap.scrollIntoView === 'function') wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     }
   }
@@ -6920,6 +7029,7 @@
     state.studentProfile = null;
     state.teacher = null;
     state.teacherData = null;
+    state.hwReminderShown = false;
     $('teacher-preview-bar').classList.add('hidden');
     $('btn-teacher-preview-student').classList.add('hidden');
     if (window.CatManager) window.CatManager.hide();
