@@ -3113,6 +3113,13 @@
     `<ellipse cx="36.7" cy="21.4" rx="1.2" ry="2.7" transform="rotate(14 36.7 21.4)" fill="#fff" opacity="0.72"/>` +
     // 3 playful golden sound rays
     `<path d="M35.5 7.2l-.2-2.6M38.2 8.9l2-1.8M39.3 12l2.5-.5" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/>`;
+  const makeMicSvg = (gid, c1, c2, stand, wave) =>
+    `<defs><linearGradient id="mn-g-${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>` +
+    `<rect x="11.5" y="4.5" width="9" height="13" rx="4.5" fill="url(#mn-g-${gid})" stroke="${MN_INK}" stroke-width="1.9"/>` +
+    `<path d="M14 8.5h4M14 11.8h4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>` +
+    `<path d="M8.5 14a7.5 7.5 0 0 0 15 0" fill="none" stroke="${MN_INK}" stroke-width="2" stroke-linecap="round"/>` +
+    `<path d="M16 21.5v5M12 26.8h8" stroke="${stand}" stroke-width="2.3" stroke-linecap="round"/>` +
+    `<path d="M5.5 10.5v3.5M26.5 10.5v3.5M3 11.7v1.1M29 11.7v1.1" stroke="${wave}" stroke-width="1.9" stroke-linecap="round"/>`;
   const FLAT_SVGS = {
     headphones: `<defs><linearGradient id="mn-g-hp" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#4f46e5"/></linearGradient></defs><path d="M7.5 17v-1.5a8.5 8.5 0 0 1 17 0V17" fill="none" stroke="${MN_INK}" stroke-width="2.3" stroke-linecap="round"/><rect x="5" y="15.5" width="5.2" height="8.8" rx="2.6" fill="url(#mn-g-hp)" stroke="${MN_INK}" stroke-width="1.9"/><rect x="21.8" y="15.5" width="5.2" height="8.8" rx="2.6" fill="url(#mn-g-hp)" stroke="${MN_INK}" stroke-width="1.9"/><path d="M12.5 21.5v-3.5M16 23v-6.5M19.5 21.5v-3.5" stroke="#f43f5e" stroke-width="2.1" stroke-linecap="round"/><circle cx="25.5" cy="7.5" r="1.4" fill="#fbbf24"/>`,
     shadowing: `<defs><linearGradient id="mn-g-sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#6ee7b7"/><stop offset="100%" stop-color="#0d9488"/></linearGradient></defs><path d="M6 12.5A6.5 6.5 0 0 1 12.5 6h7A6.5 6.5 0 0 1 26 12.5v4A6.5 6.5 0 0 1 19.5 23h-4.2L10 26.8V23h-.5A3.5 3.5 0 0 1 6 19.5Z" fill="url(#mn-g-sh)" stroke="${MN_INK}" stroke-width="1.9" stroke-linejoin="round"/><path d="M11.5 14.5c1.1-2 2.4 2 3.5 0s2.4 2 3.5 0" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/><path d="M21 11.5c1.2 1.8 1.2 4.2 0 6" fill="none" stroke="#fef08a" stroke-width="2" stroke-linecap="round"/><circle cx="25.5" cy="6.5" r="1.4" fill="#fbbf24"/>`,
@@ -3122,7 +3129,14 @@
     write: `<defs><linearGradient id="mn-g-wr" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#c4b5fd"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs><rect x="5" y="5.5" width="17" height="21" rx="3.2" fill="#fff" stroke="${MN_INK}" stroke-width="1.9"/><path d="M8.5 11.5h8.5M8.5 16h6.5M8.5 20.5h5" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round"/><path d="M24 6.5l3.5 3.5-9.5 11-4.8 1.4 1.3-4.9L24 6.5Z" fill="url(#mn-g-wr)" stroke="${MN_INK}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="22.8" cy="11.2" r="1.2" fill="#fef08a"/>`,
     mail: `<rect x="4.5" y="9" width="23" height="16.5" rx="3.2" fill="#fef3c7" stroke="${MN_INK}" stroke-width="1.9"/><path d="M5.5 10.5L16 18.2l10.5-7.7" fill="none" stroke="${MN_INK}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="18.2" r="3.2" fill="#f43f5e" stroke="${MN_INK}" stroke-width="1.6"/><path d="M21 5c2.2-.8 4.8.4 5.2 2.4-2.1 1-4.1.6-5.2-.3l-3.4 4" fill="#a78bfa" stroke="${MN_INK}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`,
     essaybook: `<path d="M4.5 9.5C7 8 12.5 8 16 10.5 19.5 8 25 8 27.5 9.5v14.8c-2.5-1.5-8-1.5-11.5 1-3.5-2.5-9-2.5-11.5-1V9.5Z" fill="#ecfdf5" stroke="${MN_INK}" stroke-width="1.9" stroke-linejoin="round"/><path d="M16 10.5v14.8" stroke="${MN_INK}" stroke-width="1.8"/><path d="M7.8 13.5h5.2M7.8 17h4.5M19 13.5h5.2M19 17h4" stroke="#10b981" stroke-width="1.8" stroke-linecap="round"/><path d="M21.5 7.5v5l1.6-1.2 1.6 1.2v-5" fill="#fbbf24" stroke="${MN_INK}" stroke-width="1.4" stroke-linejoin="round"/>`,
-    mic: `<defs><linearGradient id="mn-g-mc" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fda4af"/><stop offset="100%" stop-color="#ec4899"/></linearGradient></defs><rect x="11.5" y="4.5" width="9" height="13" rx="4.5" fill="url(#mn-g-mc)" stroke="${MN_INK}" stroke-width="1.9"/><path d="M14 8.5h4M14 11.8h4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M8.5 14a7.5 7.5 0 0 0 15 0" fill="none" stroke="${MN_INK}" stroke-width="2" stroke-linecap="round"/><path d="M16 21.5v5M12 26.8h8" stroke="#f59e0b" stroke-width="2.3" stroke-linecap="round"/><path d="M5.5 10.5v3M26.5 10.5v3" stroke="#6366f1" stroke-width="2" stroke-linecap="round"/>`,
+    mic: makeMicSvg('mcp', '#fda4af', '#ec4899', '#f59e0b', '#6366f1'),
+    micintro: makeMicSvg('mci', '#7dd3fc', '#0284c7', '#f59e0b', '#0ea5e9'),
+    micp1b1: makeMicSvg('m1a', '#fda4af', '#ec4899', '#f59e0b', '#6366f1'),
+    micp1b2: makeMicSvg('m1b', '#f9a8d4', '#db2777', '#8b5cf6', '#f43f5e'),
+    micp2b1: makeMicSvg('m2a', '#fde047', '#f59e0b', '#fb7185', '#f59e0b'),
+    micp2b2: makeMicSvg('m2b', '#fdba74', '#ea580c', '#6366f1', '#ea580c'),
+    micp3b1: makeMicSvg('m3a', '#c4b5fd', '#6366f1', '#0ea5e9', '#8b5cf6'),
+    micp3b2: makeMicSvg('m3b', '#6ee7b7', '#0d9488', '#6366f1', '#0d9488'),
     bulb: `<defs><linearGradient id="mn-g-bl" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><path d="M16 5a7.2 7.2 0 0 0-4.6 12.7c.9.8 1.4 1.6 1.6 2.6h6c.2-1 .7-1.8 1.6-2.6A7.2 7.2 0 0 0 16 5Z" fill="url(#mn-g-bl)" stroke="${MN_INK}" stroke-width="1.9" stroke-linejoin="round"/><rect x="12.8" y="20.5" width="6.4" height="4.5" rx="1.8" fill="#c4b5fd" stroke="${MN_INK}" stroke-width="1.8"/><circle cx="5.8" cy="11.5" r="2.2" fill="#38bdf8" stroke="${MN_INK}" stroke-width="1.4"/><circle cx="26.2" cy="11.5" r="2.2" fill="#34d399" stroke="${MN_INK}" stroke-width="1.4"/><circle cx="16" cy="27.2" r="1.5" fill="#fb7185"/>`,
     chat: `<defs><linearGradient id="mn-g-ch" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#bae6fd"/><stop offset="100%" stop-color="#0ea5e9"/></linearGradient></defs><path d="M4.5 10.5A4.5 4.5 0 0 1 9 6h8.5a4.5 4.5 0 0 1 4.5 4.5v3.8a4.5 4.5 0 0 1-4.5 4.5h-6.2L6.2 22.5v-3.8A4.4 4.4 0 0 1 4.5 15Z" fill="url(#mn-g-ch)" stroke="${MN_INK}" stroke-width="1.9" stroke-linejoin="round"/><path d="M10.5 13.5c1.4 1.5 3.6 1.5 5 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M15.5 21.5c0 1.9 1.6 3.3 3.5 3.3h3.2l3.6 2.5v-2.7a3.2 3.2 0 0 0 2-3v-2.8a3.2 3.2 0 0 0-3.2-3.2H23" fill="#a7f3d0" stroke="${MN_INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M24.5 5.2l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8.8-1.7Z" fill="#fbbf24"/>`,
     mindmap: `<path d="M16 16l-6.8-6.2M16 16l6.8-6.2M16 16l-6.8 6.8M16 16l6.8 6.8" stroke="${MN_INK}" stroke-width="1.9" stroke-linecap="round"/><circle cx="8.2" cy="8.8" r="3.4" fill="#fde047" stroke="${MN_INK}" stroke-width="1.7"/><circle cx="23.8" cy="8.8" r="3.4" fill="#7dd3fc" stroke="${MN_INK}" stroke-width="1.7"/><circle cx="8.2" cy="23.2" r="3.4" fill="#6ee7b7" stroke="${MN_INK}" stroke-width="1.7"/><circle cx="23.8" cy="23.2" r="3.4" fill="#fda4af" stroke="${MN_INK}" stroke-width="1.7"/><polygon points="16,10.8 20.5,13.4 20.5,18.6 16,21.2 11.5,18.6 11.5,13.4" fill="#8b5cf6" stroke="${MN_INK}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="16" cy="16" r="1.7" fill="#fff"/>`,
@@ -3141,13 +3155,13 @@
   };
 
   const MODULE_ICON_MAP = {
-    gettingtoknoweachother: ['chat', 'linear-gradient(135deg,#e0f2fe,#ede9fe)'],
-    vstepspeakingpart1b1: ['mic', 'linear-gradient(135deg,#ffe4e6,#fce7f3)'],
-    vstepspeakingpart1b2: ['mic', 'linear-gradient(135deg,#ffe4e6,#fae8ff)'],
-    speakingpart2b1: ['bulb', 'linear-gradient(135deg,#fef9c3,#ffedd5)'],
-    speakingpart2b2: ['bulb', 'linear-gradient(135deg,#fef3c7,#fce7f3)'],
-    speakingpart3b1: ['mindmap', 'linear-gradient(135deg,#ede9fe,#e0f2fe)'],
-    speakingpart3b2: ['mindmap', 'linear-gradient(135deg,#f3e8ff,#fce7f3)'],
+    gettingtoknoweachother: ['micintro', 'linear-gradient(135deg,#e0f2fe,#ede9fe)'],
+    vstepspeakingpart1b1: ['micp1b1', 'linear-gradient(135deg,#ffe4e6,#fce7f3)'],
+    vstepspeakingpart1b2: ['micp1b2', 'linear-gradient(135deg,#fce7f3,#fae8ff)'],
+    speakingpart2b1: ['micp2b1', 'linear-gradient(135deg,#fef9c3,#ffedd5)'],
+    speakingpart2b2: ['micp2b2', 'linear-gradient(135deg,#ffedd5,#ffe4e6)'],
+    speakingpart3b1: ['micp3b1', 'linear-gradient(135deg,#ede9fe,#e0f2fe)'],
+    speakingpart3b2: ['micp3b2', 'linear-gradient(135deg,#d1fae5,#ccfbf1)'],
     vstepbasicwriting: ['blocks', 'linear-gradient(135deg,#ffedd5,#fef9c3)'],
     sentencewritingpractice: ['write', 'linear-gradient(135deg,#ede9fe,#dbeafe)'],
     vstepwritingtask1b1: ['flashcards', 'linear-gradient(135deg,#fef3c7,#ffedd5)'],
@@ -3190,7 +3204,7 @@
     const s = size || 28;
     const uid = ++__svgUid;
     // Namespace gradient IDs per instance so duplicate icons never conflict in the DOM
-    const inner = raw.replace(/mn-g-([a-z]+)/g, `mn-g-$1-${uid}`);
+    const inner = raw.replace(/mn-g-([a-z0-9]+)/g, `mn-g-$1-${uid}`);
     if (String(key || '').startsWith('mock')) {
       return `<svg viewBox="0 0 43 30" width="${Math.round(s * 1.28)}" height="${Math.round(s * 0.9)}" aria-hidden="true">${inner}</svg>`;
     }
