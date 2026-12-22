@@ -3095,15 +3095,14 @@
   const MN_INK = '#2e2252';
   const makeCbtSvg = (gid, c1, c2, cup) =>
     `<defs><linearGradient id="mn-g-${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>` +
-    `<rect x="6" y="10" width="20" height="13.5" rx="2.8" fill="url(#mn-g-${gid})" stroke="${MN_INK}" stroke-width="1.9"/>` +
-    `<rect x="8.8" y="12.6" width="14.4" height="8.2" rx="1.2" fill="#fff"/>` +
-    `<path d="M11 16.2h5.2M11 18.6h3.5" stroke="${c2}" stroke-width="1.6" stroke-linecap="round"/>` +
-    `<path d="M18.4 16.4l1.2 1.2 2.4-2.5" fill="none" stroke="#10b981" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>` +
-    `<path d="M13.5 23.5l-1 3.3h7l-1-3.3M10.5 26.8h11" fill="#e2e8f0" stroke="${MN_INK}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` +
-    `<path d="M6.2 14.5v-2.2a9.8 9.8 0 0 1 19.6 0v2.2" fill="none" stroke="${MN_INK}" stroke-width="2" stroke-linecap="round"/>` +
-    `<rect x="3.5" y="13.5" width="4.4" height="7" rx="2.2" fill="${cup}" stroke="${MN_INK}" stroke-width="1.7"/>` +
-    `<rect x="24.1" y="13.5" width="4.4" height="7" rx="2.2" fill="${cup}" stroke="${MN_INK}" stroke-width="1.7"/>` +
-    `<path d="M26.2 20.5c0 2-1.8 2.8-4.5 2.8" fill="none" stroke="${MN_INK}" stroke-width="1.6" stroke-linecap="round"/>`;
+    `<rect x="2.5" y="7.5" width="16.5" height="12.5" rx="2.5" fill="url(#mn-g-${gid})" stroke="${MN_INK}" stroke-width="1.8"/>` +
+    `<rect x="4.8" y="9.8" width="11.9" height="7.9" rx="1.1" fill="#fff"/>` +
+    `<path d="M6.8 13.8l1.6 1.6 3.3-3.4" fill="none" stroke="#10b981" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="M9.3 20l-.8 3.5h4.5l-.8-3.5M6.8 23.5h7.9" fill="#e2e8f0" stroke="${MN_INK}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="M21.5 18.2v-2.4a4.2 4.2 0 0 1 8.4 0v2.4" fill="none" stroke="${MN_INK}" stroke-width="1.9" stroke-linecap="round"/>` +
+    `<rect x="20.4" y="17.2" width="3" height="5.8" rx="1.5" fill="${cup}" stroke="${MN_INK}" stroke-width="1.6"/>` +
+    `<rect x="28" y="17.2" width="3" height="5.8" rx="1.5" fill="${cup}" stroke="${MN_INK}" stroke-width="1.6"/>` +
+    `<path d="M29.4 23c0 1.4-1.2 2-3 2" fill="none" stroke="${MN_INK}" stroke-width="1.5" stroke-linecap="round"/>`;
   const FLAT_SVGS = {
     headphones: `<defs><linearGradient id="mn-g-hp" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#4f46e5"/></linearGradient></defs><path d="M7.5 17v-1.5a8.5 8.5 0 0 1 17 0V17" fill="none" stroke="${MN_INK}" stroke-width="2.3" stroke-linecap="round"/><rect x="5" y="15.5" width="5.2" height="8.8" rx="2.6" fill="url(#mn-g-hp)" stroke="${MN_INK}" stroke-width="1.9"/><rect x="21.8" y="15.5" width="5.2" height="8.8" rx="2.6" fill="url(#mn-g-hp)" stroke="${MN_INK}" stroke-width="1.9"/><path d="M12.5 21.5v-3.5M16 23v-6.5M19.5 21.5v-3.5" stroke="#f43f5e" stroke-width="2.1" stroke-linecap="round"/><circle cx="25.5" cy="7.5" r="1.4" fill="#fbbf24"/>`,
     shadowing: `<defs><linearGradient id="mn-g-sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#6ee7b7"/><stop offset="100%" stop-color="#0d9488"/></linearGradient></defs><path d="M6 12.5A6.5 6.5 0 0 1 12.5 6h7A6.5 6.5 0 0 1 26 12.5v4A6.5 6.5 0 0 1 19.5 23h-4.2L10 26.8V23h-.5A3.5 3.5 0 0 1 6 19.5Z" fill="url(#mn-g-sh)" stroke="${MN_INK}" stroke-width="1.9" stroke-linejoin="round"/><path d="M11.5 14.5c1.1-2 2.4 2 3.5 0s2.4 2 3.5 0" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/><path d="M21 11.5c1.2 1.8 1.2 4.2 0 6" fill="none" stroke="#fef08a" stroke-width="2" stroke-linecap="round"/><circle cx="25.5" cy="6.5" r="1.4" fill="#fbbf24"/>`,
