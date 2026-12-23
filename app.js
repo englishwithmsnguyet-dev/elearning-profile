@@ -1956,6 +1956,7 @@
       sel.required = false;
       inpWrap.classList.remove('hidden');
       inp.required = true;
+      inp.placeholder = isToeicClass ? 'Nhập đúng họ và tên đầy đủ có dấu...' : 'Ví dụ: Nguyễn Văn An';
       updateStudentEmailPill();
       return;
     }
@@ -2043,7 +2044,7 @@
     const level = state.selectedLevel;
     const classCode = normalizeClassInput($('login-class-input').value);
     const classPassword = ($('login-class-password-input').value || '').trim();
-    const studentName = getSelectedLoginStudentName();
+    let studentName = getSelectedLoginStudentName();
     const email = ($('login-email-input').value || '').trim().toLowerCase();
 
     if (!classCode || classCode.length < 2) {
@@ -2108,6 +2109,24 @@
         `Lớp ${classCode} thuộc Khóa ${expectedClassLevel}, không thuộc Khóa ${level}. Vui lòng chọn đúng Khóa học!`
       );
       return;
+    }
+
+    // Với lớp nhập tay có sẵn danh sách (VD: Khóa TOEIC): bắt buộc nhập đúng họ tên trong danh sách (không phân biệt hoa/thường & chuẩn hóa dấu NFC)
+    const inpWrap = $('login-student-input-wrap');
+    if (inpWrap && !inpWrap.classList.contains('hidden')) {
+      const roster = getLoginRosterForClass(classCode);
+      if (roster.length > 0) {
+        const normExact = (s) => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+        const exactMatch = roster.find((n) => normExact(n) === normExact(studentName));
+        if (!exactMatch) {
+          showLoginError(
+            'student-login-error',
+            `Họ và tên "${studentName}" không khớp với danh sách lớp ${classCode}. Vui lòng nhập đúng họ tên đầy đủ (có dấu) như trong danh sách hoặc liên hệ Miss Nguyệt!`
+          );
+          return;
+        }
+        studentName = exactMatch;
+      }
     }
 
     const btn = $('btn-student-submit');
