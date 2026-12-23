@@ -1931,15 +1931,10 @@
 
   function getSelectedLoginStudentName() {
     const selWrap = $('login-student-select-wrap');
-    const inpWrap = $('login-student-input-wrap');
     const sel = $('login-student-select');
     const inp = $('login-student-input');
-    if (inpWrap && !inpWrap.classList.contains('hidden') && inp) {
-      return String(inp.value || '').replace(/\s+/g, ' ').trim();
-    }
     if (selWrap && !selWrap.classList.contains('hidden') && sel) {
-      const v = String(sel.value || '').replace(/\s+/g, ' ').trim();
-      return v === '__CUSTOM__' ? '' : v;
+      return String(sel.value || '').replace(/\s+/g, ' ').trim();
     }
     return String((inp && inp.value) || '').replace(/\s+/g, ' ').trim();
   }
@@ -1954,7 +1949,7 @@
     const cls = normalizeClassInput($('login-class-input').value);
     const roster = getLoginRosterForClass(cls);
     const isToeicClass = !!(cls && inferClassLevel(cls) === 'TOEIC');
-    const isCustomFallback = cls === 'DEMO' || (cls && state.classMeta && state.classMeta[cls] && roster.length === 0);
+    const isCustomFallback = cls === 'DEMO' || isToeicClass || (cls && state.classMeta && state.classMeta[cls] && roster.length === 0);
 
     if (isCustomFallback) {
       selWrap.classList.add('hidden');
@@ -1965,38 +1960,23 @@
       return;
     }
 
-    const prevVal = sel.value;
-    const keepToeicCustom = isToeicClass && prevVal === '__CUSTOM__';
-    if (!keepToeicCustom) {
-      inpWrap.classList.add('hidden');
-      inp.required = false;
-    }
+    inpWrap.classList.add('hidden');
+    inp.required = false;
     selWrap.classList.remove('hidden');
-    sel.required = !keepToeicCustom;
+    sel.required = true;
 
+    const prevVal = sel.value;
     if (!cls) {
       sel.disabled = true;
       sel.innerHTML = `<option value="">-- Nhập Mã lớp ở bước 2 trước để chọn tên --</option>`;
     } else if (!roster.length) {
-      if (isToeicClass) {
-        selWrap.classList.add('hidden');
-        sel.required = false;
-        inpWrap.classList.remove('hidden');
-        inp.required = true;
-      } else {
-        sel.disabled = true;
-        sel.innerHTML = `<option value="">-- Nhập đúng Mã lớp (VD: CB219, CB220, B212, TOEIC) --</option>`;
-      }
+      sel.disabled = true;
+      sel.innerHTML = `<option value="">-- Nhập đúng Mã lớp (VD: CB219, CB220, B212, TOEIC) --</option>`;
     } else {
       sel.disabled = false;
       sel.innerHTML = `<option value="">-- Chọn Họ và tên của bạn (${roster.length} học viên) --</option>` +
-        roster.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('') +
-        (isToeicClass ? `<option value="__CUSTOM__">✏️ Tự nhập họ và tên mới...</option>` : '');
-      if (keepToeicCustom) {
-        sel.value = '__CUSTOM__';
-        inpWrap.classList.remove('hidden');
-        inp.required = true;
-      } else if (prevVal && roster.includes(prevVal)) {
+        roster.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
+      if (prevVal && roster.includes(prevVal)) {
         sel.value = prevVal;
       }
     }
@@ -7363,20 +7343,7 @@
 
     $('login-class-input').addEventListener('input', populateLoginStudentDropdown);
     $('login-class-input').addEventListener('change', populateLoginStudentDropdown);
-    if ($('login-student-select')) {
-      $('login-student-select').addEventListener('change', (e) => {
-        const inpWrap = $('login-student-input-wrap');
-        const inp = $('login-student-input');
-        const isCustom = e.target.value === '__CUSTOM__';
-        if (inpWrap && inp) {
-          inpWrap.classList.toggle('hidden', !isCustom);
-          inp.required = isCustom;
-          e.target.required = !isCustom;
-          if (isCustom) inp.focus();
-        }
-        updateStudentEmailPill();
-      });
-    }
+    if ($('login-student-select')) $('login-student-select').addEventListener('change', updateStudentEmailPill);
     $('login-student-input').addEventListener('input', updateStudentEmailPill);
     $('login-email-input').addEventListener('input', hideFirstLoginConfirm);
     $('btn-toggle-student-pw').addEventListener('click', () => {
