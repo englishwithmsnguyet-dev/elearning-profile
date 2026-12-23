@@ -5256,7 +5256,7 @@
     items.forEach((hw) => {
       const siteShort = shortSite(hw.siteTitle);
       const mSub = String(hw.title || '').match(/^((?:CHỦ ĐIỂM|CHƯƠNG)\s+\d+\s*\([^)]+\))\s*[–-]\s*(BÀI TẬP TRONG TÀI LIỆU|BÀI TẬP THÊM)\s*•\s*(.+)$/i);
-      const mTopic = !mSub && String(hw.title || '').match(/^((?:(?:CHỦ ĐIỂM|CHƯƠNG|DẠNG)\s+\d+\s*\([^)]+\))|SKIMMING|SCANNING)\s*[–-]\s*(.+)$/i);
+      const mTopic = !mSub && String(hw.title || '').match(/^((?:(?:CHỦ ĐIỂM|CHƯƠNG|DẠNG)\s+\d+\s*\([^)]+\))|SKIMMING|SCANNING|PART\s+\d+)\s*[–-]\s*(.+)$/i);
       const header = mSub ? `${siteShort} – ${mSub[1]}` : (mTopic ? `${siteShort} – ${mTopic[1]}` : siteShort);
       const section = mSub ? sectionNice(mSub[2]) : '';
       const label = mSub ? tidyItem(mSub[3]) : (mTopic ? tidyItem(mTopic[2]) : hw.title);

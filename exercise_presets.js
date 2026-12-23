@@ -137,10 +137,53 @@ window.EXERCISE_PRESETS = {
     const n = String(i + 1).padStart(2, '0');
     return { group: 'Đề thi thử TOEIC 2 kỹ năng', title: `TOEIC TEST ${n}`, match: [`TEST ${n}`] };
   }),
-  toeicreadingpart5: Array.from({ length: 10 }, (_, i) => {
-    const n = String(i + 1).padStart(2, '0');
-    return { group: 'TOEIC Reading Part 5', title: `TOEIC READING – TEST ${n}`, match: [`TEST ${n}`] };
-  }),
+  toeicreadingpart5: [
+    // PART 05 • 13 Chủ điểm kiến thức & BTVN
+    { group: 'PART 05 • Kiến thức & BTVN (13 chủ điểm)', title: 'PART 05 – CHỦ ĐIỂM 01: DANH TỪ (NOUNS)', match: ['DANH TỪ (NOUNS)', 'DANH TỪ', 'NOUNS'] },
+    { group: 'PART 05 • Kiến thức & BTVN (13 chủ điểm)', title: 'PART 05 – CHỦ ĐIỂM 02: ĐỘNG TỪ (VERBS)', match: ['ĐỘNG TỪ (VERBS)', 'ĐỘNG TỪ', 'VERBS'] },
+    { group: 'PART 05 • Kiến thức & BTVN (13 chủ điểm)', title: 'PART 05 – CHỦ ĐIỂM 03: TÍNH TỪ (ADJECTIVES)', match: ['TÍNH TỪ (ADJECTIVES)', 'TÍNH TỪ', 'ADJECTIVES'] },
+    { group: 'PART 05 • Kiến thức & BTVN (13 chủ điểm)', title: 'PART 05 – CHỦ ĐIỂM 04: TRẠNG TỪ (ADVERBS)', match: ['TRẠNG TỪ (ADVERBS)', 'TRẠNG TỪ', 'ADVERBS'] },
+    { group: 'PART 05 • Kiến thức & BTVN (13 chủ điểm)', title: 'PART 05 – CHỦ ĐIỂM 05: CÂU BỊ ĐỘNG (PASSIVE VOICE)', match: ['CÂU BỊ ĐỘNG', 'PASSIVE VOICE'] },
+    { group: 'PART 05 • Kiến thức & BTVN (13 chủ điểm)', title: 'PART 05 – CHỦ ĐIỂM 06: MỆNH ĐỀ QUAN HỆ (RELATIVE CLAUSES)', match: ['MỆNH ĐỀ QUAN HỆ', 'RELATIVE CLAUSES'] },
+    { group: 'PART 05 • Kiến thức & BTVN (13 chủ điểm)', title: 'PART 05 – CHỦ ĐIỂM 07: SỰ HÒA HỢP CHỦ - VỊ (S-V AGREEMENT)', match: ['HÒA HỢP CHỦ', 'SUBJECT-VERB AGREEMENT'] },
+    { group: 'PART 05 • Kiến thức & BTVN (13 chủ điểm)', title: 'PART 05 – CHỦ ĐIỂM 08: GERUNDS & INFINITIVES (V-ING / TO-V)', match: ['DANH ĐỘNG TỪ', 'GERUNDS', 'INFINITIVES'] },
+    { group: 'PART 05 • Kiến thức & BTVN (13 chủ điểm)', title: 'PART 05 – CHỦ ĐIỂM 09: LIÊN TỪ (CONJUNCTIONS)', match: ['LIÊN TỪ (CONJUNCTIONS)', 'LIÊN TỪ', 'CONJUNCTIONS'] },
+    { group: 'PART 05 • Kiến thức & BTVN (13 chủ điểm)', title: 'PART 05 – CHỦ ĐIỂM 10: GIỚI TỪ (PREPOSITIONS)', match: ['GIỚI TỪ (PREPOSITIONS)', 'GIỚI TỪ', 'PREPOSITIONS'] },
+    { group: 'PART 05 • Kiến thức & BTVN (13 chủ điểm)', title: 'PART 05 – CHỦ ĐIỂM 11: TỪ HẠN ĐỊNH & SỐ LƯỢNG (DETERMINERS)', match: ['TỪ HẠN ĐỊNH', 'DETERMINERS', 'QUANTIFIERS'] },
+    { group: 'PART 05 • Kiến thức & BTVN (13 chủ điểm)', title: 'PART 05 – CHỦ ĐIỂM 12: SO SÁNH (COMPARISONS)', match: ['SO SÁNH (COMPARISONS)', 'SO SÁNH', 'COMPARISONS'] },
+    { group: 'PART 05 • Kiến thức & BTVN (13 chủ điểm)', title: 'PART 05 – CHỦ ĐIỂM 13: LỰA CHỌN TỪ VỰNG (WORD CHOICE)', match: ['LỰA CHỌN TỪ VỰNG', 'WORD CHOICE'] },
+
+    // PART 05 • 4 Bài ôn tập + 5 Đề ETS 2026
+    ...Array.from({ length: 4 }, (_, i) => {
+      const n = String(i + 1).padStart(2, '0');
+      return { group: 'PART 05 • Luyện tập & Đề thi thử (9 bài)', title: `PART 05 – BÀI ÔN TẬP ${n}`, match: [`BÀI ÔN TẬP ${n}`] };
+    }),
+    ...Array.from({ length: 5 }, (_, i) => {
+      const n = String(i + 1).padStart(2, '0');
+      return { group: 'PART 05 • Luyện tập & Đề thi thử (9 bài)', title: `PART 05 – ETS 2026 TEST ${n}`, match: [`ETS 2026 - TEST ${n}`, `ETS 2026 TEST ${n}`, `PART 5 - TEST ${n}`] };
+    }),
+
+    // PART 06 • 8 Chủ điểm kiến thức
+    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 01: DẠNG VĂN BẢN & SKIMMING', match: ['DẠNG VĂN BẢN', 'PART 06 - 1'] },
+    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 02: CHIA THÌ XUYÊN CÂU', match: ['CHIA THÌ XUYÊN CÂU', 'VERB TENSE IN CONTEXT'] },
+    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 03: TỪ NỐI CHUYỂN Ý (TRANSITIONS)', match: ['TỪ NỐI CHUYỂN Ý', 'TRANSITION SIGNALS'] },
+    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 04: PHRASAL VERBS & COLLOCATIONS', match: ['PHRASAL VERBS', 'COLLOCATIONS THƯƠNG MẠI'] },
+    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 05: NGỮ CẢNH & SẮC THÁI NGHĨA', match: ['SẮC THÁI NGHĨA', 'VOCABULARY IN CONTEXT'] },
+    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 06: ĐIỀN CÂU HOÀN CHỈNH (SENTENCE INSERTION)', match: ['ĐIỀN CÂU HOÀN CHỈNH', 'SENTENCE INSERTION'] },
+    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 07: ĐẠI TỪ & TỪ THAM CHIẾU', match: ['TỪ THAM CHIẾU', 'PRONOUN REFERENCE'] },
+    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 08: ĐIỀU KIỆN & GIẢ ĐỊNH', match: ['ĐIỀU KIỆN & GIẢ ĐỊNH', 'CONDITIONALS & SUBJUNCTIVE'] },
+
+    // PART 06 • 10 Đề ETS 2024
+    ...Array.from({ length: 10 }, (_, i) => {
+      const n = String(i + 1).padStart(2, '0');
+      return { group: 'PART 06 • Luyện đề ETS 2024 (10 đề)', title: `PART 06 – ETS 2024 TEST ${n} (CÂU 131–146)`, match: [`PART 06 - ETS 2024 – TEST ${n}`, `PART 06 - ETS 2024 - TEST ${n}`, `ETS 2024 – TEST ${n}`, `ETS 2024 TEST ${n}`] };
+    }),
+
+    // PART 07 • Reading Comprehension
+    { group: 'PART 07 • Reading Comprehension', title: 'PART 07 – TỔNG QUAN', match: ['PART 07 - TỔNG QUAN', 'PART 7 - TỔNG QUAN'] },
+    { group: 'PART 07 • Reading Comprehension', title: 'PART 07 – NỘI DUNG KIẾN THỨC', match: ['PART 07 - NỘI DUNG KIẾN THỨC', 'PART 7 - NỘI DUNG KIẾN THỨC'] },
+    { group: 'PART 07 • Reading Comprehension', title: 'PART 07 – LUYỆN TẬP', match: ['PART 07 - LUYỆN TẬP', 'PART 7 - LUYỆN TẬP', 'PART 7'] }
+  ],
   toeiclistening: Array.from({ length: 4 }, (_, i) => {
     const n = String(i + 1).padStart(2, '0');
     return { group: 'TOEIC Listening', title: `TOEIC LISTENING – PART ${n}`, match: [`PART ${n}`] };
