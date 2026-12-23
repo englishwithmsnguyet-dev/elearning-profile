@@ -3507,6 +3507,8 @@ html, body {
   .hw-remind-actions .btn { width: 100%; justify-content: center; }
 }
 
+.input-icon-wrap:not(.hidden) + #login-student-input-wrap { margin-top: 8px; }
+
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 1024px) {
   .login-shell { grid-template-columns: 1fr; max-width: 560px; }
