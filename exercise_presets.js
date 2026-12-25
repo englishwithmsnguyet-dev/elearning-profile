@@ -153,25 +153,24 @@ window.EXERCISE_PRESETS = {
     { group: 'PART 05 • Kiến thức & BTVN (13 chủ điểm)', title: 'PART 05 – CHỦ ĐIỂM 12: SO SÁNH (COMPARISONS)', match: ['SO SÁNH (COMPARISONS)', 'SO SÁNH', 'COMPARISONS'] },
     { group: 'PART 05 • Kiến thức & BTVN (13 chủ điểm)', title: 'PART 05 – CHỦ ĐIỂM 13: LỰA CHỌN TỪ VỰNG (WORD CHOICE)', match: ['LỰA CHỌN TỪ VỰNG', 'WORD CHOICE'] },
 
-    // PART 05 • 4 Bài ôn tập + 5 Đề ETS 2026
+    // PART 05 • 4 Bài ôn tập + 10 Đề ETS 2024
     ...Array.from({ length: 4 }, (_, i) => {
       const n = String(i + 1).padStart(2, '0');
-      return { group: 'PART 05 • Luyện tập & Đề thi thử (9 bài)', title: `PART 05 – BÀI ÔN TẬP ${n}`, match: [`BÀI ÔN TẬP ${n}`] };
+      return { group: 'PART 05 • Luyện tập & Đề thi thử (14 bài)', title: `PART 05 – BÀI ÔN TẬP ${n}`, match: [`BÀI ÔN TẬP ${n}`] };
     }),
-    ...Array.from({ length: 5 }, (_, i) => {
+    ...Array.from({ length: 10 }, (_, i) => {
       const n = String(i + 1).padStart(2, '0');
-      return { group: 'PART 05 • Luyện tập & Đề thi thử (9 bài)', title: `PART 05 – ETS 2026 TEST ${n}`, match: [`ETS 2026 - TEST ${n}`, `ETS 2026 TEST ${n}`, `PART 5 - TEST ${n}`] };
+      return { group: 'PART 05 • Luyện tập & Đề thi thử (14 bài)', title: `PART 05 – ETS 2024 TEST ${n}`, match: [`PART 05 - ETS 2024 - TEST ${n}`, `ETS 2024 - TEST ${n}`, `ETS 2024 – TEST ${n}`, `ETS 2024 TEST ${n}`] };
     }),
 
-    // PART 06 • 8 Chủ điểm kiến thức
-    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 01: DẠNG VĂN BẢN & SKIMMING', match: ['DẠNG VĂN BẢN', 'PART 06 - 1'] },
-    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 02: CHIA THÌ XUYÊN CÂU', match: ['CHIA THÌ XUYÊN CÂU', 'VERB TENSE IN CONTEXT'] },
-    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 03: TỪ NỐI CHUYỂN Ý (TRANSITIONS)', match: ['TỪ NỐI CHUYỂN Ý', 'TRANSITION SIGNALS'] },
-    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 04: PHRASAL VERBS & COLLOCATIONS', match: ['PHRASAL VERBS', 'COLLOCATIONS THƯƠNG MẠI'] },
-    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 05: NGỮ CẢNH & SẮC THÁI NGHĨA', match: ['SẮC THÁI NGHĨA', 'VOCABULARY IN CONTEXT'] },
-    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 06: ĐIỀN CÂU HOÀN CHỈNH (SENTENCE INSERTION)', match: ['ĐIỀN CÂU HOÀN CHỈNH', 'SENTENCE INSERTION'] },
-    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 07: ĐẠI TỪ & TỪ THAM CHIẾU', match: ['TỪ THAM CHIẾU', 'PRONOUN REFERENCE'] },
-    { group: 'PART 06 • Kiến thức trọng tâm (8 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 08: ĐIỀU KIỆN & GIẢ ĐỊNH', match: ['ĐIỀU KIỆN & GIẢ ĐỊNH', 'CONDITIONALS & SUBJUNCTIVE'] },
+    // PART 06 • 7 Chủ điểm kiến thức (khớp 1-1 web mới nhất)
+    { group: 'PART 06 • Kiến thức trọng tâm (7 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 01: DẠNG VĂN BẢN & ĐỌC LƯỚT', match: ['DẠNG VĂN BẢN', 'TEXT TYPES'] },
+    { group: 'PART 06 • Kiến thức trọng tâm (7 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 02: NGỮ PHÁP ĐẶC THÙ ĐOẠN', match: ['NGỮ PHÁP ĐẶC THÙ', 'GRAMMAR IN CONTEXT'] },
+    { group: 'PART 06 • Kiến thức trọng tâm (7 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 03: TỪ VỰNG & CỤM TỪ', match: ['TỪ VỰNG & CỤM TỪ', 'VOCABULARY & COLLOCATIONS'] },
+    { group: 'PART 06 • Kiến thức trọng tâm (7 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 04: NGỮ CẢNH & SẮC THÁI', match: ['NGỮ CẢNH & SẮC THÁI', 'CONTEXTUAL MEANING'] },
+    { group: 'PART 06 • Kiến thức trọng tâm (7 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 05: TỪ NỐI & ĐẠI TỪ THAY THẾ', match: ['TỪ NỐI & ĐẠI TỪ', 'ĐẠI TỪ THAY THẾ'] },
+    { group: 'PART 06 • Kiến thức trọng tâm (7 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 06: ĐIỀN CÂU HOÀN CHỈNH', match: ['ĐIỀN CÂU HOÀN CHỈNH', 'SENTENCE INSERTION'] },
+    { group: 'PART 06 • Kiến thức trọng tâm (7 chủ điểm)', title: 'PART 06 – CHỦ ĐIỂM 07: CHIẾN THUẬT & THỰC CHIẾN', match: ['CHIẾN THUẬT & THỰC CHIẾN', 'TEST STRATEGIES'] },
 
     // PART 06 • 10 Đề ETS 2024
     ...Array.from({ length: 10 }, (_, i) => {

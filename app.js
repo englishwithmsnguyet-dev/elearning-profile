@@ -281,6 +281,14 @@
       sections: [
         { key: 'parts', label: 'Mở khóa PART (01–04)', type: 'range', count: 4 }
       ]
+    },
+    toeicreadingpart5: {
+      siteTitle: 'TOEIC READING',
+      perToeicGroup: true,
+      sections: [
+        { key: 'p6', label: 'PART 06 • Text Completion (Kiến thức + 10 đề ETS 2024)', type: 'bool' },
+        { key: 'p7', label: 'PART 07 • Reading Comprehension', type: 'bool' }
+      ]
     }
   };
   const HW_ARCHIVE_STORAGE_KEY = 'elearning_hw_archive_v1';
@@ -410,6 +418,11 @@
       if (cls === 'TOEIC-G1') return { parts: [1, 2, 3] };
       if (cls === 'TOEIC-G2') return { parts: [1, 2] };
       return { parts: [1] };
+    }
+    if (siteId === 'toeicreadingpart5') {
+      if (cls === 'TOEIC-G1') return { p6: true, p7: true };
+      if (cls === 'TOEIC-G2') return { p6: false, p7: false };
+      return { p6: false, p7: true };
     }
     return {};
   }
