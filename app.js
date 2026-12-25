@@ -73,7 +73,8 @@
     homeworkSourceStudents: null,
     homeworkSourceUpdatedAt: 0,
     homeworkSourceInFlight: false,
-    hwReminderShown: false
+    hwReminderShown: false,
+    unlockCfgMap: {}
   };
 
   // ==========================================================================
@@ -142,6 +143,22 @@
 
   const LESSON_LOG_SITE_ID = '__LESSON_LOG__';
   const HW_ARCHIVE_SITE_ID = '__HW_ARCHIVE__';
+  const UNLOCK_CFG_SITE_ID = '__UNLOCK_CFG__';
+  const SUB_UNLOCK_SCHEMAS = {
+    vsteplistening: {
+      siteTitle: 'VSTEP LISTENING',
+      sections: [
+        { key: 'p1t', label: 'PART 01 • Lý thuyết (6 dạng)', type: 'bool' },
+        { key: 'p1v', label: 'PART 01 • Từ vựng', type: 'bool' },
+        { key: 'p1', label: 'PART 01 • Practice (01–04)', type: 'range', count: 4 },
+        { key: 'p2t', label: 'PART 02 • Lý thuyết & Từ vựng', type: 'bool' },
+        { key: 'p2', label: 'PART 02 • Practice (01–08)', type: 'range', count: 8 },
+        { key: 'p3t', label: 'PART 03 • Lý thuyết & Từ vựng', type: 'bool' },
+        { key: 'p3', label: 'PART 03 • Practice (01–05)', type: 'range', count: 5 },
+        { key: 'mock', label: 'LISTENING MOCK TEST', type: 'bool' }
+      ]
+    }
+  };
   const HW_ARCHIVE_STORAGE_KEY = 'elearning_hw_archive_v1';
   const STUDENT_MSG_SITE_ID = 'hop_thu_loi_nhan';
   const STUDENT_MSG_SITE_NAME = '__STUDENT_MSG__';
@@ -211,6 +228,45 @@
 
   function isHomeworkArchiveRecord(raw) {
     return !!(raw && String(raw.siteId || '').trim() === HW_ARCHIVE_SITE_ID);
+  }
+
+  function isUnlockCfgRecord(raw) {
+    return !!(raw && String(raw.siteId || '').trim() === UNLOCK_CFG_SITE_ID);
+  }
+
+  function getDefaultSubUnlockCfg(classCode, siteId) {
+    const cls = String(classCode || '').toUpperCase().trim();
+    if (siteId === 'vsteplistening') {
+      if (['CB210', 'CB211', 'CB213'].includes(cls)) {
+        return { p1t: true, p1v: true, p1: [1, 2, 3, 4], p2t: true, p2: [1, 2, 3, 4, 5, 6, 7, 8], p3t: true, p3: [1, 2, 3, 4, 5], mock: true };
+      }
+      if (cls === 'CB219' || cls === 'B212') {
+        return { p1t: true, p1v: true, p1: [1, 2, 3, 4], p2t: true, p2: [1, 2, 3, 4, 5, 6, 7, 8], p3t: true, p3: [1, 2, 3], mock: false };
+      }
+      if (cls === 'ONB103') {
+        return { p1t: true, p1v: true, p1: [1, 2, 3, 4], p2t: true, p2: [1, 2, 3, 4, 5, 6, 7, 8], p3t: true, p3: [1, 2, 3], mock: true };
+      }
+      if (cls === 'CB220') {
+        return { p1t: true, p1v: true, p1: [1, 2, 3, 4], p2t: true, p2: [1, 2, 3, 4, 5, 6, 7, 8], p3t: false, p3: [], mock: false };
+      }
+      return { p1t: true, p1v: true, p1: [1, 2, 3, 4], p2t: false, p2: [], p3t: false, p3: [], mock: false };
+    }
+    return {};
+  }
+
+  function parseUnlockCfgRecord(raw) {
+    const cls = String(raw && raw.classCode || '').toUpperCase().trim();
+    const sid = String(raw && raw.siteName || '').trim();
+    let cfg = null;
+    try { cfg = JSON.parse(String(raw && raw.instructions || '{}')); } catch (_) { cfg = null; }
+    if (!cls || !sid || !cfg || typeof cfg !== 'object') return null;
+    return { classCode: cls, siteId: sid, cfg };
+  }
+
+  function getSubUnlockCfg(classCode, siteId) {
+    const cls = String(classCode || '').toUpperCase().trim();
+    const hit = state.unlockCfgMap && state.unlockCfgMap[cls + '|' + siteId];
+    return hit ? JSON.parse(JSON.stringify(hit)) : getDefaultSubUnlockCfg(cls, siteId);
   }
 
   function isStudentMessageSub(sub) {
@@ -2603,7 +2659,7 @@
               lessonRows.push(parsedLp);
               return;
             }
-            if (isHomeworkArchiveRecord(a)) return;
+            if (isHomeworkArchiveRecord(a) || isUnlockCfgRecord(a)) return;
             const gTag = extractHwGroupTag(a.instructions);
             if (gTag.groupCode && !isStudentInToeicGroup(gTag.groupCode, st.studentName)) return;
             a.groupCode = gTag.groupCode;
@@ -3991,7 +4047,7 @@
     const uniqueSites = [];
     const seen = new Set();
     assignments.forEach((a) => {
-      if (!a || !a.siteId || isLessonLogRecord(a) || isHomeworkArchiveRecord(a)) return;
+      if (!a || !a.siteId || isLessonLogRecord(a) || isHomeworkArchiveRecord(a) || isUnlockCfgRecord(a)) return;
       const sid = String(a.siteId).trim();
       if (!sid || seen.has(sid)) return;
       seen.add(sid);
@@ -4668,7 +4724,7 @@
       ? state.homeworkSourceStudents
       : (res.students || []);
     const legacyArchived = Array.isArray(res.legacyArchivedAssignments)
-      ? res.legacyArchivedAssignments.filter(a => a && !isLessonLogRecord(a) && !isHomeworkArchiveRecord(a))
+      ? res.legacyArchivedAssignments.filter(a => a && !isLessonLogRecord(a) && !isHomeworkArchiveRecord(a) && !isUnlockCfgRecord(a))
       : [];
     if (legacyArchived.length && !skipAssignments) {
       recomputeAssignmentsWithSource(legacyArchived, hwStudents);
@@ -4699,11 +4755,15 @@
       const lessonRows = [];
       const archivedRows = [];
       const realAssigns = [];
+      const nextUnlockMap = {};
       res.assignments.forEach((a) => {
         if (!a) return;
         if (isLessonLogRecord(a)) lessonRows.push(parseLessonProgressRecord(a));
         else if (isHomeworkArchiveRecord(a)) archivedRows.push(parseHomeworkArchiveRecord(a));
-        else {
+        else if (isUnlockCfgRecord(a)) {
+          const parsedU = parseUnlockCfgRecord(a);
+          if (parsedU) nextUnlockMap[parsedU.classCode + '|' + parsedU.siteId] = parsedU.cfg;
+        } else {
           const gTag = extractHwGroupTag(a.instructions);
           if (gTag.groupCode) {
             a.groupCode = gTag.groupCode;
@@ -4713,6 +4773,7 @@
           realAssigns.push(a);
         }
       });
+      state.unlockCfgMap = Object.assign({}, nextUnlockMap);
       res.lessonProgress = sortLessonProgressList(lessonRows);
       const snapArchived = mergeHomeworkArchiveLists(archivedRows, readLocalHomeworkArchive());
       const coveredOrigIds = new Set(snapArchived.map(x => x.origId).filter(Boolean));
@@ -7007,12 +7068,14 @@
           <div class="site-perm-grid">
             ${mods.map((m) => {
               const checked = isChecked(m.id);
+              const hasSub = !!SUB_UNLOCK_SCHEMAS[m.id];
               return `
                 <label class="site-perm-item ${checked ? 'checked' : ''}">
                   <input type="checkbox" class="cls-site-chk" value="${esc(m.id)}" ${checked ? 'checked' : ''} />
-                  <div>
+                  <div style="flex:1; min-width:0;">
                     <strong>${esc(m.title)}</strong>
                     <span>${m.level === 'BOTH' ? 'B1 - B2' : 'Khóa ' + m.level}</span>
+                    ${hasSub ? `<button type="button" class="btn btn-soft btn-xs sub-unlock-jump" data-sub-unlock="${esc(m.id)}" style="margin-top:6px;"><i class="fa-solid fa-unlock-keyhole"></i> Mở từng bài / Part</button>` : ''}
                   </div>
                 </label>
               `;
@@ -7054,6 +7117,13 @@
     updateCounter();
 
     document.querySelectorAll('.cls-site-chk').forEach(c => c.addEventListener('change', updateCounter));
+    document.querySelectorAll('[data-sub-unlock]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openSubItemUnlockModal(classCode, btn.getAttribute('data-sub-unlock'));
+      });
+    });
 
     $('perm-check-all').addEventListener('click', () => {
       document.querySelectorAll('.cls-site-chk').forEach(c => { c.checked = true; });
@@ -7102,6 +7172,153 @@
       } finally {
         btn.disabled = false;
         btn.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Lưu Quyền Mở Web Cho Lớp ${esc(classCode)}`;
+      }
+    });
+  }
+
+  function openSubItemUnlockModal(classCode, siteId) {
+    const cls = String(classCode || '').toUpperCase().trim();
+    const targetCls = getToeicGroup(cls) ? 'TOEIC' : cls;
+    const schema = SUB_UNLOCK_SCHEMAS[siteId];
+    if (!targetCls || !schema) return;
+    const cfg = getSubUnlockCfg(targetCls, siteId);
+
+    const sectionsHtml = schema.sections.map((sec) => {
+      if (sec.type === 'bool') {
+        const on = !!cfg[sec.key];
+        return `
+          <div class="sub-ul-row">
+            <span class="sub-ul-label">${esc(sec.label)}</span>
+            <button type="button" class="sub-ul-toggle ${on ? 'is-on' : ''}" data-ul-bool="${esc(sec.key)}">
+              ${on ? '🔓 Đang mở' : '🔒 Đang khóa'}
+            </button>
+          </div>
+        `;
+      }
+      const curArr = Array.isArray(cfg[sec.key]) ? cfg[sec.key].map(Number) : [];
+      const curSet = new Set(curArr);
+      const quickBtns = [0].concat(Array.from({ length: sec.count }, (_, i) => i + 1)).map((n) =>
+        `<button type="button" class="sub-ul-qbtn" data-ul-upto="${esc(sec.key)}:${n}">${n === 0 ? 'Khóa' : (n === sec.count ? 'Hết' : n)}</button>`
+      ).join('');
+      const chips = Array.from({ length: sec.count }, (_, i) => i + 1).map((n) =>
+        `<button type="button" class="sub-ul-chip ${curSet.has(n) ? 'is-on' : ''}" data-ul-item="${esc(sec.key)}:${n}">${String(n).padStart(2, '0')}</button>`
+      ).join('');
+      return `
+        <div class="sub-ul-block">
+          <div class="sub-ul-head">
+            <span class="sub-ul-label">${esc(sec.label)}</span>
+            <div class="sub-ul-quick"><span class="sub-ul-qlabel">Mở tới:</span>${quickBtns}</div>
+          </div>
+          <div class="sub-ul-chips">${chips}</div>
+        </div>
+      `;
+    }).join('');
+
+    openModal(
+      `🔓 Mở từng bài – ${schema.siteTitle} (${targetCls})`,
+      'Bấm "Mở tới: ..." để mở nhanh đến đúng bài vừa dạy, hoặc tick lẻ từng Practice. Lưu xong học viên mở lại web là áp dụng ngay!',
+      `
+        <div class="sub-ul-list">${sectionsHtml}</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:16px; padding-top:12px; border-top:1px solid var(--border);">
+          <button type="button" class="btn btn-soft btn-xs" id="sub-ul-all"><i class="fa-solid fa-check-double"></i> Mở tất cả</button>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-ghost" id="sub-ul-cancel">Đóng</button>
+            <button type="button" class="btn btn-primary" id="sub-ul-save">
+              <i class="fa-solid fa-floppy-disk"></i> Lưu tiến độ mở bài
+            </button>
+          </div>
+        </div>
+      `
+    );
+
+    const bodyEl = $('modal-body');
+    if (!bodyEl) return;
+    const syncBoolBtn = (btn, val) => {
+      btn.classList.toggle('is-on', !!val);
+      btn.textContent = val ? '🔓 Đang mở' : '🔒 Đang khóa';
+    };
+    const syncRangeChips = (key) => {
+      const set = new Set((cfg[key] || []).map(Number));
+      bodyEl.querySelectorAll(`[data-ul-item^="${key}:"]`).forEach((b) => {
+        const n = Number(b.getAttribute('data-ul-item').split(':')[1]);
+        b.classList.toggle('is-on', set.has(n));
+      });
+    };
+
+    bodyEl.querySelectorAll('[data-ul-bool]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.getAttribute('data-ul-bool');
+        cfg[k] = !cfg[k];
+        syncBoolBtn(btn, cfg[k]);
+      });
+    });
+    bodyEl.querySelectorAll('[data-ul-item]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [k, rawN] = btn.getAttribute('data-ul-item').split(':');
+        const n = Number(rawN);
+        const set = new Set((cfg[k] || []).map(Number));
+        if (set.has(n)) set.delete(n); else set.add(n);
+        cfg[k] = Array.from(set).sort((a, b) => a - b);
+        syncRangeChips(k);
+      });
+    });
+    bodyEl.querySelectorAll('[data-ul-upto]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [k, rawN] = btn.getAttribute('data-ul-upto').split(':');
+        const upto = Number(rawN);
+        cfg[k] = upto <= 0 ? [] : Array.from({ length: upto }, (_, i) => i + 1);
+        syncRangeChips(k);
+        // Nếu mở Practice ở Part 02/03 thì tự mở luôn mục Lý thuyết & Từ vựng của Part đó
+        if (siteId === 'vsteplistening' && (k === 'p2' || k === 'p3') && upto > 0) {
+          const tk = k + 't';
+          cfg[tk] = true;
+          const tb = bodyEl.querySelector(`[data-ul-bool="${tk}"]`);
+          if (tb) syncBoolBtn(tb, true);
+        }
+      });
+    });
+    $('sub-ul-all').addEventListener('click', () => {
+      schema.sections.forEach((sec) => {
+        if (sec.type === 'bool') {
+          cfg[sec.key] = true;
+          const tb = bodyEl.querySelector(`[data-ul-bool="${sec.key}"]`);
+          if (tb) syncBoolBtn(tb, true);
+        } else {
+          cfg[sec.key] = Array.from({ length: sec.count }, (_, i) => i + 1);
+          syncRangeChips(sec.key);
+        }
+      });
+    });
+    $('sub-ul-cancel').addEventListener('click', closeModal);
+    $('sub-ul-save').addEventListener('click', async () => {
+      const saveBtn = $('sub-ul-save');
+      saveBtn.disabled = true;
+      saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu...';
+      try {
+        const res = await apiPost({
+          action: 'save_assignment',
+          key: state.teacher.key,
+          id: `ul_${targetCls}_${siteId}`,
+          classCode: targetCls,
+          level: inferClassLevel(targetCls),
+          title: `UNLOCK_${siteId}`,
+          siteId: UNLOCK_CFG_SITE_ID,
+          siteName: siteId,
+          instructions: JSON.stringify(cfg),
+          dueDate: ''
+        });
+        if (res && res.ok) {
+          state.unlockCfgMap[targetCls + '|' + siteId] = Object.assign({}, cfg);
+          showToast(`Đã lưu tiến độ mở bài ${schema.siteTitle} cho lớp ${targetCls}!`, 'success');
+          closeModal();
+        } else {
+          showToast((res && res.error) || 'Chưa lưu được tiến độ mở bài.', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối: ' + err.message, 'error');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Lưu tiến độ mở bài';
       }
     });
   }
@@ -7514,6 +7731,12 @@
         e.preventDefault();
       });
       $('btn-save-lesson').addEventListener('click', () => handleSaveLessonProgress(false));
+      if ($('btn-lp-quick-unlock')) {
+        $('btn-lp-quick-unlock').addEventListener('click', () => {
+          const cls = ($('lp-class-select') && $('lp-class-select').value) || 'CB219';
+          openSubItemUnlockModal(cls, 'vsteplistening');
+        });
+      }
       $('btn-save-copy-lesson').addEventListener('click', () => handleSaveLessonProgress(true));
       $('btn-cancel-edit-lesson').addEventListener('click', resetLessonForm);
       if ($('lp-hw-site-select')) {
