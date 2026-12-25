@@ -3508,7 +3508,14 @@ html, body {
 }
 
 /* ==================== SUB-ITEM UNLOCK MANAGER ==================== */
-.sub-ul-list { display: flex; flex-direction: column; gap: 10px; max-height: 55vh; overflow-y: auto; }
+.sub-ul-picker-bar {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; margin-bottom: 12px; border-radius: 12px;
+  background: #eef2ff; border: 1px solid #c7d2fe;
+}
+.sub-ul-picker-field { flex: 1; min-width: 220px; }
+.sub-ul-picker-field label { display: block; font-size: 0.74rem; font-weight: 800; color: #3730a3; margin-bottom: 4px; }
+.sub-ul-list { display: flex; flex-direction: column; gap: 10px; max-height: 48vh; overflow-y: auto; }
 .sub-ul-row, .sub-ul-block {
   padding: 11px 13px; border-radius: 12px;
   background: #f8fafc; border: 1px solid #e2e8f0;

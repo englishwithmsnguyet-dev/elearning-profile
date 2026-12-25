@@ -7179,9 +7179,34 @@
   function openSubItemUnlockModal(classCode, siteId) {
     const cls = String(classCode || '').toUpperCase().trim();
     const targetCls = getToeicGroup(cls) ? 'TOEIC' : cls;
-    const schema = SUB_UNLOCK_SCHEMAS[siteId];
-    if (!targetCls || !schema) return;
-    const cfg = getSubUnlockCfg(targetCls, siteId);
+    const lvl = inferClassLevel(targetCls);
+    const availableIds = Object.keys(SUB_UNLOCK_SCHEMAS).filter((sid) => {
+      const m = CATALOG.find(x => x.id === sid);
+      return !m || canStudentAccess(m, lvl);
+    });
+    const activeSiteId = (siteId && SUB_UNLOCK_SCHEMAS[siteId] && availableIds.includes(siteId))
+      ? siteId
+      : (availableIds[0] || Object.keys(SUB_UNLOCK_SCHEMAS)[0]);
+    const schema = SUB_UNLOCK_SCHEMAS[activeSiteId];
+    if (!targetCls || !schema) {
+      showToast(`Chưa có trang web hỗ trợ mở từng bài cho khóa ${lvl}.`, 'info');
+      return;
+    }
+    const cfg = getSubUnlockCfg(targetCls, activeSiteId);
+
+    const pickerHtml = `
+      <div class="sub-ul-picker-bar">
+        <div class="sub-ul-picker-field">
+          <label for="sub-ul-site-pick"><i class="fa-solid fa-globe"></i> Chọn trang web cần mở bài</label>
+          <select id="sub-ul-site-pick" class="form-control sm">
+            ${availableIds.map(sid => `<option value="${esc(sid)}" ${sid === activeSiteId ? 'selected' : ''}>${esc(SUB_UNLOCK_SCHEMAS[sid].siteTitle)}</option>`).join('')}
+          </select>
+        </div>
+        <button type="button" class="btn btn-soft btn-xs" id="sub-ul-open-whole-sites" title="Bật/tắt cả trang web cho lớp này">
+          <i class="fa-solid fa-sliders"></i> Khóa/Mở cả web
+        </button>
+      </div>
+    `;
 
     const sectionsHtml = schema.sections.map((sec) => {
       if (sec.type === 'bool') {
@@ -7215,9 +7240,10 @@
     }).join('');
 
     openModal(
-      `🔓 Mở từng bài – ${schema.siteTitle} (${targetCls})`,
-      'Bấm "Mở tới: ..." để mở nhanh đến đúng bài vừa dạy, hoặc tick lẻ từng Practice. Lưu xong học viên mở lại web là áp dụng ngay!',
+      `🔓 Mở bài / tiến độ – Lớp ${targetCls}`,
+      'Chọn trang web phía trên, rồi bấm "Mở tới: ..." hoặc tick lẻ từng bài. Chỉ cần 1 nút duy nhất cho mọi trang!',
       `
+        ${pickerHtml}
         <div class="sub-ul-list">${sectionsHtml}</div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:16px; padding-top:12px; border-top:1px solid var(--border);">
           <button type="button" class="btn btn-soft btn-xs" id="sub-ul-all"><i class="fa-solid fa-check-double"></i> Mở tất cả</button>
@@ -7233,6 +7259,14 @@
 
     const bodyEl = $('modal-body');
     if (!bodyEl) return;
+    const sitePick = $('sub-ul-site-pick');
+    if (sitePick) {
+      sitePick.addEventListener('change', () => openSubItemUnlockModal(targetCls, sitePick.value));
+    }
+    const wholeSitesBtn = $('sub-ul-open-whole-sites');
+    if (wholeSitesBtn) {
+      wholeSitesBtn.addEventListener('click', () => openClassSitesModal(targetCls));
+    }
     const syncBoolBtn = (btn, val) => {
       btn.classList.toggle('is-on', !!val);
       btn.textContent = val ? '🔓 Đang mở' : '🔒 Đang khóa';
@@ -7269,7 +7303,7 @@
         cfg[k] = upto <= 0 ? [] : Array.from({ length: upto }, (_, i) => i + 1);
         syncRangeChips(k);
         // Nếu mở Practice ở Part 02/03 thì tự mở luôn mục Lý thuyết & Từ vựng của Part đó
-        if (siteId === 'vsteplistening' && (k === 'p2' || k === 'p3') && upto > 0) {
+        if (activeSiteId === 'vsteplistening' && (k === 'p2' || k === 'p3') && upto > 0) {
           const tk = k + 't';
           cfg[tk] = true;
           const tb = bodyEl.querySelector(`[data-ul-bool="${tk}"]`);
@@ -7298,17 +7332,17 @@
         const res = await apiPost({
           action: 'save_assignment',
           key: state.teacher.key,
-          id: `ul_${targetCls}_${siteId}`,
+          id: `ul_${targetCls}_${activeSiteId}`,
           classCode: targetCls,
           level: inferClassLevel(targetCls),
-          title: `UNLOCK_${siteId}`,
+          title: `UNLOCK_${activeSiteId}`,
           siteId: UNLOCK_CFG_SITE_ID,
-          siteName: siteId,
+          siteName: activeSiteId,
           instructions: JSON.stringify(cfg),
           dueDate: ''
         });
         if (res && res.ok) {
-          state.unlockCfgMap[targetCls + '|' + siteId] = Object.assign({}, cfg);
+          state.unlockCfgMap[targetCls + '|' + activeSiteId] = Object.assign({}, cfg);
           showToast(`Đã lưu tiến độ mở bài ${schema.siteTitle} cho lớp ${targetCls}!`, 'success');
           closeModal();
         } else {
@@ -7734,7 +7768,7 @@
       if ($('btn-lp-quick-unlock')) {
         $('btn-lp-quick-unlock').addEventListener('click', () => {
           const cls = ($('lp-class-select') && $('lp-class-select').value) || 'CB219';
-          openSubItemUnlockModal(cls, 'vsteplistening');
+          openSubItemUnlockModal(cls);
         });
       }
       $('btn-save-copy-lesson').addEventListener('click', () => handleSaveLessonProgress(true));
