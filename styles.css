@@ -3538,6 +3538,9 @@ html, body {
 .sub-ul-chip.is-on, .sub-ul-toggle.is-on {
   border-color: #10b981; background: #ecfdf5; color: #047857;
 }
+.sub-ul-chip.is-selected {
+  border-color: #059669; background: #10b981; color: #fff;
+}
 
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 1024px) {

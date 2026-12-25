@@ -157,6 +157,56 @@
         { key: 'p3', label: 'PART 03 • Practice (01–05)', type: 'range', count: 5 },
         { key: 'mock', label: 'LISTENING MOCK TEST', type: 'bool' }
       ]
+    },
+    vstepreadingskills: {
+      siteTitle: 'VSTEP READING',
+      sections: [
+        {
+          key: 'lvl',
+          label: 'Mở khóa đến phần',
+          type: 'level',
+          options: [
+            { val: 0, text: 'Khóa hết' },
+            { val: 0.5, text: 'Skim/Scan (LT)' },
+            { val: 0.8, text: 'Skim/Scan (TH)' },
+            { val: 1, text: 'Dạng 01' },
+            { val: 2, text: 'Dạng 02' },
+            { val: 3, text: 'Dạng 03' },
+            { val: 4, text: 'Dạng 04' },
+            { val: 5, text: 'Dạng 05' },
+            { val: 6, text: 'Dạng 06' },
+            { val: 7, text: 'Dạng 07' },
+            { val: 8, text: 'Dạng 08' },
+            { val: 9, text: 'Reading P01' },
+            { val: 10, text: 'Reading P02' },
+            { val: 11, text: 'Reading P03' },
+            { val: 12, text: 'Reading P04' },
+            { val: 13, text: 'Mock Test' },
+            { val: 99, text: 'Mở tất cả' }
+          ]
+        }
+      ]
+    },
+    vstepbasicwriting: {
+      siteTitle: 'VSTEP WRITING – KIẾN THỨC VIẾT CÂU CƠ BẢN',
+      sections: [
+        {
+          key: 'topics',
+          label: 'Chủ điểm được mở (Chương 1 & Chương 2)',
+          type: 'tags',
+          items: [
+            { id: 'components', label: 'C1 • Thành phần câu' },
+            { id: 'structures', label: 'C1 • Cấu trúc câu' },
+            { id: 'nouns', label: 'C2 • Danh từ' },
+            { id: 'pronouns', label: 'C2 • Đại từ' },
+            { id: 'verbs', label: 'C2 • Động từ' },
+            { id: 'adjectives', label: 'C2 • Tính từ' },
+            { id: 'adverbs', label: 'C2 • Trạng từ' },
+            { id: 'prepositions', label: 'C2 • Giới từ' },
+            { id: 'conjunctions', label: 'C2 • Từ nối' }
+          ]
+        }
+      ]
     }
   };
   const HW_ARCHIVE_STORAGE_KEY = 'elearning_hw_archive_v1';
@@ -250,6 +300,20 @@
         return { p1t: true, p1v: true, p1: [1, 2, 3, 4], p2t: true, p2: [1, 2, 3, 4, 5, 6, 7, 8], p3t: false, p3: [], mock: false };
       }
       return { p1t: true, p1v: true, p1: [1, 2, 3, 4], p2t: false, p2: [], p3t: false, p3: [], mock: false };
+    }
+    if (siteId === 'vstepreadingskills') {
+      if (['CB210', 'CB206'].includes(cls)) return { lvl: 99 };
+      if (['CB211', 'ONB103'].includes(cls)) return { lvl: 13 };
+      if (['B212', 'CB213'].includes(cls)) return { lvl: 12 };
+      if (cls === 'CB219') return { lvl: 7 };
+      if (cls === 'CB220') return { lvl: 3 };
+      return { lvl: 0.5 };
+    }
+    if (siteId === 'vstepbasicwriting') {
+      const allTopics = ['components', 'structures', 'nouns', 'pronouns', 'verbs', 'adjectives', 'adverbs', 'prepositions', 'conjunctions'];
+      if (['CB206', 'CB211', 'CB210', 'CB212', 'CB213', 'CB219', 'ONB103', 'B212'].includes(cls)) return { topics: allTopics };
+      if (cls === 'CB220') return { topics: ['components', 'structures', 'nouns', 'pronouns', 'verbs'] };
+      return { topics: ['components', 'structures'] };
     }
     return {};
   }
@@ -7220,6 +7284,39 @@
           </div>
         `;
       }
+      if (sec.type === 'level') {
+        const curLvl = Number(cfg[sec.key]);
+        const opts = sec.options.map((o) =>
+          `<button type="button" class="sub-ul-chip ${curLvl === o.val ? 'is-on is-selected' : (curLvl > o.val && o.val > 0 ? 'is-on' : '')}" data-ul-level="${esc(sec.key)}:${o.val}">${esc(o.text)}</button>`
+        ).join('');
+        return `
+          <div class="sub-ul-block">
+            <div class="sub-ul-head">
+              <span class="sub-ul-label">${esc(sec.label)}</span>
+              <span class="sub-ul-qlabel">Bấm vào mốc cuối cùng muốn mở (mọi mục trước đó tự mở theo)</span>
+            </div>
+            <div class="sub-ul-chips">${opts}</div>
+          </div>
+        `;
+      }
+      if (sec.type === 'tags') {
+        const curSet = new Set(Array.isArray(cfg[sec.key]) ? cfg[sec.key] : []);
+        const chips = sec.items.map((it) =>
+          `<button type="button" class="sub-ul-chip ${curSet.has(it.id) ? 'is-on' : ''}" data-ul-tag="${esc(sec.key)}:${esc(it.id)}">${esc(it.label)}</button>`
+        ).join('');
+        return `
+          <div class="sub-ul-block">
+            <div class="sub-ul-head">
+              <span class="sub-ul-label">${esc(sec.label)}</span>
+              <div class="sub-ul-quick">
+                <button type="button" class="sub-ul-qbtn" data-ul-tags-none="${esc(sec.key)}">Khóa hết</button>
+                <button type="button" class="sub-ul-qbtn" data-ul-tags-all="${esc(sec.key)}">Mở hết</button>
+              </div>
+            </div>
+            <div class="sub-ul-chips">${chips}</div>
+          </div>
+        `;
+      }
       const curArr = Array.isArray(cfg[sec.key]) ? cfg[sec.key].map(Number) : [];
       const curSet = new Set(curArr);
       const quickBtns = [0].concat(Array.from({ length: sec.count }, (_, i) => i + 1)).map((n) =>
@@ -7311,12 +7408,66 @@
         }
       });
     });
+    bodyEl.querySelectorAll('[data-ul-level]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [k, rawV] = btn.getAttribute('data-ul-level').split(':');
+        const val = Number(rawV);
+        cfg[k] = val;
+        bodyEl.querySelectorAll(`[data-ul-level^="${k}:"]`).forEach((b) => {
+          const bv = Number(b.getAttribute('data-ul-level').split(':')[1]);
+          b.classList.toggle('is-selected', bv === val);
+          b.classList.toggle('is-on', bv === val || (val > bv && bv > 0));
+        });
+      });
+    });
+    const syncTagChips = (k) => {
+      const set = new Set(Array.isArray(cfg[k]) ? cfg[k] : []);
+      bodyEl.querySelectorAll(`[data-ul-tag^="${k}:"]`).forEach((b) => {
+        const id = b.getAttribute('data-ul-tag').split(':')[1];
+        b.classList.toggle('is-on', set.has(id));
+      });
+    };
+    bodyEl.querySelectorAll('[data-ul-tag]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [k, id] = btn.getAttribute('data-ul-tag').split(':');
+        const set = new Set(Array.isArray(cfg[k]) ? cfg[k] : []);
+        if (set.has(id)) set.delete(id); else set.add(id);
+        cfg[k] = Array.from(set);
+        syncTagChips(k);
+      });
+    });
+    bodyEl.querySelectorAll('[data-ul-tags-none]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.getAttribute('data-ul-tags-none');
+        cfg[k] = [];
+        syncTagChips(k);
+      });
+    });
+    bodyEl.querySelectorAll('[data-ul-tags-all]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.getAttribute('data-ul-tags-all');
+        const sec = schema.sections.find(s => s.key === k);
+        cfg[k] = sec ? sec.items.map(it => it.id) : [];
+        syncTagChips(k);
+      });
+    });
     $('sub-ul-all').addEventListener('click', () => {
       schema.sections.forEach((sec) => {
         if (sec.type === 'bool') {
           cfg[sec.key] = true;
           const tb = bodyEl.querySelector(`[data-ul-bool="${sec.key}"]`);
           if (tb) syncBoolBtn(tb, true);
+        } else if (sec.type === 'level') {
+          const maxV = Math.max(...sec.options.map(o => o.val));
+          cfg[sec.key] = maxV;
+          bodyEl.querySelectorAll(`[data-ul-level^="${sec.key}:"]`).forEach((b) => {
+            const bv = Number(b.getAttribute('data-ul-level').split(':')[1]);
+            b.classList.toggle('is-selected', bv === maxV);
+            b.classList.toggle('is-on', bv > 0);
+          });
+        } else if (sec.type === 'tags') {
+          cfg[sec.key] = sec.items.map(it => it.id);
+          syncTagChips(sec.key);
         } else {
           cfg[sec.key] = Array.from({ length: sec.count }, (_, i) => i + 1);
           syncRangeChips(sec.key);
