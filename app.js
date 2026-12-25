@@ -207,6 +207,80 @@
           ]
         }
       ]
+    },
+    speakingpart2b1: {
+      siteTitle: 'SPEAKING PART 02 (B1)',
+      sections: [
+        {
+          key: 'groups',
+          label: '9 Nhóm tình huống',
+          type: 'tags',
+          items: [
+            { id: 'group-gift', label: 'N01 • Chọn quà tặng' },
+            { id: 'group-activity', label: 'N02 • Chọn hoạt động' },
+            { id: 'group-location', label: 'N03 • Chọn địa điểm' },
+            { id: 'group-transport', label: 'N04 • Chọn phương tiện' },
+            { id: 'group-career', label: 'N05 • Chọn nghề nghiệp' },
+            { id: 'group-factor', label: 'N06 • Chọn yếu tố' },
+            { id: 'group-solution', label: 'N07 • Chọn giải pháp' },
+            { id: 'group-form', label: 'N08 • Chọn hình thức' },
+            { id: 'group-other', label: 'N09 • Đề khó khác' }
+          ]
+        },
+        { key: 'practiceAll', label: 'Mở toàn bộ tab Thực hành trong các nhóm đã mở', type: 'bool' }
+      ]
+    },
+    speakingpart2b2: {
+      siteTitle: 'SPEAKING PART 02 (B2)',
+      sections: [
+        {
+          key: 'groups',
+          label: '9 Nhóm tình huống (B2)',
+          type: 'tags',
+          items: [
+            { id: 'group-gift', label: 'N01 • Chọn quà tặng' },
+            { id: 'group-activity', label: 'N02 • Chọn hoạt động' },
+            { id: 'group-location', label: 'N03 • Chọn địa điểm' },
+            { id: 'group-transport', label: 'N04 • Chọn phương tiện' },
+            { id: 'group-career', label: 'N05 • Chọn nghề nghiệp' },
+            { id: 'group-factor', label: 'N06 • Chọn yếu tố' },
+            { id: 'group-solution', label: 'N07 • Chọn giải pháp' },
+            { id: 'group-form', label: 'N08 • Chọn hình thức' },
+            { id: 'group-other', label: 'N09 • Đề khó khác' }
+          ]
+        }
+      ]
+    },
+    speakingpart3b2: {
+      siteTitle: 'SPEAKING PART 03 (B2)',
+      sections: [
+        {
+          key: 'groups',
+          label: '6 Nhóm dạng đề (B2)',
+          type: 'tags',
+          items: [
+            { id: 'group-benefits', label: 'N01 • Lợi ích' },
+            { id: 'group-drawbacks', label: 'N02 • Bất lợi' },
+            { id: 'group-causes', label: 'N03 • Nguyên nhân' },
+            { id: 'group-ways', label: 'N04 • Cách thức' },
+            { id: 'group-qualities', label: 'N05 • Đặc điểm / Phẩm chất' },
+            { id: 'group-factors', label: 'N06 • Yếu tố cân nhắc' }
+          ]
+        }
+      ]
+    },
+    vstepreadingmocktests: {
+      siteTitle: 'READING MOCK TESTS',
+      sections: [
+        { key: 'tests', label: 'Bộ đề thi thử (Đề 01–33)', type: 'range', count: 33 }
+      ]
+    },
+    toeiclistening: {
+      siteTitle: 'TOEIC LISTENING',
+      perToeicGroup: true,
+      sections: [
+        { key: 'parts', label: 'Mở khóa PART (01–04)', type: 'range', count: 4 }
+      ]
     }
   };
   const HW_ARCHIVE_STORAGE_KEY = 'elearning_hw_archive_v1';
@@ -315,16 +389,39 @@
       if (cls === 'CB220') return { topics: ['components', 'structures', 'nouns', 'pronouns', 'verbs'] };
       return { topics: ['components', 'structures'] };
     }
+    if (siteId === 'speakingpart2b1') {
+      const allG = ['group-gift', 'group-activity', 'group-location', 'group-transport', 'group-career', 'group-factor', 'group-solution', 'group-form', 'group-other'];
+      if (['CB210', 'CB211', 'ONB103', 'CB213'].includes(cls)) return { groups: allG, practiceAll: true };
+      if (cls === 'CB219') return { groups: ['group-gift', 'group-activity'], practiceAll: false };
+      if (cls === 'CB220') return { groups: ['group-gift'], practiceAll: false };
+      return { groups: ['group-gift'], practiceAll: false };
+    }
+    if (siteId === 'speakingpart2b2') {
+      return { groups: ['group-gift', 'group-activity', 'group-location', 'group-transport', 'group-career', 'group-factor', 'group-solution', 'group-form', 'group-other'] };
+    }
+    if (siteId === 'speakingpart3b2') {
+      return { groups: ['group-benefits', 'group-drawbacks', 'group-causes', 'group-ways', 'group-qualities', 'group-factors'] };
+    }
+    if (siteId === 'vstepreadingmocktests') {
+      if (cls === 'B212') return { tests: [1] };
+      return { tests: Array.from({ length: 33 }, (_, i) => i + 1) };
+    }
+    if (siteId === 'toeiclistening') {
+      if (cls === 'TOEIC-G1') return { parts: [1, 2, 3] };
+      if (cls === 'TOEIC-G2') return { parts: [1, 2] };
+      return { parts: [1] };
+    }
     return {};
   }
 
   function parseUnlockCfgRecord(raw) {
-    const cls = String(raw && raw.classCode || '').toUpperCase().trim();
+    const rawCls = String(raw && raw.classCode || '').toUpperCase().trim();
     const sid = String(raw && raw.siteName || '').trim();
     let cfg = null;
     try { cfg = JSON.parse(String(raw && raw.instructions || '{}')); } catch (_) { cfg = null; }
-    if (!cls || !sid || !cfg || typeof cfg !== 'object') return null;
-    return { classCode: cls, siteId: sid, cfg };
+    if (!rawCls || !sid || !cfg || typeof cfg !== 'object') return null;
+    const keyCls = (cfg.g && getToeicGroup(cfg.g)) ? String(cfg.g).toUpperCase().trim() : rawCls;
+    return { classCode: keyCls, siteId: sid, cfg };
   }
 
   function getSubUnlockCfg(classCode, siteId) {
@@ -7242,8 +7339,9 @@
 
   function openSubItemUnlockModal(classCode, siteId) {
     const cls = String(classCode || '').toUpperCase().trim();
-    const targetCls = getToeicGroup(cls) ? 'TOEIC' : cls;
-    const lvl = inferClassLevel(targetCls);
+    const isToeicGrp = !!getToeicGroup(cls);
+    const sheetCls = isToeicGrp ? 'TOEIC' : cls;
+    const lvl = inferClassLevel(cls);
     const availableIds = Object.keys(SUB_UNLOCK_SCHEMAS).filter((sid) => {
       const m = CATALOG.find(x => x.id === sid);
       return !m || canStudentAccess(m, lvl);
@@ -7252,10 +7350,12 @@
       ? siteId
       : (availableIds[0] || Object.keys(SUB_UNLOCK_SCHEMAS)[0]);
     const schema = SUB_UNLOCK_SCHEMAS[activeSiteId];
-    if (!targetCls || !schema) {
+    if (!cls || !schema) {
       showToast(`Chưa có trang web hỗ trợ mở từng bài cho khóa ${lvl}.`, 'info');
       return;
     }
+    const targetCls = (isToeicGrp && schema.perToeicGroup) ? cls : sheetCls;
+    const displayCls = formatDisplayClassLabel(targetCls);
     const cfg = getSubUnlockCfg(targetCls, activeSiteId);
 
     const pickerHtml = `
@@ -7319,9 +7419,13 @@
       }
       const curArr = Array.isArray(cfg[sec.key]) ? cfg[sec.key].map(Number) : [];
       const curSet = new Set(curArr);
-      const quickBtns = [0].concat(Array.from({ length: sec.count }, (_, i) => i + 1)).map((n) =>
-        `<button type="button" class="sub-ul-qbtn" data-ul-upto="${esc(sec.key)}:${n}">${n === 0 ? 'Khóa' : (n === sec.count ? 'Hết' : n)}</button>`
-      ).join('');
+      const quickBtns = sec.count <= 12
+        ? [0].concat(Array.from({ length: sec.count }, (_, i) => i + 1)).map((n) =>
+            `<button type="button" class="sub-ul-qbtn" data-ul-upto="${esc(sec.key)}:${n}">${n === 0 ? 'Khóa' : (n === sec.count ? 'Hết' : n)}</button>`
+          ).join('')
+        : [0, 1, 3, 5, 10, 15, 20, sec.count].filter((v, idx, arr) => v <= sec.count && arr.indexOf(v) === idx).map((n) =>
+            `<button type="button" class="sub-ul-qbtn" data-ul-upto="${esc(sec.key)}:${n}">${n === 0 ? 'Khóa' : (n === sec.count ? 'Hết' : n)}</button>`
+          ).join('');
       const chips = Array.from({ length: sec.count }, (_, i) => i + 1).map((n) =>
         `<button type="button" class="sub-ul-chip ${curSet.has(n) ? 'is-on' : ''}" data-ul-item="${esc(sec.key)}:${n}">${String(n).padStart(2, '0')}</button>`
       ).join('');
@@ -7337,7 +7441,7 @@
     }).join('');
 
     openModal(
-      `🔓 Mở bài / tiến độ – Lớp ${targetCls}`,
+      `🔓 Mở bài / tiến độ – ${displayCls}`,
       'Chọn trang web phía trên, rồi bấm "Mở tới: ..." hoặc tick lẻ từng bài. Chỉ cần 1 nút duy nhất cho mọi trang!',
       `
         ${pickerHtml}
@@ -7358,7 +7462,7 @@
     if (!bodyEl) return;
     const sitePick = $('sub-ul-site-pick');
     if (sitePick) {
-      sitePick.addEventListener('change', () => openSubItemUnlockModal(targetCls, sitePick.value));
+      sitePick.addEventListener('change', () => openSubItemUnlockModal(cls, sitePick.value));
     }
     const wholeSitesBtn = $('sub-ul-open-whole-sites');
     if (wholeSitesBtn) {
@@ -7480,21 +7584,23 @@
       saveBtn.disabled = true;
       saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu...';
       try {
+        const saveCfg = Object.assign({}, cfg);
+        if (isToeicGrp && schema.perToeicGroup) saveCfg.g = targetCls;
         const res = await apiPost({
           action: 'save_assignment',
           key: state.teacher.key,
           id: `ul_${targetCls}_${activeSiteId}`,
-          classCode: targetCls,
-          level: inferClassLevel(targetCls),
-          title: `UNLOCK_${activeSiteId}`,
+          classCode: sheetCls,
+          level: inferClassLevel(sheetCls),
+          title: `UNLOCK_${activeSiteId}_${targetCls}`,
           siteId: UNLOCK_CFG_SITE_ID,
           siteName: activeSiteId,
-          instructions: JSON.stringify(cfg),
+          instructions: JSON.stringify(saveCfg),
           dueDate: ''
         });
         if (res && res.ok) {
-          state.unlockCfgMap[targetCls + '|' + activeSiteId] = Object.assign({}, cfg);
-          showToast(`Đã lưu tiến độ mở bài ${schema.siteTitle} cho lớp ${targetCls}!`, 'success');
+          state.unlockCfgMap[targetCls + '|' + activeSiteId] = Object.assign({}, saveCfg);
+          showToast(`Đã lưu tiến độ mở bài ${schema.siteTitle} cho ${displayCls}!`, 'success');
           closeModal();
         } else {
           showToast((res && res.error) || 'Chưa lưu được tiến độ mở bài.', 'error');
