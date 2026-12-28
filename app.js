@@ -1211,7 +1211,7 @@
     { key: 'tinh_tu', kws: ['tinh tu', 'adjective'] },
     { key: 'trang_tu', kws: ['trang tu', 'adverb'] },
     { key: 'gioi_tu', kws: ['gioi tu', 'preposition'] },
-    { key: 'lien_tu', kws: ['lien tu', 'conjunction'] },
+    { key: 'lien_tu', kws: ['lien tu', 'tu noi', 'conjunction', 'connector', 'transition'] },
     { key: 'mao_tu', kws: ['mao tu', 'article'] },
     { key: 'bi_dong', kws: ['bi dong', 'passive'] },
     { key: 'quan_he', kws: ['menh de quan he', 'relative clause', 'relative'] },
@@ -1612,15 +1612,16 @@
         const t = parseFlexibleTsMs(l.lastSeen || l.startTime);
         if (minMs && t && t < minMs) return false;
         if (targetG.length > 0) {
-          const foundG = detectGrammarTopics(l.content);
+          const foundG = detectGrammarTopics((l.content || '') + ' ' + (l.result || ''));
           const targetKeys = new Set(targetG.map(g => g.key));
-          if (foundG.length > 0 && !foundG.some(f => targetKeys.has(f.key))) return false;
+          if (!foundG.some(f => targetKeys.has(f.key))) return false;
         }
         return true;
       });
       const mins = Math.round(relevantLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
 
       if (matchedPreset && matchedPreset.requireAll && Array.isArray(matchedPreset.match) && matchedPreset.match.length > 1) {
+        const reqCount = matchedPreset.match.length;
         const doneReq = matchedPreset.match.filter((m) => {
           const mn = cleanNorm(m);
           return mn && (
@@ -1628,18 +1629,19 @@
             || gradedResultLogs.some((l) => cleanNorm(l.result).includes(mn))
           );
         });
-        if (doneReq.length >= matchedPreset.match.length) {
+        if (doneReq.length >= reqCount) {
           return {
             status: 'done',
             minutes: mins,
             submissionsCount: doneReq.length,
+            requiredCount: reqCount,
             lastSeen: (matchedSubs[0] && matchedSubs[0].time) || (gradedResultLogs[0] && gradedResultLogs[0].lastSeen) || ''
           };
         }
         if (doneReq.length > 0 || relevantLogs.length > 0 || mins > 0) {
-          return { status: 'in_progress', minutes: mins, submissionsCount: doneReq.length, lastSeen: (matchedSubs[0] && matchedSubs[0].time) || '' };
+          return { status: 'in_progress', minutes: mins, submissionsCount: doneReq.length, requiredCount: reqCount, lastSeen: (matchedSubs[0] && matchedSubs[0].time) || '' };
         }
-        return { status: 'pending', minutes: 0, submissionsCount: 0, lastSeen: '' };
+        return { status: 'pending', minutes: 0, submissionsCount: 0, requiredCount: reqCount, lastSeen: '' };
       }
 
       if (matchedSubs.length > 0 || gradedResultLogs.length > 0) {
@@ -1716,19 +1718,21 @@
         const doneSet = new Set();
         matchedSubs.forEach((sub) => extractPNums(sub.topic).forEach((n) => doneSet.add(n)));
         const reqLogs = matchedPracticeLogs.filter((l) => {
-          const nums = extractPNums(l.content);
+          const segs = String(l.content || '').split(/\s*[→>]\s*/).filter((seg) => readingKeyMatch(seg));
+          const nums = new Set();
+          segs.forEach((seg) => extractPNums(seg).forEach((n) => nums.add(n)));
           nums.forEach((n) => doneSet.add(n));
           return reqNums.some((n) => nums.has(n));
         });
         const mins = Math.round(reqLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
         const doneCount = reqNums.filter((n) => doneSet.has(n)).length;
         if (doneCount >= reqNums.length) {
-          return { status: 'done', minutes: mins, submissionsCount: doneCount, lastSeen: (matchedSubs[0] && matchedSubs[0].time) || '' };
+          return { status: 'done', minutes: mins, submissionsCount: doneCount, requiredCount: reqNums.length, lastSeen: (matchedSubs[0] && matchedSubs[0].time) || '' };
         }
         if (doneCount > 0) {
-          return { status: 'in_progress', minutes: mins, submissionsCount: doneCount, lastSeen: (matchedSubs[0] && matchedSubs[0].time) || '' };
+          return { status: 'in_progress', minutes: mins, submissionsCount: doneCount, requiredCount: reqNums.length, lastSeen: (matchedSubs[0] && matchedSubs[0].time) || '' };
         }
-        return { status: 'pending', minutes: 0, submissionsCount: 0, lastSeen: '' };
+        return { status: 'pending', minutes: 0, submissionsCount: 0, requiredCount: reqNums.length, lastSeen: '' };
       }
 
       const mins = Math.round(matchedPracticeLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
@@ -2972,7 +2976,7 @@
             <div class="hw-footer">
               <div class="hw-meta">
                 <span><i class="fa-regular fa-calendar"></i> Hạn: <strong>${esc(a.dueDate || 'Trong tuần')}</strong></span>
-                <span><i class="fa-regular fa-clock"></i> Đã học: <strong>${pr.minutes || 0} phút</strong>${pr.submissionsCount ? ` • ${pr.submissionsCount} bài nộp` : ''}</span>
+                <span><i class="fa-regular fa-clock"></i> Đã học: <strong>${pr.minutes || 0} phút</strong>${(pr.submissionsCount || pr.requiredCount > 1) ? ` • ${pr.requiredCount > 1 ? `${pr.submissionsCount || 0}/${pr.requiredCount}` : pr.submissionsCount} bài nộp` : ''}</span>
               </div>
               ${canOpen ? `
                 <button type="button" class="btn btn-primary btn-sm" data-launch-mod="${esc(mod.id)}">
@@ -5009,7 +5013,8 @@
           classCode: st.classCode,
           status: ev.status,
           minutes: ev.minutes || 0,
-          submissionsCount: ev.submissionsCount || 0
+          submissionsCount: ev.submissionsCount || 0,
+          requiredCount: ev.requiredCount || 0
         };
         if (ev.status === 'done') doneList.push(item);
         else if (ev.status === 'in_progress') inProgressList.push(item);
@@ -6779,7 +6784,12 @@
           ${dList.length ? `<div style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#065f46;">✅ Đã hoàn thành (${a.doneCount}):</div>
             <div class="tc-hw-student-chips">${dList.map(x => `<span class="st-chip done">${esc(x.studentName)}${x.minutes > 0 ? ` (${x.minutes}p)` : (String(x.studentName || '').startsWith('+') ? '' : ' (Đã nộp)')}</span>`).join('')}</div>` : ''}
           ${iList.length ? `<div style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#92400e;">⏳ Đang làm (${a.inProgressCount}):</div>
-            <div class="tc-hw-student-chips">${iList.map(x => `<span class="st-chip in_progress">${esc(x.studentName)}${x.minutes > 0 ? ` (${x.minutes}p)` : ''}</span>`).join('')}</div>` : ''}
+            <div class="tc-hw-student-chips">${iList.map(x => {
+              const meta = [];
+              if (x.requiredCount > 1) meta.push(`${x.submissionsCount || 0}/${x.requiredCount} bài`);
+              if (x.minutes > 0) meta.push(`${x.minutes}p`);
+              return `<span class="st-chip in_progress">${esc(x.studentName)}${meta.length ? ` (${meta.join(' • ')})` : ''}</span>`;
+            }).join('')}</div>` : ''}
           ${pList.length ? `<div style="margin-top:8px; font-size:0.78rem; font-weight:700; color:#9f1239;">🔴 Chưa làm (${a.pendingCount}):</div>
             <div class="tc-hw-student-chips">${pList.map(x => `<span class="st-chip pending">${esc(x.studentName)}</span>`).join('')}</div>` : ''}
         </details>
@@ -6864,8 +6874,8 @@
             inProgressCount: a.inProgressCount || 0,
             pendingCount: a.pendingCount || 0,
             totalTargets: a.totalTargets || 0,
-            doneList: (a.doneList || []).map(x => ({ studentName: x.studentName, minutes: x.minutes || 0, submissionsCount: x.submissionsCount || 0 })),
-            inProgressList: (a.inProgressList || []).map(x => ({ studentName: x.studentName, minutes: x.minutes || 0, submissionsCount: x.submissionsCount || 0 })),
+            doneList: (a.doneList || []).map(x => ({ studentName: x.studentName, minutes: x.minutes || 0, submissionsCount: x.submissionsCount || 0, requiredCount: x.requiredCount || 0 })),
+            inProgressList: (a.inProgressList || []).map(x => ({ studentName: x.studentName, minutes: x.minutes || 0, submissionsCount: x.submissionsCount || 0, requiredCount: x.requiredCount || 0 })),
             pendingList: (a.pendingList || []).map(x => ({ studentName: x.studentName, minutes: 0, submissionsCount: 0 }))
           };
 
