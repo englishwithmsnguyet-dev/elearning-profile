@@ -2867,6 +2867,7 @@
           writeStudentSSO(state.student);
         }
         renderStudentDashboard();
+        renderStudentCatalog();
         loadStudentCloudProgress(state.student);
       } else if (res && res.code === 'AUTH_INVALID') {
         showToast(res.error || 'Phiên đăng nhập đã hết hạn.', 'error');
@@ -7345,6 +7346,10 @@
           allowedSites: allowedVal
         });
         if (res && res.ok) {
+          // Cập nhật ngay state cục bộ phòng trường hợp loadTeacherDashboardData bị bỏ qua khi đang đồng bộ nền
+          cls.allowedSites = res.allowedSites || allowedVal;
+          if (res.updatedAt) cls.updatedAt = res.updatedAt;
+          renderTeacherClassPasswords();
           showToast(`Đã lưu quyền mở ${checkedIds.length}/${chks.length} web cho lớp ${classCode}!`, 'success');
           closeModal();
           await loadTeacherDashboardData();
