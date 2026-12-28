@@ -251,6 +251,24 @@
         }
       ]
     },
+    speakingpart3b1: {
+      siteTitle: 'SPEAKING PART 03 (B1)',
+      sections: [
+        {
+          key: 'groups',
+          label: '6 Nhóm dạng đề (B1)',
+          type: 'tags',
+          items: [
+            { id: 'group-benefits', label: 'N01 • Lợi ích' },
+            { id: 'group-drawbacks', label: 'N02 • Bất lợi' },
+            { id: 'group-causes', label: 'N03 • Nguyên nhân' },
+            { id: 'group-ways', label: 'N04 • Cách thức' },
+            { id: 'group-qualities', label: 'N05 • Đặc điểm / Phẩm chất' },
+            { id: 'group-factors', label: 'N06 • Yếu tố cân nhắc' }
+          ]
+        }
+      ]
+    },
     speakingpart3b2: {
       siteTitle: 'SPEAKING PART 03 (B2)',
       sections: [
@@ -406,6 +424,10 @@
     }
     if (siteId === 'speakingpart2b2') {
       return { groups: ['group-gift', 'group-activity', 'group-location', 'group-transport', 'group-career', 'group-factor', 'group-solution', 'group-form', 'group-other'] };
+    }
+    if (siteId === 'speakingpart3b1') {
+      if (cls === 'CB219' || cls === 'CB220') return { groups: ['group-benefits'] };
+      return { groups: ['group-benefits', 'group-drawbacks', 'group-causes', 'group-ways', 'group-qualities', 'group-factors'] };
     }
     if (siteId === 'speakingpart3b2') {
       return { groups: ['group-benefits', 'group-drawbacks', 'group-causes', 'group-ways', 'group-qualities', 'group-factors'] };
