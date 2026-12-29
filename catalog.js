@@ -425,6 +425,17 @@ window.LEARNING_CATALOG = [
     storageKeys: ['pair:vstep_student_name|vstep_student_class']
   },
   {
+    id: 'toeicgrammar',
+    siteName: 'TOEIC GRAMMAR',
+    title: 'TOEIC GRAMMAR – PART 5 & 6',
+    subtitle: 'Luyện trọn 14 chủ điểm ngữ pháp TOEIC với 2.800 câu trắc nghiệm, có giải thích tiếng Việt và dịch nghĩa chi tiết từng câu.',
+    skill: 'reading',
+    level: 'TOEIC',
+    url: 'https://englishwithmsnguyet-dev.github.io/toeicgrammar/',
+    tags: ['toeic', 'grammar', 'ngu phap', 'part 5', 'part 6', 'tu loai', 'collocations', 'toeic grammar'],
+    storageKeys: []
+  },
+  {
     id: 'toeicreadingpart5',
     siteName: 'TOEIC READING PART 5',
     title: 'TOEIC READING',

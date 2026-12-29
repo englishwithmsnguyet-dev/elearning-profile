@@ -183,6 +183,22 @@ window.EXERCISE_PRESETS = {
     { group: 'PART 07 • Reading Comprehension', title: 'PART 07 – NỘI DUNG KIẾN THỨC', match: ['PART 07 - NỘI DUNG KIẾN THỨC', 'PART 7 - NỘI DUNG KIẾN THỨC'] },
     { group: 'PART 07 • Reading Comprehension', title: 'PART 07 – LUYỆN TẬP', match: ['PART 07 - LUYỆN TẬP', 'PART 7 - LUYỆN TẬP', 'PART 7'] }
   ],
+  toeicgrammar: [
+    { group: 'Chặng 1 • Nền tảng cụm danh từ', title: 'CHỦ ĐIỂM 01: TỪ LOẠI (WORD FORMS)', match: ['TỪ LOẠI', 'WORD FORMS'] },
+    { group: 'Chặng 1 • Nền tảng cụm danh từ', title: 'CHỦ ĐIỂM 02: ĐẠI TỪ (PRONOUNS)', match: ['ĐẠI TỪ', 'PRONOUNS'] },
+    { group: 'Chặng 1 • Nền tảng cụm danh từ', title: 'CHỦ ĐIỂM 03: TỪ HẠN ĐỊNH & TỪ CHỈ SỐ LƯỢNG', match: ['TỪ HẠN ĐỊNH', 'DETERMINERS'] },
+    { group: 'Chặng 2 • Trục động từ', title: 'CHỦ ĐIỂM 04: CÁC THÌ (VERB TENSES)', match: ['CÁC THÌ', 'VERB TENSES'] },
+    { group: 'Chặng 2 • Trục động từ', title: 'CHỦ ĐIỂM 05: SỰ HÒA HỢP CHỦ NGỮ – ĐỘNG TỪ', match: ['HÒA HỢP', 'AGREEMENT'] },
+    { group: 'Chặng 2 • Trục động từ', title: 'CHỦ ĐIỂM 06: CÂU BỊ ĐỘNG (PASSIVE VOICE)', match: ['BỊ ĐỘNG', 'PASSIVE'] },
+    { group: 'Chặng 2 • Trục động từ', title: 'CHỦ ĐIỂM 07: DANH ĐỘNG TỪ & ĐỘNG TỪ NGUYÊN MẪU', match: ['GERUNDS', 'INFINITIVES', 'DANH ĐỘNG TỪ'] },
+    { group: 'Chặng 2 • Trục động từ', title: 'CHỦ ĐIỂM 08: PHÂN TỪ & RÚT GỌN MỆNH ĐỀ', match: ['PHÂN TỪ', 'PARTICIPLES'] },
+    { group: 'Chặng 3 • Liên kết & cấu trúc câu', title: 'CHỦ ĐIỂM 09: GIỚI TỪ (PREPOSITIONS)', match: ['GIỚI TỪ', 'PREPOSITIONS'] },
+    { group: 'Chặng 3 • Liên kết & cấu trúc câu', title: 'CHỦ ĐIỂM 10: LIÊN TỪ & TRẠNG TỪ LIÊN KẾT', match: ['LIÊN TỪ', 'CONJUNCTIONS', 'TRANSITIONS'] },
+    { group: 'Chặng 3 • Liên kết & cấu trúc câu', title: 'CHỦ ĐIỂM 11: MỆNH ĐỀ QUAN HỆ (RELATIVE CLAUSES)', match: ['MỆNH ĐỀ QUAN HỆ', 'RELATIVE CLAUSES'] },
+    { group: 'Chặng 3 • Liên kết & cấu trúc câu', title: 'CHỦ ĐIỂM 12: SO SÁNH (COMPARISONS)', match: ['SO SÁNH', 'COMPARISONS'] },
+    { group: 'Chặng 3 • Liên kết & cấu trúc câu', title: 'CHỦ ĐIỂM 13: CÂU ĐIỀU KIỆN & CÂU GIẢ ĐỊNH', match: ['ĐIỀU KIỆN', 'CONDITIONALS', 'SUBJUNCTIVE'] },
+    { group: 'Chặng 4 • Nghĩa & Collocation', title: 'CHỦ ĐIỂM 14: LỰA CHỌN TỪ VỰNG (WORD CHOICE)', match: ['LỰA CHỌN TỪ VỰNG', 'WORD CHOICE', 'COLLOCATIONS'] }
+  ],
   toeicspeaking: [
     { group: 'TOEIC Speaking', title: 'PART 01 (Q1–Q2) – READ A TEXT ALOUD', match: ['PART 01', 'READ A TEXT ALOUD'] },
     { group: 'TOEIC Speaking', title: 'PART 02 (Q3–Q4) – DESCRIBE A PICTURE', match: ['PART 02', 'DESCRIBE A PICTURE'] }

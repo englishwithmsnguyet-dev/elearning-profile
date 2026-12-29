@@ -3459,6 +3459,7 @@
     toeiclistening: ['headphones', 'linear-gradient(135deg,#cffafe,#e0e7ff)'],
     vstepreadingskills: ['readingbook', 'linear-gradient(135deg,#dcfce7,#e0f2fe)'],
     toeicreadingpart5: ['clipboard', 'linear-gradient(135deg,#fef3c7,#e0e7ff)'],
+    toeicgrammar: ['blocks', 'linear-gradient(135deg,#dcfce7,#fef9c3)'],
     pronunciation: ['podcast', 'linear-gradient(135deg,#e0f2fe,#ede9fe)'],
     vstepspeakingmocktests: ['mocksp', 'linear-gradient(135deg,#ffe4e6,#fef9c3)'],
     vstepwritingmocktests: ['mockwr', 'linear-gradient(135deg,#ede9fe,#fce7f3)'],
