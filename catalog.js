@@ -403,6 +403,17 @@ window.LEARNING_CATALOG = [
 
   // ===================== KHÓA TOEIC (CHỈ HỌC VIÊN TOEIC ĐƯỢC VÀO) =====================
   {
+    id: 'toeicspeaking',
+    siteName: 'TOEIC SPEAKING',
+    title: 'TOEIC SPEAKING',
+    subtitle: 'Luyện đọc thành tiếng và miêu tả tranh theo đúng cấu trúc IIG, có ghi âm trực tiếp và xem bài sửa ngay trên trang.',
+    skill: 'speaking',
+    level: 'TOEIC',
+    url: 'https://englishwithmsnguyet-dev.github.io/toeicspeaking/',
+    tags: ['toeic', 'speaking', 'noi', 'read a text aloud', 'describe a picture', 'toeic speaking'],
+    storageKeys: ['pair:vstep_student_name|vstep_student_class']
+  },
+  {
     id: 'toeiclistening',
     siteName: 'TOEIC LISTENING',
     title: 'TOEIC LISTENING',

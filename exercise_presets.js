@@ -183,6 +183,10 @@ window.EXERCISE_PRESETS = {
     { group: 'PART 07 • Reading Comprehension', title: 'PART 07 – NỘI DUNG KIẾN THỨC', match: ['PART 07 - NỘI DUNG KIẾN THỨC', 'PART 7 - NỘI DUNG KIẾN THỨC'] },
     { group: 'PART 07 • Reading Comprehension', title: 'PART 07 – LUYỆN TẬP', match: ['PART 07 - LUYỆN TẬP', 'PART 7 - LUYỆN TẬP', 'PART 7'] }
   ],
+  toeicspeaking: [
+    { group: 'TOEIC Speaking', title: 'PART 01 (Q1–Q2) – READ A TEXT ALOUD', match: ['PART 01', 'READ A TEXT ALOUD'] },
+    { group: 'TOEIC Speaking', title: 'PART 02 (Q3–Q4) – DESCRIBE A PICTURE', match: ['PART 02', 'DESCRIBE A PICTURE'] }
+  ],
   toeiclistening: Array.from({ length: 4 }, (_, i) => {
     const n = String(i + 1).padStart(2, '0');
     return { group: 'TOEIC Listening', title: `TOEIC LISTENING – PART ${n}`, match: [`PART ${n}`] };
