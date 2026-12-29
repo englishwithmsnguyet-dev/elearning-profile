@@ -138,7 +138,8 @@
     return Date.now() >= new Date(cfg.lockAtIso).getTime() ? cfg : null;
   }
   const STUDENT_NAME_ALIASES = {
-    'B212|nguyen tan trung': 'Nguyễn Tiến Trung'
+    'B212|nguyen tan trung': 'Nguyễn Tiến Trung',
+    'B212|nguyen hoang thong': 'Trần Hoàng Thông'
   };
 
   const LESSON_LOG_SITE_ID = '__LESSON_LOG__';
