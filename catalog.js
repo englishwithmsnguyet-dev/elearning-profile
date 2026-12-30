@@ -433,7 +433,7 @@ window.LEARNING_CATALOG = [
     level: 'TOEIC',
     url: 'https://englishwithmsnguyet-dev.github.io/toeicgrammar/',
     tags: ['toeic', 'grammar', 'ngu phap', 'part 5', 'part 6', 'tu loai', 'collocations', 'toeic grammar'],
-    storageKeys: []
+    storageKeys: ['pair:studentName|studentClass']
   },
   {
     id: 'toeicreadingpart5',
