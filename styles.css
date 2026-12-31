@@ -3541,6 +3541,18 @@ html, body {
 .sub-ul-chip.is-selected {
   border-color: #059669; background: #10b981; color: #fff;
 }
+.hw-practice-picker {
+  margin-top: 7px; padding: 9px 10px; border-radius: 10px;
+  background: #f8faff; border: 1.5px solid #c7d2fe;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.hw-practice-picker.hidden { display: none; }
+.hw-pp-head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.hw-pp-head select { flex: 1; min-width: 170px; }
+.hw-pp-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.hw-pp-chips .sub-ul-chip { min-width: 38px; padding: 4px 8px; text-align: center; }
+.hw-pp-preview { font-size: 0.76rem; font-weight: 700; color: #4338ca; line-height: 1.35; }
+.hw-pp-preview.is-empty { color: #64748b; font-weight: 600; }
 
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 1024px) {

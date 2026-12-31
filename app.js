@@ -1382,6 +1382,141 @@
     return Array.isArray(base) ? base : [];
   }
 
+  function formatPracticeRanges(nums) {
+    const sorted = Array.from(new Set((nums || []).map(Number).filter(n => n > 0))).sort((a, b) => a - b);
+    if (!sorted.length) return '';
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const parts = [];
+    let s = sorted[0], e = sorted[0];
+    for (let i = 1; i <= sorted.length; i++) {
+      if (i < sorted.length && sorted[i] === e + 1) {
+        e = sorted[i];
+      } else {
+        parts.push(s === e ? pad2(s) : `${pad2(s)} - ${pad2(e)}`);
+        s = e = sorted[i];
+      }
+    }
+    return parts.join(', ');
+  }
+
+  function parsePracticeRangeExpr(str) {
+    const m = String(str || '').match(/\bpractice\s+([0-9,\s\-–—]+)/i);
+    if (!m) return [];
+    const set = new Set();
+    m[1].split(',').forEach((tok) => {
+      const rm = tok.trim().match(/^0*(\d+)\s*[-–—]\s*0*(\d+)$/);
+      if (rm) {
+        const a = Math.min(Number(rm[1]), Number(rm[2]));
+        const b = Math.max(Number(rm[1]), Number(rm[2]));
+        for (let n = a; n <= b && n - a <= 50; n++) set.add(n);
+      } else {
+        const sm = tok.trim().match(/^0*(\d+)$/);
+        if (sm) set.add(Number(sm[1]));
+      }
+    });
+    return Array.from(set).sort((a, b) => a - b);
+  }
+
+  function getPracticeSectionsForSite(siteId) {
+    const presets = getExercisePresetsForSite(siteId);
+    if (!presets.length) return [];
+    const map = new Map();
+    presets.forEach((p) => {
+      if (p.requireAll) return;
+      const m = String(p.title || '').match(/^(.+?)\s*[–-]\s*PRACTICE\s*0*(\d+)\s*$/i);
+      if (!m) return;
+      const prefix = m[1].trim();
+      const num = Number(m[2]);
+      if (!map.has(prefix)) {
+        const matchKey = (Array.isArray(p.match) && p.match[0]) ? p.match[0] : prefix;
+        map.set(prefix, { prefix, groupLabel: p.group || prefix, matchKey, nums: [] });
+      }
+      const sec = map.get(prefix);
+      if (!sec.nums.includes(num)) sec.nums.push(num);
+    });
+    return Array.from(map.values())
+      .filter(s => s.nums.length >= 4)
+      .map(s => Object.assign({}, s, { nums: s.nums.sort((a, b) => a - b) }));
+  }
+
+  const hwPracticePickerState = { siteId: '', prefix: '', nums: new Set() };
+  const lpPracticePickerState = { siteId: '', prefix: '', nums: new Set() };
+
+  function buildPracticePickerTitle(st) {
+    if (!st || !st.prefix || !st.nums || !st.nums.size) return '';
+    return `${st.prefix} – PRACTICE ${formatPracticeRanges(Array.from(st.nums))}`;
+  }
+
+  function renderPracticeTickPicker(containerId, siteId, st, onChange) {
+    const el = $(containerId);
+    if (!el) return;
+    const secs = getPracticeSectionsForSite(siteId);
+    if (!secs.length) {
+      st.siteId = siteId;
+      st.prefix = '';
+      st.nums = new Set();
+      el.classList.add('hidden');
+      el.innerHTML = '';
+      return;
+    }
+    if (st.siteId !== siteId || !secs.some(s => s.prefix === st.prefix)) {
+      st.siteId = siteId;
+      st.prefix = secs[0].prefix;
+      st.nums = new Set();
+    }
+    const sec = secs.find(s => s.prefix === st.prefix) || secs[0];
+    const half = Math.ceil(sec.nums.length / 2);
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const title = buildPracticePickerTitle(st);
+
+    el.classList.remove('hidden');
+    el.innerHTML = `
+      <div class="hw-pp-head">
+        <select class="form-control sm" data-pp-sec aria-label="Chọn dạng bài có nhiều Practice">
+          ${secs.map(s => `<option value="${esc(s.prefix)}" ${s.prefix === sec.prefix ? 'selected' : ''}>${esc(s.groupLabel)}</option>`).join('')}
+        </select>
+        <div class="sub-ul-quick">
+          <button type="button" class="sub-ul-qbtn" data-pp-q="all">Tất cả</button>
+          <button type="button" class="sub-ul-qbtn" data-pp-q="first">Nửa đầu</button>
+          <button type="button" class="sub-ul-qbtn" data-pp-q="second">Nửa sau</button>
+          <button type="button" class="sub-ul-qbtn" data-pp-q="none">Bỏ chọn</button>
+        </div>
+      </div>
+      <div class="hw-pp-chips">
+        ${sec.nums.map(n => `<button type="button" class="sub-ul-chip ${st.nums.has(n) ? 'is-on' : ''}" data-pp-n="${n}">${pad2(n)}</button>`).join('')}
+      </div>
+      <div class="hw-pp-preview ${title ? '' : 'is-empty'}">
+        ${title ? `✅ Sẽ giao: ${esc(title)}` : '☑️ Hoặc stick chọn nhiều ô PRACTICE ở trên để tự gộp (VD: 09, 10, 11, 12 → PRACTICE 09 - 12)'}
+      </div>
+    `;
+
+    el.querySelector('[data-pp-sec]').addEventListener('change', (e) => {
+      st.prefix = e.target.value;
+      st.nums = new Set();
+      renderPracticeTickPicker(containerId, siteId, st, onChange);
+      if (onChange) onChange('');
+    });
+    el.querySelectorAll('[data-pp-n]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const n = Number(btn.getAttribute('data-pp-n'));
+        if (st.nums.has(n)) st.nums.delete(n); else st.nums.add(n);
+        renderPracticeTickPicker(containerId, siteId, st, onChange);
+        if (onChange) onChange(buildPracticePickerTitle(st));
+      });
+    });
+    el.querySelectorAll('[data-pp-q]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const q = btn.getAttribute('data-pp-q');
+        if (q === 'all') st.nums = new Set(sec.nums);
+        else if (q === 'first') st.nums = new Set(sec.nums.slice(0, half));
+        else if (q === 'second') st.nums = new Set(sec.nums.slice(half));
+        else st.nums = new Set();
+        renderPracticeTickPicker(containerId, siteId, st, onChange);
+        if (onChange) onChange(buildPracticePickerTitle(st));
+      });
+    });
+  }
+
   function resolveExercisePresetForAssignment(asg) {
     const siteTok = normalizeSiteToken(asg.siteId || '');
     const siteNameTok = normalizeSiteToken(asg.siteName || '');
@@ -1401,6 +1536,23 @@
     // 1. Khớp chính xác tiêu đề chuẩn từ danh sách bài có sẵn
     const exact = presets.find((p) => cleanNorm(p.title) === asgNorm);
     if (exact) return exact;
+
+    // 1B. Khớp dải PRACTICE do cô tự stick (VD: "DẠNG 06 (MỤC ĐÍCH / THÁI ĐỘ) – PRACTICE 09 - 12")
+    if (siteKey === 'vstepreadingskills' || siteKey === 'vsteplistening') {
+      const rangeNums = parsePracticeRangeExpr(asg.title || '');
+      if (rangeNums.length > 0) {
+        const sec = getPracticeSectionsForSite(siteKey).find((s) => asgNorm.startsWith(cleanNorm(s.prefix)));
+        if (sec) {
+          return {
+            group: sec.groupLabel,
+            title: asg.title,
+            requireAll: rangeNums.length > 1,
+            match: [siteKey === 'vsteplistening' ? sec.prefix.replace(/\s+/g, ' ') : sec.matchKey],
+            practiceNums: rangeNums
+          };
+        }
+      }
+    }
 
     // 2. Khớp khi cô gõ tên bài trùng khớp với chuỗi match của bài tập lẻ (bỏ qua gói requireAll và các bài Reading có practiceNums riêng)
     const matchHit = presets.find((p) => !p.requireAll && !p.practiceNums && (p.match || []).some((m) => {
@@ -1766,6 +1918,46 @@
         return { status: 'in_progress', minutes: mins, submissionsCount: 0, lastSeen: '' };
       }
       return { status: 'pending', minutes: 0, submissionsCount: 0, lastSeen: '' };
+    }
+
+    // 3B2. Dải nhiều PRACTICE của VSTEP Listening (VD: "PART 02 – PRACTICE 01 - 04")
+    if (isListeningSkillsSite && matchedPreset && Array.isArray(matchedPreset.practiceNums) && matchedPreset.practiceNums.length > 0) {
+      const reqNums = matchedPreset.practiceNums;
+      const partKey = cleanNorm(matchedPreset.match[0] || '');
+      const extractPNums = (txt) => {
+        const set = new Set();
+        const re = /\bpractice\s*0*(\d+)\b/gi;
+        let m;
+        while ((m = re.exec(String(txt || ''))) !== null) set.add(Number(m[1]));
+        return set;
+      };
+      const doneSet = new Set();
+      const touchedSet = new Set();
+      const matchedSubs = siteSubs.filter((sub) => {
+        const nt = cleanNorm(sub.topic);
+        if (partKey && !nt.includes(partKey)) return false;
+        const nums = extractPNums(sub.topic);
+        if (!reqNums.some((n) => nums.has(n))) return false;
+        nums.forEach((n) => doneSet.add(n));
+        return true;
+      });
+      const reqLogs = siteLogs.filter((l) => {
+        const segs = String(l.content || '').split(/\s*[→>]\s*/).filter((seg) => !partKey || cleanNorm(seg).includes(partKey));
+        const nums = new Set();
+        segs.forEach((seg) => extractPNums(seg).forEach((n) => nums.add(n)));
+        nums.forEach((n) => touchedSet.add(n));
+        return reqNums.some((n) => nums.has(n));
+      });
+      const mins = Math.round(reqLogs.reduce((acc, l) => acc + (Number(l.durationMin) || 0), 0) * 10) / 10;
+      const doneCount = reqNums.filter((n) => doneSet.has(n)).length;
+      const touchedCount = reqNums.filter((n) => touchedSet.has(n)).length;
+      if (doneCount >= reqNums.length) {
+        return { status: 'done', minutes: mins, submissionsCount: doneCount, requiredCount: reqNums.length, lastSeen: (matchedSubs[0] && matchedSubs[0].time) || '' };
+      }
+      if (doneCount > 0 || touchedCount > 0) {
+        return { status: 'in_progress', minutes: mins, submissionsCount: doneCount, requiredCount: reqNums.length, lastSeen: (matchedSubs[0] && matchedSubs[0].time) || '' };
+      }
+      return { status: 'pending', minutes: 0, submissionsCount: 0, requiredCount: reqNums.length, lastSeen: '' };
     }
 
     // 3C. Khớp ĐÍCH DANH số bài (vd: PRACTICE 08 / DẠNG 03 / LESSON 05)
@@ -4201,6 +4393,12 @@
         ? `Tìm thấy ${filtered.length}/${allPresets.length} bài khớp từ khóa — chọn 1 bài để tự điền chuẩn 1-1.`
         : `Có sẵn ${allPresets.length} bài của trang web này — cô chỉ cần chọn 1 click, hệ thống sẽ tự đối chiếu đúng bài nộp điểm!`;
     }
+    renderPracticeTickPicker('hw-practice-picker', siteId, hwPracticePickerState, (builtTitle) => {
+      if (builtTitle && $('hw-title-input')) {
+        $('hw-title-input').value = builtTitle;
+        if (sel) sel.value = '';
+      }
+    });
   }
 
   function formatShortNowClock() {
@@ -5502,6 +5700,7 @@
     if (!allPresets.length) {
       const fallbackTitle = mod ? `Ôn luyện ${mod.title}` : 'Bài tập trên trang kỹ năng';
       preSel.innerHTML = `<option value="${esc(fallbackTitle)}">${esc(fallbackTitle)}</option>`;
+      renderPracticeTickPicker('lp-hw-practice-picker', '', lpPracticePickerState);
       return;
     }
 
@@ -5524,6 +5723,9 @@
         `</optgroup>`;
     });
     preSel.innerHTML = html;
+    renderPracticeTickPicker('lp-hw-practice-picker', siteId, lpPracticePickerState, (builtTitle) => {
+      if (builtTitle && preSel) preSel.value = '';
+    });
   }
 
   function formatGroupedLessonHomeworks(items) {
@@ -5647,14 +5849,14 @@
   function handleAddLessonQueuedHomework() {
     const siteId = $('lp-hw-site-select') ? $('lp-hw-site-select').value : '';
     const mod = CATALOG.find(m => m.id === siteId);
-    const title = ($('lp-hw-preset-select') ? $('lp-hw-preset-select').value : '').trim();
+    const title = ($('lp-hw-preset-select') ? $('lp-hw-preset-select').value : '').trim() || buildPracticePickerTitle(lpPracticePickerState);
     const dueDate = ($('lp-hw-due-input') ? $('lp-hw-due-input').value : '').trim();
     if (!mod) {
       showToast('Cô hãy chọn Trang web kỹ năng trước nhé.', 'error');
       return;
     }
     if (!title) {
-      showToast('Cô hãy chọn 1 bài tập cụ thể trong danh sách trước khi bấm Thêm nhé.', 'error');
+      showToast('Cô hãy chọn 1 bài hoặc stick các ô PRACTICE trước khi bấm Thêm nhé.', 'error');
       return;
     }
     const exists = lpQueuedHomeworks.some(x => x.siteId === mod.id && stripTones(x.title) === stripTones(title));
@@ -5672,6 +5874,10 @@
     renderLessonQueuedHomeworks();
     syncLessonHomeworkTextarea();
     if ($('lp-hw-preset-select')) $('lp-hw-preset-select').value = '';
+    if (lpPracticePickerState.nums && lpPracticePickerState.nums.size) {
+      lpPracticePickerState.nums = new Set();
+      renderPracticeTickPicker('lp-hw-practice-picker', mod.id, lpPracticePickerState);
+    }
     showToast(`Đã thêm bài tập — tự gom gọn theo chủ điểm & giao lên lớp khi cô bấm Đăng!`, 'success');
   }
 
@@ -8034,6 +8240,10 @@
         const picked = String(e.target.value || '').trim();
         if (picked && $('hw-title-input')) {
           $('hw-title-input').value = picked;
+          if (hwPracticePickerState.nums && hwPracticePickerState.nums.size) {
+            hwPracticePickerState.nums = new Set();
+            renderPracticeTickPicker('hw-practice-picker', $('hw-site-select') ? $('hw-site-select').value : '', hwPracticePickerState);
+          }
         }
       });
     }
