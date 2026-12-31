@@ -74,7 +74,8 @@
     homeworkSourceUpdatedAt: 0,
     homeworkSourceInFlight: false,
     hwReminderShown: false,
-    unlockCfgMap: {}
+    unlockCfgMap: {},
+    unlockCfgSavedAt: {}
   };
 
   // ==========================================================================
@@ -407,7 +408,7 @@
       if (['CB211', 'ONB103'].includes(cls)) return { lvl: 13 };
       if (['B212', 'CB213'].includes(cls)) return { lvl: 12 };
       if (cls === 'CB219') return { lvl: 7 };
-      if (cls === 'CB220') return { lvl: 3 };
+      if (cls === 'CB220') return { lvl: 5 };
       return { lvl: 0.5 };
     }
     if (siteId === 'vstepbasicwriting') {
@@ -5229,7 +5230,18 @@
           realAssigns.push(a);
         }
       });
-      state.unlockCfgMap = Object.assign({}, nextUnlockMap);
+      if (!skipAssignments) {
+        // Không ghi đè cấu hình vừa lưu trong vòng 3 phút bởi dữ liệu cũ từ request nền
+        const merged = Object.assign({}, nextUnlockMap);
+        const nowTs = Date.now();
+        const savedAt = state.unlockCfgSavedAt || {};
+        Object.keys(savedAt).forEach((k) => {
+          if (nowTs - savedAt[k] < 3 * 60 * 1000 && state.unlockCfgMap && state.unlockCfgMap[k]) {
+            merged[k] = state.unlockCfgMap[k];
+          }
+        });
+        state.unlockCfgMap = merged;
+      }
       res.lessonProgress = sortLessonProgressList(lessonRows);
       const snapArchived = mergeHomeworkArchiveLists(archivedRows, readLocalHomeworkArchive());
       const coveredOrigIds = new Set(snapArchived.map(x => x.origId).filter(Boolean));
@@ -7912,7 +7924,22 @@
           dueDate: ''
         });
         if (res && res.ok) {
-          state.unlockCfgMap[targetCls + '|' + activeSiteId] = Object.assign({}, saveCfg);
+          const mapKey = targetCls + '|' + activeSiteId;
+          const ulId = `ul_${targetCls}_${activeSiteId}`;
+          state.unlockCfgMap[mapKey] = Object.assign({}, saveCfg);
+          if (!state.unlockCfgSavedAt) state.unlockCfgSavedAt = {};
+          state.unlockCfgSavedAt[mapKey] = Date.now();
+          if (state.teacherData && Array.isArray(state.teacherData.assignments)) {
+            const idx = state.teacherData.assignments.findIndex(a => a && a.id === ulId);
+            const rec = {
+              id: ulId, classCode: sheetCls, level: inferClassLevel(sheetCls),
+              title: `UNLOCK_${activeSiteId}_${targetCls}`,
+              siteId: UNLOCK_CFG_SITE_ID, siteName: activeSiteId,
+              instructions: JSON.stringify(saveCfg), dueDate: '', status: 'ACTIVE'
+            };
+            if (idx >= 0) state.teacherData.assignments[idx] = rec;
+            else state.teacherData.assignments.unshift(rec);
+          }
           showToast(`Đã lưu tiến độ mở bài ${schema.siteTitle} cho ${displayCls}!`, 'success');
           closeModal();
         } else {
