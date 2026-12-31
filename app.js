@@ -1450,9 +1450,36 @@
       const sec = map.get(key);
       if (!sec.nums.includes(num)) sec.nums.push(num);
     });
-    return Array.from(map.values())
+    const out = Array.from(map.values())
       .filter(s => s.nums.length >= 4)
       .map(s => Object.assign({}, s, { nums: s.nums.sort((a, b) => a - b) }));
+    if (siteId === 'vstepspeakingpart1b1' || siteId === 'vstepspeakingpart1b2') {
+      out.unshift(
+        {
+          key: 'DẠNG CÂU HỎI|TAG',
+          prefix: 'DẠNG CÂU HỎI',
+          unit: 'TAG',
+          groupLabel: '3 Dạng câu hỏi (YES/NO • CHOICE • WH-)',
+          matchKey: 'YES / NO',
+          nums: [],
+          items: [
+            { id: 'YES / NO', label: 'YES / NO' },
+            { id: 'CHOICE', label: 'CHOICE' },
+            { id: 'WH- QUESTIONS', label: 'WH-' }
+          ]
+        },
+        {
+          key: 'WH- QUESTIONS|TAG',
+          prefix: 'WH- QUESTIONS',
+          unit: 'TAG',
+          groupLabel: 'WH- Questions (6 từ để hỏi)',
+          matchKey: 'WH- QUESTIONS',
+          nums: [],
+          items: ['WHAT', 'WHO', 'WHEN', 'WHERE', 'WHY', 'HOW'].map(w => ({ id: w, label: w }))
+        }
+      );
+    }
+    return out;
   }
 
   const hwPracticePickerState = { siteId: '', prefix: '', unit: 'PRACTICE', nums: new Set() };
@@ -1460,6 +1487,7 @@
 
   function buildPracticePickerTitle(st) {
     if (!st || !st.prefix || !st.nums || !st.nums.size) return '';
+    if (st.unit === 'TAG') return `${st.prefix} – ${Array.from(st.nums).join(', ')}`;
     return `${st.prefix} – ${st.unit || 'PRACTICE'} ${formatPracticeRanges(Array.from(st.nums))}`;
   }
 
@@ -1483,7 +1511,9 @@
       st.nums = new Set();
     }
     const sec = secs.find(s => s.key === `${st.prefix}|${st.unit}`) || secs[0];
-    const half = Math.ceil(sec.nums.length / 2);
+    const isTag = Array.isArray(sec.items) && sec.items.length > 0;
+    const pool = isTag ? sec.items.map(it => it.id) : sec.nums;
+    const half = Math.ceil(pool.length / 2);
     const pad2 = (n) => String(n).padStart(2, '0');
     const title = buildPracticePickerTitle(st);
 
@@ -1495,16 +1525,19 @@
         </select>
         <div class="sub-ul-quick">
           <button type="button" class="sub-ul-qbtn" data-pp-q="all">Tất cả</button>
-          <button type="button" class="sub-ul-qbtn" data-pp-q="first">Nửa đầu</button>
-          <button type="button" class="sub-ul-qbtn" data-pp-q="second">Nửa sau</button>
+          ${isTag ? '' : '<button type="button" class="sub-ul-qbtn" data-pp-q="first">Nửa đầu</button><button type="button" class="sub-ul-qbtn" data-pp-q="second">Nửa sau</button>'}
           <button type="button" class="sub-ul-qbtn" data-pp-q="none">Bỏ chọn</button>
         </div>
       </div>
       <div class="hw-pp-chips">
-        ${sec.nums.map(n => `<button type="button" class="sub-ul-chip ${st.nums.has(n) ? 'is-on' : ''}" data-pp-n="${n}">${pad2(n)}</button>`).join('')}
+        ${isTag
+          ? sec.items.map(it => `<button type="button" class="sub-ul-chip ${st.nums.has(it.id) ? 'is-on' : ''}" data-pp-n="${esc(it.id)}">${esc(it.label)}</button>`).join('')
+          : sec.nums.map(n => `<button type="button" class="sub-ul-chip ${st.nums.has(n) ? 'is-on' : ''}" data-pp-n="${n}">${pad2(n)}</button>`).join('')}
       </div>
       <div class="hw-pp-preview ${title ? '' : 'is-empty'}">
-        ${title ? `✅ Sẽ giao: ${esc(title)}` : `☑️ Stick chọn nhiều ô ${esc(sec.unit)} ở trên để tự gộp (VD: 01, 02, 03, 04 → ${esc(sec.unit)} 01 - 04)`}
+        ${title ? `✅ Sẽ giao: ${esc(title)}` : (isTag
+          ? `☑️ Stick chọn 1 hoặc nhiều dạng câu hỏi ở trên (VD: ${esc(sec.items.slice(0, 2).map(x => x.label).join(', '))})`
+          : `☑️ Stick chọn nhiều ô ${esc(sec.unit)} ở trên để tự gộp (VD: 01, 02, 03, 04 → ${esc(sec.unit)} 01 - 04)`)}
       </div>
     `;
 
@@ -1518,8 +1551,8 @@
     });
     el.querySelectorAll('[data-pp-n]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const n = Number(btn.getAttribute('data-pp-n'));
-        if (st.nums.has(n)) st.nums.delete(n); else st.nums.add(n);
+        const val = isTag ? btn.getAttribute('data-pp-n') : Number(btn.getAttribute('data-pp-n'));
+        if (st.nums.has(val)) st.nums.delete(val); else st.nums.add(val);
         renderPracticeTickPicker(containerId, siteId, st, onChange);
         if (onChange) onChange(buildPracticePickerTitle(st));
       });
@@ -1527,9 +1560,9 @@
     el.querySelectorAll('[data-pp-q]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const q = btn.getAttribute('data-pp-q');
-        if (q === 'all') st.nums = new Set(sec.nums);
-        else if (q === 'first') st.nums = new Set(sec.nums.slice(0, half));
-        else if (q === 'second') st.nums = new Set(sec.nums.slice(half));
+        if (q === 'all') st.nums = new Set(pool);
+        else if (q === 'first') st.nums = new Set(pool.slice(0, half));
+        else if (q === 'second') st.nums = new Set(pool.slice(half));
         else st.nums = new Set();
         renderPracticeTickPicker(containerId, siteId, st, onChange);
         if (onChange) onChange(buildPracticePickerTitle(st));
@@ -5766,7 +5799,7 @@
     items.forEach((hw) => {
       const siteShort = shortSite(hw.siteTitle);
       const mSub = String(hw.title || '').match(/^((?:CHỦ ĐIỂM|CHƯƠNG)\s+\d+\s*\([^)]+\))\s*[–-]\s*(BÀI TẬP TRONG TÀI LIỆU|BÀI TẬP THÊM)\s*•\s*(.+)$/i);
-      const mTopic = !mSub && String(hw.title || '').match(/^((?:(?:CHỦ ĐIỂM|CHƯƠNG|DẠNG|NHÓM)\s+\d+\s*\([^)]+\))|SKIMMING|SCANNING|PART\s+\d+(?:\s*\([^)]+\))?|LUYỆN TẬP THEO CHỦ ĐỀ)\s*[–-]\s*(.+)$/i);
+      const mTopic = !mSub && String(hw.title || '').match(/^((?:(?:CHỦ ĐIỂM|CHƯƠNG|DẠNG|NHÓM)\s+\d+\s*\([^)]+\))|SKIMMING|SCANNING|PART\s+\d+(?:\s*\([^)]+\))?|LUYỆN TẬP THEO CHỦ ĐỀ|DẠNG CÂU HỎI|WH-\s*QUESTIONS)\s*[–-]\s*(.+)$/i);
       const header = mSub ? `${siteShort} – ${mSub[1]}` : (mTopic ? `${siteShort} – ${mTopic[1]}` : siteShort);
       const section = mSub ? sectionNice(mSub[2]) : '';
       const label = mSub ? tidyItem(mSub[3]) : (mTopic ? tidyItem(mTopic[2]) : hw.title);
