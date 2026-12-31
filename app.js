@@ -201,9 +201,9 @@
             { id: 'nouns', label: 'C2 • Danh từ' },
             { id: 'pronouns', label: 'C2 • Đại từ' },
             { id: 'verbs', label: 'C2 • Động từ' },
+            { id: 'prepositions', label: 'C2 • Giới từ' },
             { id: 'adjectives', label: 'C2 • Tính từ' },
             { id: 'adverbs', label: 'C2 • Trạng từ' },
-            { id: 'prepositions', label: 'C2 • Giới từ' },
             { id: 'conjunctions', label: 'C2 • Từ nối' }
           ]
         }
