@@ -113,9 +113,9 @@ window.EXERCISE_PRESETS = {
 
   vstepreadingskills: [],
 
-  vstepspeakingmocktests: Array.from({ length: 15 }, (_, i) => {
+  vstepspeakingmocktests: Array.from({ length: 20 }, (_, i) => {
     const n = String(i + 1).padStart(2, '0');
-    return { group: 'Bộ đề Speaking Mock Tests', title: `SPEAKING MOCK TEST ${n}`, match: [`TEST ${n}`] };
+    return { group: 'Bộ đề Speaking Mock Tests (20 đề)', title: `SPEAKING MOCK TEST ${n}`, match: [`TEST ${n}`] };
   }),
   vstepwritingmocktests: Array.from({ length: 15 }, (_, i) => {
     const n = String(i + 1).padStart(2, '0');
@@ -199,9 +199,22 @@ window.EXERCISE_PRESETS = {
     { group: 'Chặng 3 • Liên kết & cấu trúc câu', title: 'CHỦ ĐIỂM 13: CÂU ĐIỀU KIỆN & CÂU GIẢ ĐỊNH', match: ['ĐIỀU KIỆN', 'CONDITIONALS', 'SUBJUNCTIVE'] },
     { group: 'Chặng 4 • Nghĩa & Collocation', title: 'CHỦ ĐIỂM 14: LỰA CHỌN TỪ VỰNG (WORD CHOICE)', match: ['LỰA CHỌN TỪ VỰNG', 'WORD CHOICE', 'COLLOCATIONS'] }
   ],
+  gettingtoknoweachother: [
+    { group: 'Nhập môn • Làm quen & Giới thiệu', title: 'PERSONAL INFORMATION – THÔNG TIN CÁ NHÂN', match: ['PERSONAL INFORMATION', 'NAME'] },
+    { group: 'Nhập môn • Làm quen & Giới thiệu', title: 'VOCABULARY – TỪ VỰNG GIỚI THIỆU BẢN THÂN', match: ['VOCABULARY'] },
+    { group: 'Nhập môn • Làm quen & Giới thiệu', title: 'SELF-INTRODUCTION BUILDER – BÀI GIỚI THIỆU MẪU', match: ['SELF-INTRODUCTION', 'SAMPLE TEMPLATE'] }
+  ],
   toeicspeaking: [
-    { group: 'TOEIC Speaking', title: 'PART 01 (Q1–Q2) – READ A TEXT ALOUD', match: ['PART 01', 'READ A TEXT ALOUD'] },
-    { group: 'TOEIC Speaking', title: 'PART 02 (Q3–Q4) – DESCRIBE A PICTURE', match: ['PART 02', 'DESCRIBE A PICTURE'] }
+    { group: 'PART 01 (Q1–Q2) • Read a Text Aloud (6 bài)', title: 'PART 01 (Q1–Q2) – TẤT CẢ (BÀI 01–06)', match: ['PART 01', 'READ A TEXT ALOUD'] },
+    ...Array.from({ length: 6 }, (_, i) => {
+      const n = String(i + 1).padStart(2, '0');
+      return { group: 'PART 01 (Q1–Q2) • Read a Text Aloud (6 bài)', title: `PART 01 (Q1–Q2) – BÀI ${n}`, match: ['PART 01', 'READ A TEXT ALOUD'] };
+    }),
+    { group: 'PART 02 (Q3–Q4) • Describe a Picture (19 tranh)', title: 'PART 02 (Q3–Q4) – TẤT CẢ (TRANH 01–19)', match: ['PART 02', 'DESCRIBE A PICTURE'] },
+    ...Array.from({ length: 19 }, (_, i) => {
+      const n = String(i + 1).padStart(2, '0');
+      return { group: 'PART 02 (Q3–Q4) • Describe a Picture (19 tranh)', title: `PART 02 (Q3–Q4) – TRANH ${n}`, match: ['PART 02', 'DESCRIBE A PICTURE'] };
+    })
   ],
   toeiclistening: Array.from({ length: 4 }, (_, i) => {
     const n = String(i + 1).padStart(2, '0');
@@ -233,25 +246,38 @@ window.EXERCISE_PRESETS = {
     { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 14: TRIPS & HOBBIES', match: ['TEST 14', 'TRIPS'] },
     { group: 'Luyện tập theo chủ đề (15 Đề)', title: 'TEST 15: GOING TO RESTAURANTS & THE INTERNET', match: ['TEST 15', 'GOING TO RESTAURANTS'] }
   ];
-  var sp2Groups = [
-    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 01 – CHỌN QUÀ TẶNG (22 ĐỀ)', match: ['CHỌN QUÀ TẶNG', 'NHÓM 1', 'NHÓM 01', 'GROUP 01'] },
-    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 02 – CHỌN HOẠT ĐỘNG (20 ĐỀ)', match: ['CHỌN HOẠT ĐỘNG', 'NHÓM 2', 'NHÓM 02', 'GROUP 02'] },
-    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 03 – CHỌN ĐỊA ĐIỂM (22 ĐỀ)', match: ['CHỌN ĐỊA ĐIỂM', 'NHÓM 3', 'NHÓM 03', 'GROUP 03'] },
-    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 04 – CHỌN PHƯƠNG TIỆN (7 ĐỀ)', match: ['CHỌN PHƯƠNG TIỆN', 'NHÓM 4', 'NHÓM 04', 'GROUP 04'] },
-    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 05 – CHỌN NGHỀ NGHIỆP (10 ĐỀ)', match: ['CHỌN NGHỀ NGHIỆP', 'NHÓM 5', 'NHÓM 05', 'GROUP 05'] },
-    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 06 – CHỌN YẾU TỐ (10 ĐỀ)', match: ['CHỌN YẾU TỐ', 'NHÓM 6', 'NHÓM 06', 'GROUP 06'] },
-    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 07 – CHỌN GIẢI PHÁP (18 ĐỀ)', match: ['CHỌN GIẢI PHÁP', 'NHÓM 7', 'NHÓM 07', 'GROUP 07'] },
-    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 08 – CHỌN HÌNH THỨC (13 ĐỀ)', match: ['CHỌN HÌNH THỨC', 'NHÓM 8', 'NHÓM 08', 'GROUP 08'] },
-    { group: '9 Nhóm dạng đề Speaking Part 02', title: 'NHÓM 09 – NHỮNG ĐỀ KHÓ KHÁC (24 ĐỀ)', match: ['NHỮNG ĐỀ KHÓ KHÁC', 'ĐỀ KHÓ KHÁC', 'NHÓM 9', 'NHÓM 09', 'GROUP 09'] }
-  ];
-  var sp3Groups = [
-    { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 01 – LỢI ÍCH / TÁC ĐỘNG TÍCH CỰC', match: ['NHÓM LỢI ÍCH', 'LỢI ÍCH', 'NHÓM DẠNG ĐỀ 01', 'NHÓM 01'] },
-    { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 02 – BẤT LỢI / TÁC ĐỘNG TIÊU CỰC', match: ['NHÓM BẤT LỢI', 'BẤT LỢI', 'NHÓM DẠNG ĐỀ 02', 'NHÓM 02'] },
-    { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 03 – NGUYÊN NHÂN / LÝ DO', match: ['NGUYÊN NHÂN', 'LÝ DO', 'NHÓM DẠNG ĐỀ 03', 'NHÓM 03'] },
-    { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 04 – CÁCH THỨC / PHƯƠNG PHÁP', match: ['NHÓM CÁCH THỨC', 'CÁCH THỨC', 'PHƯƠNG PHÁP', 'NHÓM DẠNG ĐỀ 04', 'NHÓM 04'] },
-    { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 05 – ĐẶC ĐIỂM / PHẨM CHẤT', match: ['ĐẶC ĐIỂM', 'PHẨM CHẤT', 'NHÓM DẠNG ĐỀ 05', 'NHÓM 05'] },
-    { group: '6 Nhóm dạng đề Speaking Part 03', title: 'NHÓM 06 – YẾU TỐ CẦN CÂN NHẮC', match: ['NHÓM YẾU TỐ', 'YẾU TỐ CẦN CÂN NHẮC', 'NHÓM DẠNG ĐỀ 06', 'NHÓM 06'] }
-  ];
+  var pad2 = function (n) { return String(n).padStart(2, '0'); };
+  var sp2Groups = [];
+  [
+    { group: 'Nhóm 01 • Chọn quà tặng (22 đề)', prefix: 'NHÓM 01 (CHỌN QUÀ TẶNG)', full: 'NHÓM 01 – CHỌN QUÀ TẶNG (22 ĐỀ)', count: 22, match: ['CHỌN QUÀ TẶNG', 'NHÓM 1', 'NHÓM 01', 'GROUP 01'] },
+    { group: 'Nhóm 02 • Chọn hoạt động (20 đề)', prefix: 'NHÓM 02 (CHỌN HOẠT ĐỘNG)', full: 'NHÓM 02 – CHỌN HOẠT ĐỘNG (20 ĐỀ)', count: 20, match: ['CHỌN HOẠT ĐỘNG', 'NHÓM 2', 'NHÓM 02', 'GROUP 02'] },
+    { group: 'Nhóm 03 • Chọn địa điểm (22 đề)', prefix: 'NHÓM 03 (CHỌN ĐỊA ĐIỂM)', full: 'NHÓM 03 – CHỌN ĐỊA ĐIỂM (22 ĐỀ)', count: 22, match: ['CHỌN ĐỊA ĐIỂM', 'NHÓM 3', 'NHÓM 03', 'GROUP 03'] },
+    { group: 'Nhóm 04 • Chọn phương tiện (7 đề)', prefix: 'NHÓM 04 (CHỌN PHƯƠNG TIỆN)', full: 'NHÓM 04 – CHỌN PHƯƠNG TIỆN (7 ĐỀ)', count: 7, match: ['CHỌN PHƯƠNG TIỆN', 'NHÓM 4', 'NHÓM 04', 'GROUP 04'] },
+    { group: 'Nhóm 05 • Chọn nghề nghiệp (10 đề)', prefix: 'NHÓM 05 (CHỌN NGHỀ NGHIỆP)', full: 'NHÓM 05 – CHỌN NGHỀ NGHIỆP (10 ĐỀ)', count: 10, match: ['CHỌN NGHỀ NGHIỆP', 'NHÓM 5', 'NHÓM 05', 'GROUP 05'] },
+    { group: 'Nhóm 06 • Chọn yếu tố (10 đề)', prefix: 'NHÓM 06 (CHỌN YẾU TỐ)', full: 'NHÓM 06 – CHỌN YẾU TỐ (10 ĐỀ)', count: 10, match: ['CHỌN YẾU TỐ', 'NHÓM 6', 'NHÓM 06', 'GROUP 06'] },
+    { group: 'Nhóm 07 • Chọn giải pháp (18 đề)', prefix: 'NHÓM 07 (CHỌN GIẢI PHÁP)', full: 'NHÓM 07 – CHỌN GIẢI PHÁP (18 ĐỀ)', count: 18, match: ['CHỌN GIẢI PHÁP', 'NHÓM 7', 'NHÓM 07', 'GROUP 07'] },
+    { group: 'Nhóm 08 • Chọn hình thức (13 đề)', prefix: 'NHÓM 08 (CHỌN HÌNH THỨC)', full: 'NHÓM 08 – CHỌN HÌNH THỨC (13 ĐỀ)', count: 13, match: ['CHỌN HÌNH THỨC', 'NHÓM 8', 'NHÓM 08', 'GROUP 08'] },
+    { group: 'Nhóm 09 • Những đề khó khác (24 đề)', prefix: 'NHÓM 09 (NHỮNG ĐỀ KHÓ KHÁC)', full: 'NHÓM 09 – NHỮNG ĐỀ KHÓ KHÁC (24 ĐỀ)', count: 24, match: ['NHỮNG ĐỀ KHÓ KHÁC', 'ĐỀ KHÓ KHÁC', 'NHÓM 9', 'NHÓM 09', 'GROUP 09'] }
+  ].forEach(function (g) {
+    sp2Groups.push({ group: g.group, title: g.full, match: g.match });
+    for (var i = 1; i <= g.count; i++) {
+      sp2Groups.push({ group: g.group, title: g.prefix + ' – ĐỀ ' + pad2(i), match: g.match });
+    }
+  });
+  var sp3Groups = [];
+  [
+    { group: 'Nhóm 01 • Lợi ích (47 đề)', prefix: 'NHÓM 01 (LỢI ÍCH)', full: 'NHÓM 01 – LỢI ÍCH / TÁC ĐỘNG TÍCH CỰC (47 ĐỀ)', count: 47, match: ['NHÓM LỢI ÍCH', 'LỢI ÍCH', 'NHÓM DẠNG ĐỀ 01', 'NHÓM 01'] },
+    { group: 'Nhóm 02 • Bất lợi (12 đề)', prefix: 'NHÓM 02 (BẤT LỢI)', full: 'NHÓM 02 – BẤT LỢI / TÁC ĐỘNG TIÊU CỰC (12 ĐỀ)', count: 12, match: ['NHÓM BẤT LỢI', 'BẤT LỢI', 'NHÓM DẠNG ĐỀ 02', 'NHÓM 02'] },
+    { group: 'Nhóm 03 • Nguyên nhân / Lý do (15 đề)', prefix: 'NHÓM 03 (NGUYÊN NHÂN)', full: 'NHÓM 03 – NGUYÊN NHÂN / LÝ DO (15 ĐỀ)', count: 15, match: ['NGUYÊN NHÂN', 'LÝ DO', 'NHÓM DẠNG ĐỀ 03', 'NHÓM 03'] },
+    { group: 'Nhóm 04 • Cách thức / Giải pháp (15 đề)', prefix: 'NHÓM 04 (CÁCH THỨC)', full: 'NHÓM 04 – CÁCH THỨC / PHƯƠNG PHÁP (15 ĐỀ)', count: 15, match: ['NHÓM CÁCH THỨC', 'CÁCH THỨC', 'PHƯƠNG PHÁP', 'NHÓM DẠNG ĐỀ 04', 'NHÓM 04'] },
+    { group: 'Nhóm 05 • Đặc điểm / Phẩm chất (6 đề)', prefix: 'NHÓM 05 (PHẨM CHẤT)', full: 'NHÓM 05 – ĐẶC ĐIỂM / PHẨM CHẤT (6 ĐỀ)', count: 6, match: ['ĐẶC ĐIỂM', 'PHẨM CHẤT', 'NHÓM DẠNG ĐỀ 05', 'NHÓM 05'] },
+    { group: 'Nhóm 06 • Yếu tố cân nhắc (3 đề)', prefix: 'NHÓM 06 (YẾU TỐ)', full: 'NHÓM 06 – YẾU TỐ CẦN CÂN NHẮC (3 ĐỀ)', count: 3, match: ['NHÓM YẾU TỐ', 'YẾU TỐ CẦN CÂN NHẮC', 'NHÓM DẠNG ĐỀ 06', 'NHÓM 06'] }
+  ].forEach(function (g) {
+    sp3Groups.push({ group: g.group, title: g.full, match: g.match });
+    for (var i = 1; i <= g.count; i++) {
+      sp3Groups.push({ group: g.group, title: g.prefix + ' – ĐỀ ' + pad2(i), match: g.match });
+    }
+  });
   var readingItems = [];
   var readingSections = [
     { group: 'Kỹ năng 01 • Skimming (10 bài)', keyTitle: 'SKIMMING', matchKey: 'SKIMMING', count: 10 },

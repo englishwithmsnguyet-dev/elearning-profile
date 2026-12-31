@@ -1418,20 +1418,36 @@
   }
 
   function getPracticeSectionsForSite(siteId) {
+    if (siteId === 'vstepbasicwriting') return [];
     const presets = getExercisePresetsForSite(siteId);
     if (!presets.length) return [];
     const map = new Map();
     presets.forEach((p) => {
       if (p.requireAll) return;
-      const m = String(p.title || '').match(/^(.+?)\s*[–-]\s*PRACTICE\s*0*(\d+)\s*$/i);
-      if (!m) return;
-      const prefix = m[1].trim();
-      const num = Number(m[2]);
-      if (!map.has(prefix)) {
-        const matchKey = (Array.isArray(p.match) && p.match[0]) ? p.match[0] : prefix;
-        map.set(prefix, { prefix, groupLabel: p.group || prefix, matchKey, nums: [] });
+      const t = String(p.title || '');
+      let m = t.match(/^(.+?)\s*[–-]\s*(PRACTICE|TEST|ĐỀ|BÀI|TRANH)\s*0*(\d+)\s*$/i);
+      let prefix, unit, num;
+      if (m) {
+        prefix = m[1].trim();
+        unit = m[2].toUpperCase();
+        num = Number(m[3]);
+      } else if ((m = t.match(/^(TEST)\s*0*(\d+)\s*:/i))) {
+        prefix = 'LUYỆN TẬP THEO CHỦ ĐỀ';
+        unit = 'TEST';
+        num = Number(m[2]);
+      } else if ((m = t.match(/^(.+?)\s+(TEST)\s*0*(\d+)\s*$/i)) && /MOCK/i.test(m[1])) {
+        prefix = m[1].trim();
+        unit = 'TEST';
+        num = Number(m[3]);
+      } else {
+        return;
       }
-      const sec = map.get(prefix);
+      const key = `${prefix}|${unit}`;
+      if (!map.has(key)) {
+        const matchKey = (Array.isArray(p.match) && p.match[0]) ? p.match[0] : prefix;
+        map.set(key, { key, prefix, unit, groupLabel: p.group || prefix, matchKey, nums: [] });
+      }
+      const sec = map.get(key);
       if (!sec.nums.includes(num)) sec.nums.push(num);
     });
     return Array.from(map.values())
@@ -1439,12 +1455,12 @@
       .map(s => Object.assign({}, s, { nums: s.nums.sort((a, b) => a - b) }));
   }
 
-  const hwPracticePickerState = { siteId: '', prefix: '', nums: new Set() };
-  const lpPracticePickerState = { siteId: '', prefix: '', nums: new Set() };
+  const hwPracticePickerState = { siteId: '', prefix: '', unit: 'PRACTICE', nums: new Set() };
+  const lpPracticePickerState = { siteId: '', prefix: '', unit: 'PRACTICE', nums: new Set() };
 
   function buildPracticePickerTitle(st) {
     if (!st || !st.prefix || !st.nums || !st.nums.size) return '';
-    return `${st.prefix} – PRACTICE ${formatPracticeRanges(Array.from(st.nums))}`;
+    return `${st.prefix} – ${st.unit || 'PRACTICE'} ${formatPracticeRanges(Array.from(st.nums))}`;
   }
 
   function renderPracticeTickPicker(containerId, siteId, st, onChange) {
@@ -1454,17 +1470,19 @@
     if (!secs.length) {
       st.siteId = siteId;
       st.prefix = '';
+      st.unit = 'PRACTICE';
       st.nums = new Set();
       el.classList.add('hidden');
       el.innerHTML = '';
       return;
     }
-    if (st.siteId !== siteId || !secs.some(s => s.prefix === st.prefix)) {
+    if (st.siteId !== siteId || !secs.some(s => s.key === `${st.prefix}|${st.unit}`)) {
       st.siteId = siteId;
       st.prefix = secs[0].prefix;
+      st.unit = secs[0].unit;
       st.nums = new Set();
     }
-    const sec = secs.find(s => s.prefix === st.prefix) || secs[0];
+    const sec = secs.find(s => s.key === `${st.prefix}|${st.unit}`) || secs[0];
     const half = Math.ceil(sec.nums.length / 2);
     const pad2 = (n) => String(n).padStart(2, '0');
     const title = buildPracticePickerTitle(st);
@@ -1472,8 +1490,8 @@
     el.classList.remove('hidden');
     el.innerHTML = `
       <div class="hw-pp-head">
-        <select class="form-control sm" data-pp-sec aria-label="Chọn dạng bài có nhiều Practice">
-          ${secs.map(s => `<option value="${esc(s.prefix)}" ${s.prefix === sec.prefix ? 'selected' : ''}>${esc(s.groupLabel)}</option>`).join('')}
+        <select class="form-control sm" data-pp-sec aria-label="Chọn nhóm bài có nhiều mục nhỏ">
+          ${secs.map(s => `<option value="${esc(s.key)}" ${s.key === sec.key ? 'selected' : ''}>${esc(s.groupLabel)}</option>`).join('')}
         </select>
         <div class="sub-ul-quick">
           <button type="button" class="sub-ul-qbtn" data-pp-q="all">Tất cả</button>
@@ -1486,12 +1504,14 @@
         ${sec.nums.map(n => `<button type="button" class="sub-ul-chip ${st.nums.has(n) ? 'is-on' : ''}" data-pp-n="${n}">${pad2(n)}</button>`).join('')}
       </div>
       <div class="hw-pp-preview ${title ? '' : 'is-empty'}">
-        ${title ? `✅ Sẽ giao: ${esc(title)}` : '☑️ Hoặc stick chọn nhiều ô PRACTICE ở trên để tự gộp (VD: 09, 10, 11, 12 → PRACTICE 09 - 12)'}
+        ${title ? `✅ Sẽ giao: ${esc(title)}` : `☑️ Stick chọn nhiều ô ${esc(sec.unit)} ở trên để tự gộp (VD: 01, 02, 03, 04 → ${esc(sec.unit)} 01 - 04)`}
       </div>
     `;
 
     el.querySelector('[data-pp-sec]').addEventListener('change', (e) => {
-      st.prefix = e.target.value;
+      const picked = secs.find(s => s.key === e.target.value) || secs[0];
+      st.prefix = picked.prefix;
+      st.unit = picked.unit;
       st.nums = new Set();
       renderPracticeTickPicker(containerId, siteId, st, onChange);
       if (onChange) onChange('');
@@ -1557,7 +1577,7 @@
     // 2. Khớp khi cô gõ tên bài trùng khớp với chuỗi match của bài tập lẻ (bỏ qua gói requireAll và các bài Reading có practiceNums riêng)
     const matchHit = presets.find((p) => !p.requireAll && !p.practiceNums && (p.match || []).some((m) => {
       const mn = cleanNorm(m);
-      return mn.length >= 8 && (asgNorm === mn || asgNorm.includes(mn));
+      return mn.length >= 7 && (asgNorm === mn || asgNorm.includes(mn));
     }));
     if (matchHit) return matchHit;
 
@@ -5746,7 +5766,7 @@
     items.forEach((hw) => {
       const siteShort = shortSite(hw.siteTitle);
       const mSub = String(hw.title || '').match(/^((?:CHỦ ĐIỂM|CHƯƠNG)\s+\d+\s*\([^)]+\))\s*[–-]\s*(BÀI TẬP TRONG TÀI LIỆU|BÀI TẬP THÊM)\s*•\s*(.+)$/i);
-      const mTopic = !mSub && String(hw.title || '').match(/^((?:(?:CHỦ ĐIỂM|CHƯƠNG|DẠNG)\s+\d+\s*\([^)]+\))|SKIMMING|SCANNING|PART\s+\d+)\s*[–-]\s*(.+)$/i);
+      const mTopic = !mSub && String(hw.title || '').match(/^((?:(?:CHỦ ĐIỂM|CHƯƠNG|DẠNG|NHÓM)\s+\d+\s*\([^)]+\))|SKIMMING|SCANNING|PART\s+\d+(?:\s*\([^)]+\))?|LUYỆN TẬP THEO CHỦ ĐỀ)\s*[–-]\s*(.+)$/i);
       const header = mSub ? `${siteShort} – ${mSub[1]}` : (mTopic ? `${siteShort} – ${mTopic[1]}` : siteShort);
       const section = mSub ? sectionNice(mSub[2]) : '';
       const label = mSub ? tidyItem(mSub[3]) : (mTopic ? tidyItem(mTopic[2]) : hw.title);
